@@ -1,0 +1,445 @@
+// =====================================================================
+// Color palette — aligned with NT dark theme
+// =====================================================================
+
+$panelBg: rgba(24, 24, 37, 0.75);
+$surfaceRaised: rgba(0, 0, 0, 0.5);
+$surfaceHover: rgba(0, 0, 0, 0.7);
+$surfaceActive: rgba(255, 255, 255, 0.1);
+$accent: var(--accentColorNormal);
+$accentSoft: rgba(80, 160, 255, 0.18);
+$divider: rgba(255, 255, 255, 0.05);
+$textPrimary: white;
+$textSecondary: rgba(255, 255, 255, 0.75);
+$textMuted: rgba(255, 255, 255, 0.4);
+$modified: rgba(255, 180, 40, 0.85);
+$modifiedBg: rgba(255, 180, 40, 0.12);
+$positive: rgba(80, 200, 120, 0.85);
+$negative: rgba(240, 80, 80, 0.85);
+
+// =====================================================================
+// Animations (NT pattern)
+// =====================================================================
+
+@keyframes slideIn {
+	from {
+		transform: translateY(10rem);
+		opacity: 0;
+	}
+	to {
+		transform: translateY(0);
+		opacity: 1;
+	}
+}
+
+// =====================================================================
+// Panel — NT-style custom panel (no vanilla Panel chrome)
+// =====================================================================
+
+.panel {
+	background-color: $panelBg;
+	backdrop-filter: var(--panelBlur);
+	border-radius: 12rem;
+	display: flex;
+	flex-direction: column;
+	pointer-events: auto;
+	color: $textPrimary;
+	position: absolute;
+	top: 60rem;
+	left: 10rem;
+	width: 352rem;
+	animation: slideIn 0.16s ease-out forwards;
+}
+
+// =====================================================================
+// NT-style layout primitives
+// =====================================================================
+
+.row {
+	display: flex;
+	flex-direction: row;
+	padding: 8rem 14rem;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.col {
+	display: flex;
+	flex-direction: column;
+	padding: 10rem 16rem;
+}
+
+// =====================================================================
+// Header
+// =====================================================================
+
+.headerRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10rem 14rem;
+}
+
+.headerTitle {
+	font-size: var(--fontSizeS);
+	font-weight: 700;
+	letter-spacing: 0.4rem;
+	color: $textPrimary;
+}
+
+.headerActions {
+	display: flex;
+	> * {
+		margin-left: 5rem;
+		margin-right: 5rem;
+	}
+}
+
+.headerBtn {
+	padding: 4rem 8rem;
+	font-size: var(--fontSizeS);
+	font-weight: 500;
+	min-width: unset;
+	min-height: unset;
+	border-radius: 3rem;
+	background-color: $surfaceRaised;
+	border: none;
+	color: $textSecondary;
+	opacity: 0.6;
+	transition: all 0.15s ease;
+
+	&:hover {
+		background-color: $surfaceHover;
+		color: $textPrimary;
+		opacity: 1;
+	}
+
+	&.danger:hover {
+		background-color: rgba(165, 0, 0, 0.5);
+		color: $negative;
+	}
+
+	&.disabled {
+		opacity: 0.2;
+		pointer-events: none;
+	}
+}
+
+// =====================================================================
+// Divider (NT pattern)
+// =====================================================================
+
+.divider {
+	height: 2rem;
+	width: 100%;
+	background: $divider;
+}
+
+.sectionLabel {
+	font-size: var(--fontSizeS);
+	font-weight: 600;
+	color: $textMuted;
+	text-transform: uppercase;
+	letter-spacing: 1rem;
+	margin-bottom: 4rem;
+}
+
+// =====================================================================
+// Helper text
+// =====================================================================
+
+.helper {
+	font-size: var(--fontSizeS);
+	line-height: 1.25em;
+	color: $textSecondary;
+	padding: 6rem 0;
+}
+
+// =====================================================================
+// Node style type label
+// =====================================================================
+
+.styleLabel {
+	font-size: var(--fontSizeS);
+	font-weight: 600;
+	color: $textPrimary;
+	text-transform: capitalize;
+}
+
+// =====================================================================
+// Param row — NT-style: fixed label + control on right
+// =====================================================================
+
+.paramRow {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 4rem 0;
+}
+
+.paramLabel {
+	font-size: var(--fontSizeS);
+	line-height: 1.25em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: $textSecondary;
+	flex-shrink: 0;
+}
+
+// =====================================================================
+// Mode toggle — NT-style icon buttons
+// =====================================================================
+
+.styleToggle {
+	display: flex;
+	gap: 2rem;
+}
+
+.styleBtn {
+	padding: 5rem 12rem;
+	font-size: var(--fontSizeS);
+	font-weight: 500;
+	border-radius: 3rem;
+	min-height: unset;
+	color: $textSecondary;
+	background-color: $surfaceRaised;
+	transition: all 0.15s ease;
+	opacity: 0.6;
+
+	&:hover {
+		background-color: $surfaceHover;
+		color: $textPrimary;
+		opacity: 0.8;
+	}
+
+	&.active {
+		background-color: $surfaceRaised;
+		color: $textPrimary;
+		font-weight: 700;
+		opacity: 1;
+		border: 1rem solid rgba(255, 255, 255, 0.15);
+	}
+}
+
+// =====================================================================
+// Segment tabs — color-matched to overlay colors
+// =====================================================================
+
+.segmentTabs {
+	display: flex;
+	gap: 3rem;
+}
+
+.segTab {
+	width: 60rem;
+	height: 22rem;
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 6rem;
+	text-align: center;
+	font-size: var(--fontSizeS);
+	font-weight: 600;
+	border-radius: 3rem;
+	color: white;
+	cursor: pointer;
+	opacity: 0.5;
+	transition: all 0.15s ease;
+	coh-font-fit-mode: shrink;
+
+	&:hover {
+		opacity: 0.75;
+	}
+
+	&.active {
+		opacity: 1;
+	}
+
+	&.allTab {
+		background-color: rgba(255, 255, 255, 0.15);
+		color: $textSecondary;
+	}
+}
+
+// =====================================================================
+// Data grid — two-column layout with single scrollable
+// =====================================================================
+
+.dataGrid {
+	display: flex;
+	flex-direction: row;
+	padding: 10rem 16rem;
+}
+
+.labelsCol {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: 3rem;
+}
+
+.dataLabel {
+	font-size: var(--fontSizeS);
+	color: $textSecondary;
+	width: 70rem;
+	height: 22rem;
+	display: flex;
+	align-items: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.dataCellsScroll {
+	flex: 1;
+	min-width: 0;
+}
+
+.cellsCol {
+	display: flex;
+	flex-direction: column;
+	gap: 3rem;
+	width: max-content;
+	min-width: 100%;
+}
+
+.dataCells {
+	display: flex;
+	gap: 3rem;
+}
+
+.dataCell {
+	width: 60rem;
+	height: 22rem;
+	flex-shrink: 0;
+	text-align: center;
+	padding: 0 6rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 3rem;
+	background-color: $surfaceRaised;
+	font-size: var(--fontSizeS);
+	font-variant-numeric: tabular-nums;
+	color: $textPrimary;
+	cursor: pointer;
+	opacity: 0.6;
+	transition: all 0.15s ease;
+
+	&:hover {
+		background-color: $surfaceHover;
+		opacity: 1;
+	}
+
+	&.highlighted {
+		background-color: $accentSoft;
+		opacity: 1;
+	}
+
+	&.allCell {
+		background-color: rgba(0, 0, 0, 0.4);
+		font-weight: 600;
+		color: $textSecondary;
+	}
+
+	&.isModified {
+		background-color: $modifiedBg;
+		color: $modified;
+		font-weight: 600;
+		opacity: 1;
+	}
+
+	&.toggleOn {
+		background-color: rgba(80, 200, 120, 0.2);
+		color: $positive;
+		font-weight: 600;
+		opacity: 1;
+	}
+
+	&.toggleOff {
+		background-color: rgba(240, 80, 80, 0.12);
+		color: $negative;
+		font-weight: 600;
+		opacity: 1;
+	}
+}
+
+.dataCellInput {
+	outline: none;
+	border: 1rem solid rgba(255, 255, 255, 0.15);
+	background-color: rgba(0, 0, 0, 0.7);
+	color: white;
+	font-size: var(--fontSizeS);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	padding: 4rem 4rem;
+	width: 100%;
+	border-radius: 3rem;
+	opacity: 1;
+}
+
+// =====================================================================
+// Action buttons (NT pattern)
+// =====================================================================
+
+.actionBtn {
+	padding: 5rem 8rem;
+	font-size: var(--fontSizeS);
+	font-weight: 500;
+	border-radius: 3rem;
+	min-height: unset;
+	background-color: $surfaceRaised;
+	border: none;
+	color: $textSecondary;
+	opacity: 0.6;
+	transition: all 0.15s ease;
+
+	&:hover {
+		background-color: $surfaceHover;
+		color: $textPrimary;
+		opacity: 1;
+	}
+
+	&.primary {
+		background-color: rgba(80, 160, 255, 0.15);
+		color: rgba(140, 200, 255, 0.9);
+		opacity: 1;
+
+		&:hover {
+			background-color: rgba(80, 160, 255, 0.25);
+		}
+	}
+
+	&.disabled {
+		opacity: 0.2;
+		pointer-events: none;
+	}
+}
+
+// =====================================================================
+// Straighten section
+// =====================================================================
+
+.sliderField {
+	width: 100%;
+	padding: 2rem 0;
+
+	input {
+		display: none;
+	}
+}
+
+.straightenActions {
+	display: flex;
+	gap: 4rem;
+}
+
+.buttonRow {
+	display: flex;
+	flex-direction: row;
+	gap: 4rem;
+	flex: 1;
+}
