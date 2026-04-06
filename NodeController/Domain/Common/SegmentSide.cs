@@ -1,12 +1,11 @@
-using System;
-using Game.Rendering;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using System;
+	using Game.Rendering;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// Represents one side (left or right) of a segment end at a node.
 	/// Manages trajectory data, position/direction adjustments, and rendering.

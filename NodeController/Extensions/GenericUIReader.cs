@@ -1,7 +1,4 @@
-﻿
-
-namespace NodeController.Extensions
-{
+namespace NodeController.Extensions {
     using System;
     using System.Collections;
     using System.Collections.Generic;

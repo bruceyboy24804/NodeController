@@ -1,8 +1,7 @@
-using Colossal.Mathematics;
-using Unity.Mathematics;
+namespace NodeController.Domain.Common {
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// Bezier4x3-specific intersection utilities for CS2 raw types.
 	/// For general ITrajectory-vs-ITrajectory intersection, use
@@ -28,6 +27,23 @@ namespace NodeController.Domain.Common
 			out float bezierT, out float lineT,
 			bool lineUnlimited = false)
 		{
+			if (!lineUnlimited)
+			{
+				var b2d = new Bezier4x2(
+					bezier.a.xz, bezier.b.xz,
+					bezier.c.xz, bezier.d.xz);
+				if (MathUtils.Intersect(b2d,
+					new Line2.Segment(lineA.xz, lineB.xz),
+					out float2 t, MaxDepth))
+				{
+					bezierT = t.x;
+					lineT = t.y;
+					return true;
+				}
+				bezierT = 0f;
+				lineT = 0f;
+				return false;
+			}
 			bezierT = 0f;
 			lineT = 0f;
 			return IntersectRecursive(
@@ -114,19 +130,11 @@ namespace NodeController.Domain.Common
 			float2 a1, float2 a2, float2 b1, float2 b2,
 			out float tA, out float tB)
 		{
-			tA = 0f;
-			tB = 0f;
-
-			float2 dA = a2 - a1;
-			float2 dB = b2 - b1;
-			float denom = dA.x * dB.y - dA.y * dB.x;
-
-			if (math.abs(denom) < 1e-10f) return false;
-
-			float2 d = b1 - a1;
-			tA = (d.x * dB.y - d.y * dB.x) / denom;
-			tB = (d.x * dA.y - d.y * dA.x) / denom;
-			return true;
+			bool result = MathUtils.Intersect(
+				new Line2(a1, a2), new Line2(b1, b2), out float2 t);
+			tA = t.x;
+			tB = t.y;
+			return result;
 		}
 
 		/// <summary>

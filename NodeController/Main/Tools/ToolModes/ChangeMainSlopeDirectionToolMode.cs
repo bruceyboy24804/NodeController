@@ -1,40 +1,47 @@
-using Colossal.Mathematics;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Entities;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Main.Tools.ToolModes {
+	using System.Linq;
+	using Colossal.Mathematics;
+	using Game.Net;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
 
-namespace NodeController.Main.Tools.ToolModes
-{
 	/// <summary>
-	/// Change main slope direction — two-click workflow (Traffic pattern):
-	///   Phase 1: Hover any segment end, click to pick the first main end.
-	///   Phase 2: Hover another segment end, click to pick the second.
-	///            Right-click at any step cancels.
-	/// Hit detection uses Curve bezier positions (reliable).
-	/// Sound feedback on pick / confirm / cancel.
+	/// Change main slope direction — drag-endpoint workflow (matches CS1 NodeController Renewal):
+	///
+	/// Phase 1 (no anchor): The current main bezier is shown in yellow.
+	///   The two main segment end circles are hittable. Pressing down on one
+	///   "grabs" it — the OTHER main end becomes the fixed anchor.
+	///
+	/// Phase 2 (anchor set): A preview bezier trails from the anchor to the
+	///   mouse. All other segment end circles become targets.
+	///   Releasing over a target calls SetMain(anchor, target).
+	///   Releasing over nothing exits the mode.
 	/// </summary>
 	public class ChangeMainSlopeDirectionToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.ChangeMain;
 		public override bool ShowPanel => false;
 
-		// Phase 1: first picked segment end (null = nothing picked yet)
-		private SegmentEndData firstPick;
+		private float CircleRadius => SegmentEndData.CenterRadius + 0.5f;
 
-		// Current hover (updated each frame)
-		private SegmentEndData hoverSegEnd;
+		// Phase 1: which main end is the mouse over?
+		private SegmentEndData m_hoveredMain;
+		// Phase 2: the fixed anchor end (the other main end)
+		private SegmentEndData m_anchor;
+		// Phase 2: which non-anchor end the mouse is over
+		private SegmentEndData m_hoveredTarget;
 
-		private bool HasFirstPick => firstPick != null;
-		private bool HasHover => hoverSegEnd != null;
+		private bool IsAnchored => m_anchor != null;
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
-			firstPick = null;
-			hoverSegEnd = null;
+			m_hoveredMain = null;
+			m_anchor = null;
+			m_hoveredTarget = null;
 		}
 
 		public override void OnToolUpdate()
@@ -45,6 +52,13 @@ namespace NodeController.Main.Tools.ToolModes
 				return;
 			}
 
+			if (!AltHeld)
+			{
+				Tool.SetDefaultMode();
+				return;
+			}
+
+			var nodeData = Manager.GetOrCreateNodeData(Tool.SelectedNode);
 			var segEnds = Manager.GetSegmentEnds(Tool.SelectedNode);
 			if (segEnds == null || segEnds.Count < 2)
 			{
@@ -52,91 +66,114 @@ namespace NodeController.Main.Tools.ToolModes
 				return;
 			}
 
-			// Update overlay positions and find best hover
-			SegmentEndData bestHit = null;
-			float bestT = float.MaxValue;
+			// Refresh overlay positions for all ends this frame
+			foreach (var s in segEnds)
+				s.UpdateOverlayPositions(EntityManager);
 
-			foreach (var segEnd in segEnds)
+			if (!IsAnchored)
 			{
-				segEnd.UpdateOverlayPositions(EntityManager);
-				if (!segEnd.HasOverlayData) continue;
+				// Phase 1: only the two main circles are hittable
+				var prevHovered = m_hoveredMain;
+				m_hoveredMain = null;
+				float bestT = float.MaxValue;
 
-				// Skip the already-picked end in Phase 2
-				if (HasFirstPick && segEnd == firstPick)
-					continue;
+				var first = nodeData.FirstMainSegmentEnd;
+				var second = nodeData.SecondMainSegmentEnd;
 
-				if (Tool.RaySphereTest(segEnd.Position,
-					SegmentEndData.CenterRadius + 0.5f, out var t)
-					&& t < bestT)
+				if (first != null && Tool.RaySphereTest(first.Position, CircleRadius, out var t1) && t1 < bestT)
 				{
-					bestT = t;
-					bestHit = segEnd;
+					bestT = t1;
+					m_hoveredMain = first;
 				}
-			}
+				if (second != null && Tool.RaySphereTest(second.Position, CircleRadius, out var t2) && t2 < bestT)
+				{
+					m_hoveredMain = second;
+				}
 
-			// Hover sound feedback (NetToolSystem pattern)
-			if (bestHit != null && bestHit != hoverSegEnd)
-				Tool.PlayHoverSound();
-
-			hoverSegEnd = bestHit;
-		}
-
-		public override void OnPrimaryMouseClicked()
-		{
-			if (!HasHover) return;
-
-			if (!HasFirstPick)
-			{
-				// Phase 1 → pick first end
-				firstPick = hoverSegEnd;
-				Tool.PlaySelectSound();
+				if (m_hoveredMain != null && m_hoveredMain != prevHovered)
+					Tool.PlayHoverSound();
 			}
 			else
 			{
-				// Phase 2 → pick second end, apply and exit
+				// Phase 2: all non-anchor ends are potential targets
+				var prevTarget = m_hoveredTarget;
+				m_hoveredTarget = null;
+				float bestT = float.MaxValue;
+				var targetRadius = SegmentEndData.CircleRadius - 0.5f;
+
+				foreach (var seg in segEnds)
+				{
+					if (ReferenceEquals(seg, m_anchor)) continue;
+					if (!seg.HasOverlayData) continue;
+
+					if (Tool.RaySphereTest(seg.Position, targetRadius, out var t) && t < bestT)
+					{
+						bestT = t;
+						m_hoveredTarget = seg;
+					}
+				}
+
+				if (m_hoveredTarget != null && m_hoveredTarget != prevTarget)
+					Tool.PlayHoverSound();
+			}
+		}
+
+		public override void OnMouseDown()
+		{
+			// Grab one main end → anchor becomes the other main end
+			if (!IsAnchored && m_hoveredMain != null)
+			{
 				var nodeData = Manager.GetOrCreateNodeData(Tool.SelectedNode);
-				nodeData.SetMain(
-					firstPick.SegmentEntity,
-					hoverSegEnd.SegmentEntity);
+				m_anchor = ReferenceEquals(m_hoveredMain, nodeData.FirstMainSegmentEnd)
+					? nodeData.SecondMainSegmentEnd
+					: nodeData.FirstMainSegmentEnd;
+			}
+		}
+
+		public override void OnMouseUp()
+		{
+			if (IsAnchored && m_hoveredTarget != null)
+			{
+				var nodeData = Manager.GetOrCreateNodeData(Tool.SelectedNode);
+				nodeData.SetMain(m_anchor, m_hoveredTarget);
 
 				Manager.RecalculateNode(Tool.SelectedNode);
-				Tool.SyncAllSegmentEndsToECS(Tool.SelectedNode);
-				Tool.PlayDragStartSound();
-				Tool.SetDefaultMode();
+
+			
+				var segEnds = Manager.GetSegmentEnds(Tool.SelectedNode);
+				if (segEnds != null && segEnds.Any(s => !s.KeepDefaults))
+					Tool.SyncAllSegmentEndsToECS(Tool.SelectedNode);
+
+				Tool.PlaySelectSound();
 			}
+
+			Tool.SetDefaultMode();
 		}
 
 		public override void OnSecondaryMouseClicked()
 		{
-			if (HasFirstPick)
-			{
-				// Phase 2 → back to Phase 1
-				firstPick = null;
-				Tool.PlayCancelSound();
-			}
-			else
-			{
-				// Phase 1 → exit mode
-				Tool.PlayCancelSound();
-				Tool.SetDefaultMode();
-			}
+			Tool.PlayCancelSound();
+			Tool.SetDefaultMode();
 		}
 
 		public override string GetToolInfo()
 		{
-			if (!HasFirstPick)
+			if (!IsAnchored)
 			{
-				if (HasHover)
-					return LocaleHelper.GetTooltip("MainDirPickFirst")
+				if (m_hoveredMain != null)
+					return LocaleHelper.GetTooltip("MainDirDragEnd")
 						+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
-				return LocaleHelper.GetTooltip("MainDirHover")
+				return LocaleHelper.GetTooltip("MainDirSelectEnd")
 					+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
 			}
-			if (HasHover)
-				return LocaleHelper.GetTooltip("MainDirPickSecond")
-					+ "\n" + LocaleHelper.GetTooltip("RightClickGoBack");
-			return LocaleHelper.GetTooltip("MainDirHoverAnother")
-				+ "\n" + LocaleHelper.GetTooltip("RightClickGoBack");
+			else
+			{
+				if (m_hoveredTarget != null)
+					return LocaleHelper.GetTooltip("MainDirDropEnd")
+						+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
+				return LocaleHelper.GetTooltip("MainDirSelectTarget")
+					+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
+			}
 		}
 
 		public override void RenderOverlay(NCOverlayRenderSystem renderer)
@@ -145,174 +182,133 @@ namespace NodeController.Main.Tools.ToolModes
 			if (selectedNode == Entity.Null) return;
 
 			var nodeData = Manager.GetOrCreateNodeData(selectedNode);
-			var segEnds = nodeData.SegmentEndDatas;
+			var segEnds = Manager.GetSegmentEnds(selectedNode);
 			if (segEnds == null) return;
 
-			// --- Color palette ---
-			var transparent = new Color(0f, 0f, 0f, 0f);
-			var mainYellow = new Color(1f, 0.73f, 0.2f, 0.5f);
-			var previewGreen = new Color(0.4f, 1f, 0.6f, 0.65f);
-			var pickedGreen = new Color(0.2f, 1f, 0.4f, 1f);
-			var markerSize = SegmentEndData.CenterRadius * 2.5f;
+			var yellow = new Color(1f, 0.73f, 0.2f, 0.9f);
+			var yellowFaded = new Color(1f, 0.73f, 0.2f, 0.5f);
+			var white = Color.white;
+			var circleWidth = CircleRadius * 2f;
+			var bezierWidth = CircleRadius * 2f;
 
-			// --- Edge road beziers for context ---
-			for (int i = 0; i < segEnds.Count; i++)
+			if (!IsAnchored)
 			{
-				var segEnd = segEnds[i];
-				segEnd.UpdateOverlayPositions(EntityManager);
-				if (!segEnd.HasOverlayData) continue;
+				// Phase 1: draw current main bezier + two main circles
+				var first = nodeData.FirstMainSegmentEnd;
+				var second = nodeData.SecondMainSegmentEnd;
 
-				var segEntity = segEnd.SegmentEntity;
-				if (!EntityManager.HasComponent<Game.Net.Curve>(segEntity))
-					continue;
-
-				bool isPicked = segEnd == firstPick;
-				bool isHovered = segEnd == hoverSegEnd;
-
-				var edgeColor = (Color)Colors.GetOverlayColor(i);
-				if (isPicked)
+				if (first != null && second != null && first.HasOverlayData && second.HasOverlayData)
 				{
-					edgeColor = pickedGreen;
-					edgeColor.a = 0.55f;
+					var firstPos = (float3)first.Position;
+					var firstDir = (float3)(Vector3)first.CalculatedDirection;
+					var secondPos = (float3)second.Position;
+					var secondDir = (float3)(Vector3)second.CalculatedDirection;
+					var mainBezier = NetUtils.FitCurve(
+						new Line3.Segment(firstPos, firstPos + firstDir * 2f),
+						new Line3.Segment(secondPos, secondPos + secondDir * 2f));
+
+					renderer.DrawCurve(yellowFaded, yellowFaded, 0.15f, 0,
+						mainBezier, bezierWidth, new float2(1f, 1f));
 				}
-				else if (isHovered)
-					edgeColor.a = 0.45f;
-				else
-					edgeColor.a = 0.2f;
 
-				var bezier = EntityManager
-					.GetComponentData<Game.Net.Curve>(segEntity).m_Bezier;
-				renderer.DrawCurve(
-					edgeColor, bezier, 1.5f,
-					new float2(1f, 1f));
-			}
-
-			// --- Current main bezier with direction arrows (Phase 1) ---
-			if (!HasFirstPick)
-			{
-				var mainBezier = nodeData.MainBezier;
-				if (!mainBezier.IsZero)
+				// All segment end colored rings
+				for (int i = 0; i < segEnds.Count; i++)
 				{
-					renderer.DrawCurve(
-						mainYellow, mainYellow, 0.15f, 0,
-						mainBezier.Curve, 3f,
-						new float2(1f, 1f));
+					if (!segEnds[i].HasOverlayData) continue;
+					segEnds[i].RenderCircle(renderer, new OverlayData
+					{
+						Color = (Color)Colors.GetOverlayColor(i)
+					});
+				}
 
-					// Direction chevrons at 25%, 50%, 75%
-					DrawChevrons(renderer, mainBezier.Curve,
-						mainYellow, 1.5f);
+				// Main end circles: yellow normally, white when hovered
+				if (first != null && first.HasOverlayData)
+				{
+					var col = ReferenceEquals(first, m_hoveredMain) ? white : yellow;
+					renderer.DrawCircle(col, col, 0f, 0,
+						new float2(0f, 1f), first.Position, circleWidth);
+				}
+				if (second != null && second.HasOverlayData)
+				{
+					var col = ReferenceEquals(second, m_hoveredMain) ? white : yellow;
+					renderer.DrawCircle(col, col, 0f, 0,
+						new float2(0f, 1f), second.Position, circleWidth);
 				}
 			}
-
-			// --- Segment end markers ---
-			for (int i = 0; i < segEnds.Count; i++)
+			else
 			{
-				var segEnd = segEnds[i];
-				if (!segEnd.HasOverlayData) continue;
+				// Phase 2: draw preview bezier from anchor → hover/mouse; all non-anchor circles
 
-				bool isPicked = segEnd == firstPick;
-				bool isHovered = segEnd == hoverSegEnd;
-
-				Color markerColor;
-				if (isPicked) markerColor = pickedGreen;
-				else if (isHovered) markerColor = (Color)Colors.Hover;
-				else markerColor = (Color)Colors.GetOverlayColor(i);
-
-				if (isPicked || isHovered)
+				// Anchor circle (yellow)
+				if (m_anchor.HasOverlayData)
 				{
-					// Filled circle for picked/hovered
-					renderer.DrawCircle(
-						markerColor, markerColor, 0.2f, 0,
-						new float2(0f, 1f),
-						segEnd.Position, markerSize);
-				}
-				else
-				{
-					// Ring outline for default
-					renderer.DrawCircle(
-						markerColor, transparent,
-						SegmentEndData.CenterRadius * 0.4f, 0,
-						new float2(0f, 1f),
-						segEnd.Position, markerSize);
-				}
-			}
-
-			// --- Preview bezier from firstPick to hover/mouse ---
-			if (HasFirstPick)
-			{
-				firstPick.UpdateOverlayPositions(EntityManager);
-				var pickCenter = firstPick.Position;
-				var pickDir = firstPick.Direction;
-
-				Bezier4x3 previewBez;
-				if (HasHover)
-				{
-					var traj = new BezierTrajectory(
-						pickCenter, -pickDir,
-						hoverSegEnd.Position, -hoverSegEnd.Direction,
-						new BezierTrajectory.Data(true, true, true));
-					previewBez = traj.Curve;
-				}
-				else
-				{
-					var mousePos = GetRayPosition(pickCenter.y);
-					var traj = new BezierTrajectory(
-						pickCenter, -pickDir,
-						mousePos, float3.zero,
-						new BezierTrajectory.Data(true, true, true));
-					previewBez = traj.Curve;
+					renderer.DrawCircle(yellow, yellow, 0f, 0,
+						new float2(0f, 1f), m_anchor.Position, circleWidth);
 				}
 
-				renderer.DrawCurve(
-					previewGreen, previewGreen, 0.15f, 0,
-					previewBez, 2.5f,
-					new float2(1f, 1f));
+				// Preview bezier
+				if (m_anchor.HasOverlayData)
+				{
+					var anchorPos = (float3)m_anchor.Position;
+					var anchorDir = (float3)(Vector3)m_anchor.CalculatedDirection;
+					var anchorSegment = new Line3.Segment(anchorPos, anchorPos + anchorDir * 2f);
 
-				// Direction chevrons on preview
-				DrawChevrons(renderer, previewBez,
-					previewGreen, 1.2f);
-			}
-		}
+					if (m_hoveredTarget != null && m_hoveredTarget.HasOverlayData)
+					{
+						// Snap to target — use NetUtils.FitCurve with target direction hint
+						var targetPos = (float3)m_hoveredTarget.Position;
+						var targetDir = (float3)(Vector3)m_hoveredTarget.CalculatedDirection;
+						var preview = NetUtils.FitCurve(
+							anchorSegment,
+							new Line3.Segment(targetPos, targetPos + targetDir * 2f));
+						renderer.DrawCurve(yellow, yellow, 0.15f, 0,
+							preview, bezierWidth, new float2(1f, 1f));
+					}
+					else if (TryGetRaycast(out var hit) != Entity.Null)
+					{
+						// Trail to terrain hit — same pattern as MT_OverlaySystem.DrawFloatingLine:
+						// use the actual raycast hit position, flatten Y to anchor height,
+						// then use node center as end-direction hint so the curve sweeps
+						// naturally toward the node rather than kinking.
+						var mousePos = hit.m_Position;
+						mousePos.y = anchorPos.y;
 
-		/// <summary>
-		/// Draws V-shaped direction chevrons at 25%, 50%, 75% along
-		/// a bezier curve. Each chevron is two short lines forming a
-		/// ">" pointing in the curve direction.
-		/// </summary>
-		private void DrawChevrons(
-			NCOverlayRenderSystem renderer,
-			Bezier4x3 bezier, Color color, float size)
-		{
-			var chevronColor = color;
-			chevronColor.a = math.min(color.a + 0.3f, 1f);
+						// Skip if cursor is too close to the anchor
+						if (math.distancesq(mousePos.xz, anchorPos.xz) >= 1f)
+						{
+							float3 nodeCenter = anchorPos;
+							if (EntityManager.HasComponent<Node>(Tool.SelectedNode))
+								nodeCenter = EntityManager.GetComponentData<Node>(Tool.SelectedNode).m_Position;
 
-			for (int c = 1; c <= 3; c++)
-			{
-				float t = c * 0.25f;
+							var preview = NetUtils.FitCurve(
+								anchorSegment,
+								new Line3.Segment(mousePos, nodeCenter));
 
-				// Position and tangent at t
-				var pos = MathUtils.Position(bezier, t);
-				var tangent = math.normalize(
-					MathUtils.Tangent(bezier, t));
+							renderer.DrawCurve(yellow, yellow, 0.15f, 0,
+								preview, bezierWidth, new float2(1f, 1f));
+						}
+					}
+				}
 
-				// Perpendicular in XZ plane
-				var perp = new float3(-tangent.z, 0f, tangent.x);
+				// All non-anchor circles
+				for (int i = 0; i < segEnds.Count; i++)
+				{
+					var seg = segEnds[i];
+					if (ReferenceEquals(seg, m_anchor)) continue;
+					if (!seg.HasOverlayData) continue;
 
-				// Chevron arms: two lines from wing tips to tip
-				var tip = pos + tangent * size * 0.5f;
-				var wingL = pos - tangent * size * 0.3f
-					+ perp * size * 0.4f;
-				var wingR = pos - tangent * size * 0.3f
-					- perp * size * 0.4f;
+					var col = ReferenceEquals(seg, m_hoveredTarget)
+						? white
+						: (Color)Colors.GetOverlayColor(i);
+					seg.RenderCircle(renderer, new OverlayData { Color = col });
+				}
 
-				renderer.DrawLine(
-					chevronColor, chevronColor, 0f, 0,
-					new Line3.Segment(wingL, tip),
-					0.2f, new float2(1f, 1f));
-				renderer.DrawLine(
-					chevronColor, chevronColor, 0f, 0,
-					new Line3.Segment(wingR, tip),
-					0.2f, new float2(1f, 1f));
+				// Hovered target gets an extra solid dot
+				if (m_hoveredTarget != null && m_hoveredTarget.HasOverlayData)
+				{
+					renderer.DrawCircle(yellow, yellow, 0f, 0,
+						new float2(0f, 1f), m_hoveredTarget.Position, circleWidth);
+				}
 			}
 		}
 	}

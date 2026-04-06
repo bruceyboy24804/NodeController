@@ -1,5 +1,4 @@
-namespace NodeController.Domain.Common
-{
+namespace NodeController.Domain.Common {
 	/// <summary>
 	/// Describes the styling capabilities of a node, determining which
 	/// modifications are supported. Each NodeStyleType has a concrete subclass.

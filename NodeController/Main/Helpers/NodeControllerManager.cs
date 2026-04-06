@@ -1,13 +1,13 @@
-using System.Collections.Generic;
-using Colossal.Mathematics;
-using Game.Net;
-using Game.Prefabs;
-using NodeController.Domain.Common;
-using Unity.Entities;
-using Unity.Mathematics;
+namespace NodeController.Main.Helpers {
+	using System.Collections.Generic;
+	using Game.Net;
+	using Game.Prefabs;
+	using Colossal.Mathematics;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using NodeController.Domain.Common;
+	using NodeController.Domain.Components;
 
-namespace NodeController.Main.Helpers
-{
 	/// <summary>
 	/// Central manager that tracks modified nodes and segment ends.
 	/// Reads game ECS state to build NodeData/SegmentEndData/SegmentSide structures,
@@ -291,6 +291,71 @@ namespace NodeController.Main.Helpers
 		}
 
 		/// <summary>
+		/// Returns the SegmentEndData at the opposite node of the given segment end's
+		/// segment, or null if that node is not tracked.
+		/// </summary>
+		public SegmentEndData GetOpposingSegmentEnd(SegmentEndData segEnd)
+		{
+			if (!entityManager.HasComponent<Edge>(segEnd.SegmentEntity))
+				return null;
+
+			var edge = entityManager.GetComponentData<Edge>(segEnd.SegmentEntity);
+			var opposingNode = segEnd.NodeEntity == edge.m_Start
+				? edge.m_End : edge.m_Start;
+
+			if (!segmentEndMap.TryGetValue(opposingNode, out var opposingList))
+				return null;
+
+			foreach (var end in opposingList)
+			{
+				if (end.SegmentEntity == segEnd.SegmentEntity)
+					return end;
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// Returns the offset value of the segment end at the opposite node of
+		/// the given segment end's road segment, or -1 if not tracked.
+		/// Used to enforce a clearance guardrail between the two ends.
+		/// </summary>
+		public float GetOpposingOffset(SegmentEndData segEnd)
+		{
+			if (!entityManager.HasComponent<Edge>(segEnd.SegmentEntity))
+				return -1f;
+
+			var edge = entityManager.GetComponentData<Edge>(segEnd.SegmentEntity);
+			var opposingNode = segEnd.NodeEntity == edge.m_Start
+				? edge.m_End : edge.m_Start;
+
+			if (!segmentEndMap.TryGetValue(opposingNode, out var opposingList))
+				return -1f;
+
+			foreach (var end in opposingList)
+			{
+				if (end.SegmentEntity == segEnd.SegmentEntity)
+					return end.OffsetValue;
+			}
+
+			return -1f;
+		}
+
+		/// <summary>
+		/// Returns the maximum offset allowed for <paramref name="segEnd"/>
+		/// factoring in the opposing end's current offset and the 1 m clearance.
+		/// </summary>
+		public float GetMaxAllowedOffset(SegmentEndData segEnd)
+		{
+			var opposing = GetOpposingOffset(segEnd);
+			if (opposing < 0f) return segEnd.MaxOffset;
+			const float clearance = 1f;
+			var maxFromOpposing = segEnd.RawSegmentBezier.Length - opposing - clearance;
+			return UnityEngine.Mathf.Min(segEnd.MaxOffset,
+				UnityEngine.Mathf.Max(0f, maxFromOpposing));
+		}
+
+		/// <summary>
 		/// Reads the half-width for a segment from its prefab data.
 		/// </summary>
 		public float GetSegmentHalfWidth(Entity segmentEntity)
@@ -325,33 +390,31 @@ namespace NodeController.Main.Helpers
 			bool isStartEnd = IsStartEnd(segEnd.SegmentEntity, segEnd.NodeEntity);
 			segEnd.IsStartNode = isStartEnd;
 
-			// Preserve existing bezier deltas through re-initialization.
-			// The ECS Curve may still have our modifications baked in
-			// (WriteCurveAndMark writes without Updated), so we subtract
-			// the known delta to recover the true baseline.
-			var savedEndDelta = segEnd.EndpointDelta;
-			var savedCtrlDelta = segEnd.ControlPointDelta;
-
-			// Read current ECS curve points (may include our modifications)
-			float3 ecsEndpoint, ecsControlPoint;
-			if (isStartEnd)
+			// Only read baseline endpoints from ECS on first initialization.
+			// The game recalculates ECS curves asynchronously (NetworkSystem),
+			// so subsequent reads would return the game-default curve, wiping
+			// our stored modifications. After the first read, Endpoint and
+			// OriginalEndpoint persist in the SegmentEndData object.
+			if (!segEnd.HasBaseline)
 			{
-				ecsEndpoint = curve.a;
-				ecsControlPoint = curve.b;
-			}
-			else
-			{
-				ecsEndpoint = curve.d;
-				ecsControlPoint = curve.c;
-			}
+				float3 ecsEndpoint, ecsControlPoint;
+				if (isStartEnd)
+				{
+					ecsEndpoint = curve.a;
+					ecsControlPoint = curve.b;
+				}
+				else
+				{
+					ecsEndpoint = curve.d;
+					ecsControlPoint = curve.c;
+				}
 
-			// Compute true baseline by removing our known delta
-			segEnd.OriginalEndpoint = ecsEndpoint - savedEndDelta;
-			segEnd.OriginalControlPoint = ecsControlPoint - savedCtrlDelta;
-
-			// Current modified position = ECS value (preserves modifications)
-			segEnd.Endpoint = ecsEndpoint;
-			segEnd.ControlPoint = ecsControlPoint;
+				segEnd.OriginalEndpoint = ecsEndpoint;
+				segEnd.OriginalControlPoint = ecsControlPoint;
+				segEnd.Endpoint = ecsEndpoint;
+				segEnd.ControlPoint = ecsControlPoint;
+				segEnd.HasBaseline = true;
+			}
 
 			// Set up SegmentSide trajectories from EdgeGeometry left/right curves.
 			// CS1 uses CalculateSegmentBeziers; CS2 reads EdgeGeometry directly.
@@ -395,7 +458,39 @@ namespace NodeController.Main.Helpers
 			// Center bezier oriented t=0 at node (used by CS1 calculation pipeline)
 			Bezier4x3 rawBezier = isStartEnd
 				? curve : MathUtils.Invert(curve);
+			// Restore original node-side endpoints so the offset pipeline always measures
+			// from the ORIGINAL road position. Without this, WriteCurveAndMark moves bezier.a
+			// and each subsequent RecalculateNode compounds the offset (runaway feedback loop).
+			// HasBaseline is always true here — set either above in this call or in a prior call.
+			rawBezier.a = segEnd.OriginalEndpoint;
+			rawBezier.b = segEnd.OriginalControlPoint;
 			segEnd.RawSegmentBezier = new BezierTrajectory(rawBezier);
+
+			// Set absolute angle: clockwise angle from +Z of segment direction at this node
+			var segDir = isStartEnd
+				? math.normalizesafe(curve.b - curve.a)
+				: math.normalizesafe(curve.c - curve.d);
+			segEnd.AbsoluteAngle = math.atan2(segDir.x, segDir.z);
+
+			// Weight: full road width (used for main road auto-selection)
+			segEnd.Weight = halfWidth * 2f;
+
+			// Set per-segment classification flags from ECS composition
+			segEnd.IsRoad = false;
+			segEnd.IsPath = false;
+			segEnd.IsTrack = false;
+			segEnd.IsTunnel = false;
+			segEnd.IsDecoration = false;
+			segEnd.IsNodeLessByDefault = false;
+			if (entityManager.HasComponent<Composition>(segEnd.SegmentEntity))
+			{
+				var comp = entityManager.GetComponentData<Composition>(segEnd.SegmentEntity);
+				segEnd.IsRoad = entityManager.HasComponent<RoadComposition>(comp.m_Edge);
+				segEnd.IsPath = entityManager.HasComponent<PathwayComposition>(comp.m_Edge);
+				var nodeComp = isStartEnd ? comp.m_StartNode : comp.m_EndNode;
+				segEnd.IsNodeLessByDefault = nodeComp == Entity.Null
+					|| !entityManager.HasComponent<NetCompositionData>(nodeComp);
+			}
 		}
 
 		/// <summary>
@@ -422,6 +517,13 @@ namespace NodeController.Main.Helpers
 
 			var nodeData = GetOrCreateNodeData(nodeEntity);
 
+			// Refresh node position from ECS each recalculation.
+			// Mode.Flat clamps side Y to nodeData.Position.y — if an external tool
+			// (e.g. NetworkTools slope) moved the node since we first created NodeData,
+			// we must use the current position or we flatten to a stale height.
+			if (entityManager.HasComponent<Game.Net.Node>(nodeEntity))
+				nodeData.Position = entityManager.GetComponentData<Game.Net.Node>(nodeEntity).m_Position;
+
 			// Phase 1: Initialize trajectories from game state
 			// Skip for segment ends being actively dragged (SkipInitialize)
 			// to prevent feedback loop: Curve write → GeometrySystem recalc
@@ -432,20 +534,50 @@ namespace NodeController.Main.Helpers
 					InitializeSegmentEnd(segEnd);
 			}
 
+			// Phase 1.5: Update side limits so CalculateSegmentLimit/CalculateOffset know bounds.
+			// UpdateMinLimits sets MinT and DefaultT by intersecting adjacent side trajectories.
+			// UpdateMaxLimits sets MaxT so the two ends of each segment don't overlap.
+			SegmentEndData.UpdateMinLimits(nodeData, segEnds);
+			foreach (var segEnd in segEnds)
+			{
+				var opposingEnd = GetOpposingSegmentEnd(segEnd);
+				SegmentEndData.UpdateMaxLimits(segEnd, opposingEnd);
+			}
+
 			// Phase 2: Compute raw T values from offset/rotate modifications.
 			// CalculateSegmentLimit sets min/max offset bounds from side extremes.
 			// CalculateOffset converts OffsetValue → RawT on each side
 			// (or resets to default when KeepDefaults is true).
 			foreach (var segEnd in segEnds)
 			{
+				// Guardrail: look up the opposing end's offset so
+				// CalculateSegmentLimit can cap MaxOffset accordingly.
+				segEnd.OpposingOffset = GetOpposingOffset(segEnd);
+
 				segEnd.CalculateSegmentLimit();
 				segEnd.CalculateOffset();
 			}
 
 			// Phase 3: Calculate main sides
+			// Auto-select the two heaviest (widest) segments as the main road pair
+			// when no valid manual assignment exists.
+			SegmentEndData autoFirst = null, autoSecond = null;
+			foreach (var s in segEnds)
+			{
+				if (autoFirst == null || s.Weight > autoFirst.Weight)
+				{
+					autoSecond = autoFirst;
+					autoFirst = s;
+				}
+				else if (autoSecond == null || s.Weight > autoSecond.Weight)
+					autoSecond = s;
+			}
+
 			if (segEnds.Count >= 1)
 			{
-				var firstEnd = segEnds[0];
+				var firstEnd = nodeData.FirstMainSegmentEnd != null
+					&& segEnds.Contains(nodeData.FirstMainSegmentEnd)
+					? nodeData.FirstMainSegmentEnd : autoFirst;
 				nodeData.FirstMainSegmentEnd = firstEnd;
 
 				firstEnd.LeftSide.CalculateMain();
@@ -454,42 +586,63 @@ namespace NodeController.Main.Helpers
 
 			if (segEnds.Count >= 2)
 			{
-				var secondEnd = segEnds[1];
+				var secondEnd = nodeData.SecondMainSegmentEnd != null
+					&& segEnds.Contains(nodeData.SecondMainSegmentEnd)
+					&& nodeData.SecondMainSegmentEnd != nodeData.FirstMainSegmentEnd
+					? nodeData.SecondMainSegmentEnd : autoSecond;
+				// If auto-selected second equals first, fall back to the other auto candidate
+				if (secondEnd == nodeData.FirstMainSegmentEnd)
+					secondEnd = autoSecond == nodeData.FirstMainSegmentEnd
+						? autoFirst : autoSecond;
 				nodeData.SecondMainSegmentEnd = secondEnd;
 
 				secondEnd.LeftSide.CalculateMain();
 				secondEnd.RightSide.CalculateMain();
 
-				// Fix middle node alignment
+				// Fix middle node alignment (cross-pair: first.Left↔second.Right,
+				// first.Right↔second.Left so the road appears continuous)
 				if (nodeData.IsMiddleNode)
 				{
-					SegmentSide.FixMiddle(
-						segEnds[0].LeftSide, segEnds[1].LeftSide);
-					SegmentSide.FixMiddle(
-						segEnds[0].RightSide, segEnds[1].RightSide);
+					SegmentEndData.FixMiddle(
+						nodeData.FirstMainSegmentEnd,
+						nodeData.SecondMainSegmentEnd);
 				}
 			}
 
 			// Phase 4: Calculate non-main sides and fix bends
-			for (int i = 2; i < segEnds.Count; i++)
+			var firstMain = nodeData.FirstMainSegmentEnd;
+			var secondMain = nodeData.SecondMainSegmentEnd;
+			if (segEnds.Count >= 2 && firstMain != null && secondMain != null)
 			{
-				var segEnd = segEnds[i];
-				if (segEnds.Count >= 2)
+				var firstMainBezier = new BezierTrajectory(
+					GetSegmentCurve(firstMain.SegmentEntity));
+				var secondMainBezier = new BezierTrajectory(
+					GetSegmentCurve(secondMain.SegmentEntity));
+				foreach (var segEnd in segEnds)
 				{
-					segEnd.LeftSide.CalculateNotMain(
-						new BezierTrajectory(GetSegmentCurve(segEnds[0].SegmentEntity)),
-						new BezierTrajectory(GetSegmentCurve(segEnds[1].SegmentEntity)));
-					segEnd.RightSide.CalculateNotMain(
-						new BezierTrajectory(GetSegmentCurve(segEnds[0].SegmentEntity)),
-						new BezierTrajectory(GetSegmentCurve(segEnds[1].SegmentEntity)));
+					if (segEnd == firstMain || segEnd == secondMain)
+						continue;
+					segEnd.LeftSide.CalculateNotMain(firstMainBezier, secondMainBezier);
+					segEnd.RightSide.CalculateNotMain(firstMainBezier, secondMainBezier);
 				}
 			}
 
-			// Phase 5: Commit calculations
+			// Phase 5: Commit calculations — side AfterCalculate, then full segEnd.AfterCalculate
 			foreach (var segEnd in segEnds)
 			{
 				segEnd.LeftSide.AfterCalculate();
 				segEnd.RightSide.AfterCalculate();
+				segEnd.AfterCalculate();
+			}
+
+			// Phase 5.1: Fix bend cross-node alignment (FixBend on each segment's two ends).
+			// Guard with IsStartNode so we only call once per segment pair.
+			foreach (var segEnd in segEnds)
+			{
+				if (!segEnd.IsStartNode) continue;
+				var opposingEnd = GetOpposingSegmentEnd(segEnd);
+				if (opposingEnd != null)
+					SegmentEndData.AfterCalculateStatic(segEnd, opposingEnd);
 			}
 		}
 	}

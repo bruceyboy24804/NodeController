@@ -1,17 +1,16 @@
-using Colossal.Mathematics;
-using Game.Input;
-using Game.Net;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Entities;
-using Unity.Mathematics;
-using UnityEngine;
-using UnityEngine.InputSystem;
+namespace NodeController.Main.Tools.ToolModes {
+	using Game.Input;
+	using Game.Net;
+	using Game.Rendering;
+	using Colossal.Mathematics;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using UnityEngine.InputSystem;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
 
-namespace NodeController.Main.Tools.ToolModes
-{
 	/// <summary>
 	/// Rotate a single corner's direction by dragging around it.
 	/// Free rotation by default with exponential smoothing.

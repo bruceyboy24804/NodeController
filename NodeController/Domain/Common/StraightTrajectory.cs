@@ -1,10 +1,10 @@
-using Colossal.Mathematics;
-using NodeController.Extensions;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using Game.Net;
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Extensions;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// A trajectory that represents a straight line between two points.
 	/// Ported from NC30's ModsCommon StraightTrajectory, adapted for CS2 float3.
@@ -97,14 +97,7 @@ namespace NodeController.Domain.Common
 
 		public Bezier4x3 ToBezier()
 		{
-			float3 a = A, b = B;
-			return new Bezier4x3
-			{
-				a = a,
-				b = math.lerp(a, b, 1f / 3f),
-				c = math.lerp(a, b, 2f / 3f),
-				d = b
-			};
+			return NetUtils.StraightCurve(A, B);
 		}
 
 		public StraightTrajectory Shift(float start, float end)

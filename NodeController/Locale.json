@@ -17,6 +17,12 @@
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.RotateRightBinding]": "Rotate Right",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RotateRightBinding]": "Nudge rotation clockwise by 1°",
 
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ResetNodeBinding]": "Reset Node",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ResetNodeBinding]": "Reset the selected node to its default state",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.StraightenNodeBinding]": "Straighten Node",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.StraightenNodeBinding]": "Set all segment ends to straight/perpendicular cuts",
+
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset Key Bindings",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset all key bindings to defaults",
 
@@ -25,22 +31,23 @@
 	"Common.ACTION[NodeController.NodeController.Mod/ToggleTool]": "Toggle Tool",
 	"Common.ACTION[NodeController.NodeController.Mod/RotateLeft]": "Rotate Left",
 	"Common.ACTION[NodeController.NodeController.Mod/RotateRight]": "Rotate Right",
+	"Common.ACTION[NodeController.NodeController.Mod/ResetNode]": "Reset Node",
+	"Common.ACTION[NodeController.NodeController.Mod/StraightenNode]": "Straighten Node",
 
 	"Tooltip.LABEL[NodeController.RightClickCancel]": "Right-click to cancel",
 	"Tooltip.LABEL[NodeController.RightClickGoBack]": "Right-click to go back",
 	"Tooltip.LABEL[NodeController.RightClickExit]": "Right-click to exit",
 	"Tooltip.LABEL[NodeController.HoldShiftVertical]": "Hold Shift for vertical movement",
-	"Tooltip.LABEL[NodeController.HoldCtrlLockZ]": "Hold Ctrl to lock Z axis",
+	"Tooltip.LABEL[NodeController.HoldCtrlLockZ]": "Hold Ctrl to lock Y axis",
 	"Tooltip.LABEL[NodeController.HoldAltLockX]": "Hold Alt to lock X axis",
 	"Tooltip.LABEL[NodeController.ShiftSnap10]": "Shift: 10° snap",
 	"Tooltip.LABEL[NodeController.CtrlSnap1]": "Ctrl: 1° snap",
 
 	"Tooltip.LABEL[NodeController.EditDragMoveSegEnd]": "Drag to move segment end",
 	"Tooltip.LABEL[NodeController.EditDragRotateSegEnd]": "Drag to rotate segment end",
-	"Tooltip.LABEL[NodeController.EditDragMoveCorner]": "Drag to move corner",
 	"Tooltip.LABEL[NodeController.EditDragRotateCorner]": "Drag to rotate corner",
 	"Tooltip.LABEL[NodeController.EditShiftAlign]": "Hold Shift + Click to align",
-	"Tooltip.LABEL[NodeController.EditAltMainRoad]": "Hold Alt + Drag to change main road",
+	"Tooltip.LABEL[NodeController.EditAltMainRoad]": "Hold Alt + Click to change main road",
 
 	"Tooltip.LABEL[NodeController.SelectNodeInfo]": "Node #{0}",
 	"Tooltip.LABEL[NodeController.SelectClickEdit]": "Click to edit",
@@ -50,35 +57,56 @@
 	"Tooltip.LABEL[NodeController.DragSegEndMove]": "Drag to move segment end",
 	"Tooltip.LABEL[NodeController.DragSegEndShift1m]": "Hold Shift for 1m snap",
 	"Tooltip.LABEL[NodeController.DragSegEndMoveFreeForm]": "Drag to move segment end (0.1m snap)",
-
 	"Tooltip.LABEL[NodeController.DragCornerMove]": "Drag to move corner position (0.1m snap)",
-
 	"Tooltip.LABEL[NodeController.RotateSegEnd]": "Drag to rotate segment end",
 	"Tooltip.LABEL[NodeController.RotateCorner]": "Drag to rotate corner",
 
-	"Tooltip.LABEL[NodeController.SlopeSmoothness]": "Smoothness: {0}%",
-	"Tooltip.LABEL[NodeController.SlopeShiftEndpoint]": "Shift: raise/lower endpoint",
-	"Tooltip.LABEL[NodeController.SlopeCtrlGradeSnap]": "Ctrl: snap to 5% grade increments",
-	"Tooltip.LABEL[NodeController.SlopeDragGrade]": "Drag to adjust slope grade",
+	
 	"Tooltip.LABEL[NodeController.SlopePickMainPair]": "Click another segment end to set main road pair",
 	"Tooltip.LABEL[NodeController.SlopePickMainEnd]": "Click to pick as main road end",
-	"Tooltip.LABEL[NodeController.SlopeScrollSmoothness]": "Scroll: fine-tune smoothness",
-	"Tooltip.LABEL[NodeController.SlopeDragControlPoints]": "Drag control points to adjust slope",
-	"Tooltip.LABEL[NodeController.SlopePresets]": "1-5: smoothness presets (0/25/50/75/100%)",
 	"Tooltip.LABEL[NodeController.SlopeAltMainRoad]": "Alt+Click: set main road direction",
+	
+	"Tooltip.LABEL[NodeController.MainDirSelectEnd]": "Drag a main road end to change slope direction",
+	"Tooltip.LABEL[NodeController.MainDirDragEnd]": "Drag to move this end to another segment",
+	"Tooltip.LABEL[NodeController.MainDirSelectTarget]": "Drag to a segment end to set as new main pair",
+	"Tooltip.LABEL[NodeController.MainDirDropEnd]": "Release to set as new main slope direction",
 
-	"Tooltip.LABEL[NodeController.StraightenStrength]": "Strength: {0}",
-	"Tooltip.LABEL[NodeController.StraightenScrollDrag]": "Scroll or drag to adjust",
-	"Tooltip.LABEL[NodeController.StraightenClickApply]": "Click to apply, right-click to deselect",
-	"Tooltip.LABEL[NodeController.StraightenClickSelect]": "Click to select this segment end",
-	"Tooltip.LABEL[NodeController.StraightenHover]": "Hover over a segment end",
 
-	"Tooltip.LABEL[NodeController.MainDirPickFirst]": "Click to pick first main end",
-	"Tooltip.LABEL[NodeController.MainDirHover]": "Hover a segment end",
-	"Tooltip.LABEL[NodeController.MainDirPickSecond]": "Click to set as second main end",
-	"Tooltip.LABEL[NodeController.MainDirHoverAnother]": "Hover another segment end",
 
-	"Tooltip.LABEL[NodeController.AlignSelectSource]": "Click a segment end to select source",
-	"Tooltip.LABEL[NodeController.AlignClickAlign]": "Click to align bezier profile",
-	"Tooltip.LABEL[NodeController.AlignShiftAll]": "Shift+click to align ALL targets"
+	"Tooltip.LABEL[NodeController.GradeMatchPickSource]": "Click a segment end to copy its approach grade",
+	"Tooltip.LABEL[NodeController.GradeMatchPickTarget]": "Click another segment end to apply the grade",
+
+	"Tooltip.LABEL[NodeController.AlignSelectSource]": "Click a road edge to select alignment source",
+	"Tooltip.LABEL[NodeController.AlignClickAlign]": "Click to align road edges",
+	"Tooltip.LABEL[NodeController.AlignShiftAll]": "Shift+Click to align ALL targets",
+
+	"Tooltip.LABEL[NodeController.Panel.Underground]": "Toggle underground view",
+	"Tooltip.LABEL[NodeController.Panel.Reset]": "Reset node to vanilla defaults",
+	"Tooltip.LABEL[NodeController.Panel.MakeStraight]": "Make the ends of each road straight",
+	"Tooltip.LABEL[NodeController.Panel.CrosswalkToggleAll]": "Toggle all crosswalks off / auto",
+	"Tooltip.LABEL[NodeController.Panel.CrosswalkCycle]": "Click to cycle: Auto → On → Off",
+	
+	"NodeController.TYPE[NodeController.Middle]": "Middle",
+	"NodeController.TYPE[NodeController.Bend]": "Bend",
+	"NodeController.TYPE[NodeController.Stretch]": "Stretch",
+	"NodeController.TYPE[NodeController.Crossing]": "Crossing",
+	"NodeController.TYPE[NodeController.Uturn]": "Uturn",
+	"NodeController.TYPE[NodeController.Custom]": "Custom",
+	"NodeController.TYPE[NodeController.End]": "End",
+	
+	"NodeController.MODE[NodeController.Flat]": "Flat",
+	"NodeController.MODE[NodeController.Slope]": "Slope",
+	"NodeController.MODE[NodeController.FreeForm]": "FreeForm",
+	
+	"NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.None]": "Auto",
+	"NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.On]": "On",
+	"NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.Off]": "Off",
+	
+	"NodeController.Parameters[NodeController.Offset]": "Offset",
+	"NodeController.Parameters[NodeController.Shift]": "Shift",
+	"NodeController.Parameters[NodeController.Rotate]": "Rotate",
+	"NodeController.Parameters[NodeController.Stretch]": "Stretch",
+	"NodeController.Parameters[NodeController.Crosswalk]": "Crosswalk",
+	
+	"NodeController.Column[NodeController.All]": "All"
 }

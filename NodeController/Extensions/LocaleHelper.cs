@@ -1,12 +1,11 @@
-using System.Collections.Generic;
-using System.IO;
-using System.Text;
-using Colossal;
-using Colossal.Json;
-using Game.SceneFlow;
+namespace NodeController.Extensions {
+	using System.Collections.Generic;
+	using System.IO;
+	using System.Text;
+	using Game.SceneFlow;
+	using Colossal.Json;
+	using Colossal;
 
-namespace NodeController.Extensions
-{
     public class LocaleHelper
 	{
 		private readonly Dictionary<string, Dictionary<string, string>> _locale;

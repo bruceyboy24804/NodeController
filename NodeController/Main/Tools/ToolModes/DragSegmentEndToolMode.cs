@@ -1,17 +1,16 @@
-using Colossal.Mathematics;
-using Game.Input;
-using Game.Net;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using Mode = NodeController.Domain.Common.Mode;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Entities;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Main.Tools.ToolModes {
+	using Game.Input;
+	using Game.Net;
+	using Game.Rendering;
+	using Colossal.Mathematics;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
+	using Mode = NodeController.Domain.Common.Mode;
 
-namespace NodeController.Main.Tools.ToolModes
-{
 	/// <summary>
 	/// Drag the segment end along the segment direction.
 	/// Ported from CS1 NodeController DragSegmentEndToolMode.
@@ -88,35 +87,64 @@ namespace NodeController.Main.Tools.ToolModes
 
 		private void DragNonFreeForm()
 		{
-			// NetworkTools approach: directly modify bezier endpoint + control point.
-			// Skip the full side-calculation pipeline for responsive drag.
 			var ray = Tool.GetMouseRay();
 			SegmentEnd.RawSegmentBezier.GetHitPosition(ray, out _, out var rawT, out _);
 
-			// Snap offset distance, then convert back to T for position
+			// Snap offset distance.
 			var dist = SegmentEnd.RawSegmentBezier.Distance(0f, rawT);
 			var snappedDist = MathUtils.Snap(dist, RoundTo);
-			var t = SegmentEnd.RawSegmentBezier.Travel(snappedDist);
 
-			// Compute new endpoint + control point directly from bezier
-			var newEndpoint = (float3)SegmentEnd.RawSegmentBezier.Position(t);
-			var tangent = math.normalizesafe(
-				(float3)SegmentEnd.RawSegmentBezier.Tangent(t));
-			var armLength = math.length(
-				SegmentEnd.OriginalControlPoint - SegmentEnd.OriginalEndpoint);
-			var newControlPoint = newEndpoint + tangent * armLength;
+			// Enforce guardrail against the opposing end's live offset.
+			var maxAllowed = Manager.GetMaxAllowedOffset(SegmentEnd);
+			snappedDist = Mathf.Min(snappedDist, maxAllowed);
 
-			// Persist offset for UI display + future pipeline use
+			var snappedT = SegmentEnd.RawSegmentBezier.Travel(snappedDist);
+
+			// De Casteljau subdivision: cut the raw bezier from T=snappedT to T=1.
+			// The resulting sub-bezier has all four control points consistent with
+			// the original road arc — no S-curves regardless of slope, twist, etc.
+			// This is mathematically correct: a cut bezier IS the original arc
+			// between those two parameter values, not a deformed approximation.
+			var subBezier = SegmentEnd.RawSegmentBezier.Cut(snappedT, 1f);
+
+			// Linearize elevation on the sub-arc to match game conventions
+			// (NetToolSystem does this after every FitCurve/StraightCurve).
+			// The inner control points keep the exact XZ shape from De Casteljau
+			// but get Y linearized between the two endpoints so sloped roads
+			// don't accumulate elevation kinks at the dragged end.
+			{
+				var c = subBezier.Curve;
+				var bcy = math.lerp(c.a.y, c.d.y, new float2(1f / 3f, 2f / 3f));
+				c.b.y = bcy.x;
+				c.c.y = bcy.y;
+				subBezier = new BezierTrajectory(c);
+			}
+
+			// For a start node, bezier goes a→d (node side = a/b).
+			// For an end node, RawSegmentBezier is inverted so Cut gives us the
+			// end-node slice; we re-invert it to get the canonical d/c orientation.
+			Bezier4x3 writeBezier;
+			if (SegmentEnd.IsStartNode)
+			{
+				writeBezier = subBezier.Curve;
+			}
+			else
+			{
+				writeBezier = MathUtils.Invert(subBezier.Curve);
+			}
+
+			// Update domain object so offset label / UI stays accurate.
 			SegmentEnd.OffsetValue = snappedDist;
 			SegmentEnd.SetRotate(CachedRotate, true);
 
-			// Write directly to domain object
-			SegmentEnd.Endpoint = newEndpoint;
-			SegmentEnd.ControlPoint = newControlPoint;
+			// Record new endpoint/control for pipeline use (e.g. WriteCurveAndMark on release).
+			SegmentEnd.Endpoint    = SegmentEnd.IsStartNode ? writeBezier.a : writeBezier.d;
+			SegmentEnd.ControlPoint = SegmentEnd.IsStartNode ? writeBezier.b : writeBezier.c;
 
-			// Write to ECS + trigger game geometry recalc
-			Tool.WriteCurveAndMark(SegmentEnd);
-			Tool.MarkEdgeAndNodeUpdated(Tool.SelectedNode);
+			// Write all four points so the rendered bezier is the clean sub-arc,
+			// then mark updated so the game's geometry pipeline fires each frame.
+			Tool.WriteCurveAll(SegmentEnd, writeBezier);
+			Tool.MarkEdgeAndNodeUpdated(SegmentEnd.NodeEntity);
 		}
 
 		private void DragFreeForm()
@@ -176,18 +204,14 @@ namespace NodeController.Main.Tools.ToolModes
 			SegmentEnd.ControlPoint = newControlPoint;
 
 			Tool.WriteCurveAndMark(SegmentEnd);
-			Tool.MarkEdgeAndNodeUpdated(Tool.SelectedNode);
 		}
 
-		public override void OnPrimaryMouseClicked() => Tool.SetMode(ToolModeType.Edit);
-		public override void OnMouseUp() => Tool.SetMode(ToolModeType.Edit);
+		public override void OnPrimaryMouseClicked() => ReturnToEdit();
+		public override void OnMouseUp() => ReturnToEdit();
 
-		private static float3 SnapDelta(float3 delta, float step)
+		private void ReturnToEdit()
 		{
-			return new float3(
-				math.round(delta.x / step) * step,
-				math.round(delta.y / step) * step,
-				math.round(delta.z / step) * step);
+			Tool.SetMode(ToolModeType.Edit);
 		}
 
 		public override string GetToolInfo()
@@ -310,17 +334,6 @@ namespace NodeController.Main.Tools.ToolModes
 			}
 		}
 
-		private bool OnlyShiftHeld => ShiftHeld && !CtrlHeld && !AltHeld;
-		private bool OnlyCtrlHeld => CtrlHeld && !ShiftHeld && !AltHeld;
-		private bool OnlyAltHeld => AltHeld && !ShiftHeld && !CtrlHeld;
 
-		private int GetModifierState()
-		{
-			int state = 0;
-			if (AltHeld) state += 1;
-			if (CtrlHeld) state += 2;
-			if (ShiftHeld) state += 4;
-			return state;
-		}
 	}
 }

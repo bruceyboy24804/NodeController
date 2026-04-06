@@ -1,13 +1,13 @@
-using System.Collections.Generic;
-using Game.Input;
-using Game.Tools;
-using Game.UI.Tooltip;
-using NodeController.Main.Tools;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Main.Systems {
+	using System.Collections.Generic;
+	using Game.Input;
+	using Game.Tools;
+	using Game.UI.Tooltip;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Extensions;
+	using NodeController.Main.Tools;
 
-namespace NodeController.Main.Systems
-{
 	/// <summary>
 	/// Tooltip system that shows context-sensitive hint tooltips
 	/// based on the current tool mode. Uses InputHintTooltip for
@@ -16,6 +16,7 @@ namespace NodeController.Main.Systems
 	/// </summary>
 	public partial class NCTooltipSystem : TooltipSystemBase
 	{
+		private PrefixedLogger m_Log;
 		private ToolSystem toolSystem;
 		private NodeControllerTool ncTool;
 
@@ -26,8 +27,25 @@ namespace NodeController.Main.Systems
 		protected override void OnCreate()
 		{
 			base.OnCreate();
+			m_Log = new PrefixedLogger(nameof(NCTooltipSystem));
 			toolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
 			ncTool = World.GetOrCreateSystemManaged<NodeControllerTool>();
+
+			// Only run when our tool is active
+			toolSystem.EventToolChanged += OnToolChanged;
+			Enabled = false;
+		}
+
+		private void OnToolChanged(ToolBaseSystem tool)
+		{
+			Enabled = tool == ncTool;
+		}
+
+		protected override void OnDestroy()
+		{
+			if (toolSystem != null)
+				toolSystem.EventToolChanged -= OnToolChanged;
+			base.OnDestroy();
 		}
 
 		private InputHintTooltip GetOrCreateHint(ProxyAction action)
@@ -43,9 +61,6 @@ namespace NodeController.Main.Systems
 
 		protected override void OnUpdate()
 		{
-			if (toolSystem.activeTool != ncTool)
-				return;
-
 			var mode = ncTool.CurrentMode;
 			if (mode == null)
 				return;

@@ -1,13 +1,12 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Linq;
-using Colossal.Mathematics;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using System.Collections.Generic;
+	using System.Collections;
+	using System.Linq;
+	using System;
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
+	using UnityEngine;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// A trajectory composed of multiple sub-trajectories joined end-to-end.
 	/// Parts array stores the normalized t start-positions for each

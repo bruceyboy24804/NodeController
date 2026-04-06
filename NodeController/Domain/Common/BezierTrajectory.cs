@@ -1,10 +1,10 @@
-using Colossal.Mathematics;
-using NodeController.Extensions;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using Game.Net;
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Extensions;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// A trajectory backed by a Bezier4x3 curve.
 	/// Ported from NC30's ModsCommon BezierTrajectory, adapted for CS2 Bezier4x3.
@@ -110,10 +110,14 @@ namespace NodeController.Domain.Common
 			float3 eDir = data.normalize
 				? math.normalizesafe((float3)endDir) : (float3)endDir;
 
-			GetMiddlePoints(a, sDir, d, eDir, data,
-				out float3 b, out float3 c, out startT, out endT);
+			startT = 0f;
+			endT = 0f;
 
-			return new Bezier4x3 { a = a, b = b, c = c, d = d };
+			if (data.forceStraight || math.distance(a, d) < 0.001f
+				|| math.dot(sDir.xz, eDir.xz) < -0.999f)
+				return NetUtils.StraightCurve(a, d);
+
+			return NetUtils.FitCurve(a, sDir, -eDir, d);
 		}
 
 		public static Bezier4x3 GetBezier(
@@ -125,108 +129,24 @@ namespace NodeController.Domain.Common
 			float3 sDir = (float3)startDir;
 			float3 ePos = endPos;
 
-			var startAngle = sDir.AbsoluteAngle();
 			var dir = ePos - sPos;
+
+			if (Vector3.Dot(startDir, (Vector3)dir) < 0)
+			{
+				var nDir = math.normalizesafe(dir);
+				startT = 0f;
+				endT = 0f;
+				return NetUtils.FitCurve(sPos, nDir, nDir, ePos);
+			}
+
+			var startAngle = sDir.AbsoluteAngle();
 			var strangeAngle = dir.AbsoluteAngle();
 			var endAngle = strangeAngle + math.PI + (strangeAngle - startAngle);
 			var endDir = new float3(
 				math.sin(endAngle), 0f, math.cos(endAngle));
 
-			float3 a = sPos;
-			float3 d = ePos;
-
-			if (Vector3.Dot(startDir, (Vector3)dir) < 0)
-			{
-				GetMiddlePoints(a, dir, d, -dir, data,
-					out float3 b, out float3 c, out startT, out endT);
-				return new Bezier4x3 { a = a, b = b, c = c, d = d };
-			}
-			else
-			{
-				float3 nDir = data.normalize
-					? math.normalizesafe(sDir) : sDir;
-				GetMiddlePoints(a, nDir, d, endDir, data,
-					out float3 b, out float3 c, out startT, out endT);
-				return new Bezier4x3 { a = a, b = b, c = c, d = d };
-			}
-		}
-
-		public static void GetMiddlePoints(
-			float3 startPos, float3 startDir,
-			float3 endPos, float3 endDir, Data data,
-			out float3 middlePos1, out float3 middlePos2,
-			out float startT, out float endT)
-		{
-			GetMiddleDistance(startPos, startDir, endPos, endDir, data,
-				out var startDis, out var endDis, out startT, out endT);
-			middlePos1 = startPos + startDir * startDis;
-			middlePos2 = endPos + endDir * endDis;
-		}
-
-		public static void GetMiddleDistance(
-			float3 startPos, float3 startDir,
-			float3 endPos, float3 endDir, Data data,
-			out float startDis, out float endDis,
-			out float startT, out float endT)
-		{
-			var distance = math.distance(endPos, startPos);
-
-			if (IsStraight(startDir, endDir, distance) || data.forceStraight)
-			{
-				startT = data.startStraightT;
-				endT = data.endStraightT;
-				startDis = distance * startT;
-				endDis = distance * endT;
-			}
-			else
-			{
-				startT = data.startCurveT;
-				endT = data.endCurveT;
-				var dot = startDir.x * endDir.x + startDir.z * endDir.z;
-				if (dot >= -0.999f && Line2Intersect(
-					startPos.xz, (startPos + startDir).xz,
-					endPos.xz, (endPos + endDir).xz,
-					out var u, out var v))
-				{
-					u = Mathf.Clamp(u, distance * 0.1f, distance);
-					v = Mathf.Clamp(v, distance * 0.1f, distance);
-					distance = u + v;
-					startDis = Mathf.Min(u, distance * startT);
-					endDis = Mathf.Min(v, distance * endT);
-				}
-				else
-				{
-					startDis = distance * startT;
-					endDis = distance * endT;
-				}
-			}
-		}
-
-		private static bool IsStraight(
-			float3 startDir, float3 endDir, float distance)
-		{
-			if (distance < 0.001f) return true;
-			var dot = startDir.x * endDir.x + startDir.z * endDir.z;
-			return dot < -0.999f;
-		}
-
-		private static bool Line2Intersect(
-			float2 a1, float2 a2, float2 b1, float2 b2,
-			out float tA, out float tB)
-		{
-			float2 da = a2 - a1;
-			float2 db = b2 - b1;
-			float det = da.x * db.y - da.y * db.x;
-			if (math.abs(det) < 1E-06f)
-			{
-				tA = 0f;
-				tB = 0f;
-				return false;
-			}
-			float2 dc = b1 - a1;
-			tA = (dc.x * db.y - dc.y * db.x) / det;
-			tB = (dc.x * da.y - dc.y * da.x) / det;
-			return true;
+			return GetBezier(startPos, startDir, endPos, endDir, data,
+				out startT, out endT);
 		}
 
 		// --- ITrajectory implementation ---

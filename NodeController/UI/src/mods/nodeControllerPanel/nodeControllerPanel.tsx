@@ -1,6 +1,7 @@
-import { useState, useCallback, useRef } from "react";
+﻿import { useState, useCallback } from "react";
 import classNames from "classnames";
 import { useValue } from "cs2/api";
+import { useLocalization } from "cs2/l10n";
 import { Button, Tooltip, Scrollable, Icon } from "cs2/ui";
 import { Color } from "cs2/bindings";
 import {
@@ -25,10 +26,13 @@ import {
 	triggerSetCrosswalk,
 	CrosswalkMode,
 	hasRoad$,
+	underground$,
+	triggerSetUnderground,
 } from "bindings";
 import styles from "./nodeControllerPanel.module.scss";
 import { FocusDisabled } from "cs2/input";
 import EndsStraightSvg from "../../images/EndsStraight.svg";
+import { VC } from "utils/vanillaComponents";
 // Overlay colors matching C# Colors.OverlayColors exactly
 const OVERLAY_COLORS = [
 	"#da2128", // Red
@@ -54,7 +58,9 @@ export const NodeControllerPanel = () => {
 	const supportsStretch = useValue(supportStretch$.binding);
 	const supportsShift = useValue(supportShift$.binding);
 	const hasRoad = useValue(hasRoad$.binding);
+	const underground = useValue(underground$.binding);
 
+	const { translate } = useLocalization();
 	const [activeTab, setActiveTab] = useState<number>(-1);
 
 	if (!isActive) return null;
@@ -66,10 +72,21 @@ export const NodeControllerPanel = () => {
 			{/* Header */}
 			<div className={styles.headerRow}>
 				<span className={styles.headerTitle}>Node Controller</span>
-				{hasSelected && (
-					<div className={styles.headerActions}>
-						<FocusDisabled>
-						<Tooltip tooltip="Reset node to vanilla defaults">
+				<div className={styles.headerActions}>
+					<FocusDisabled>
+					<Tooltip tooltip={translate("Tooltip.LABEL[NodeController.Panel.Underground]") ?? "Toggle underground view"}>
+						<Button
+							variant="flat"
+							className={classNames(styles.headerBtn, { [styles.active]: underground })}
+							onSelect={() => triggerSetUnderground(!underground)}
+						>
+							<Icon src="Media/Tools/Net Tool/Underground.svg" />
+						</Button>
+					</Tooltip>
+					{hasSelected && (
+
+						<>
+						<Tooltip tooltip={translate("Tooltip.LABEL[NodeController.Panel.Reset]") ?? "Reset node to vanilla defaults"}>
 							<Button
 								variant="flat"
 								className={classNames(styles.headerBtn, styles.danger)}
@@ -78,18 +95,19 @@ export const NodeControllerPanel = () => {
 								<Icon tinted src="Media/Game/Icons/NewUI/Reset_Button.svg" />
 							</Button>
 						</Tooltip>
-						<Tooltip tooltip="Make the ends of each road straight">
+						<Tooltip tooltip={translate("Tooltip.LABEL[NodeController.Panel.MakeStraight]") ?? "Make the ends of each road straight"}>
 							<Button
 								variant="flat"
 								className={classNames(styles.headerBtn)}
-								onSelect={() => triggerMakeStraight(1)}
+								onSelect={() => triggerMakeStraight()}
 							>
 								<Icon tinted src={EndsStraightSvg} />
 							</Button>
 						</Tooltip>
-						</FocusDisabled>
-					</div>
-				)}
+						</>
+					)}
+					</FocusDisabled>
+				</div>
 			</div>
 
 			{!hasSelected && (
@@ -107,7 +125,7 @@ export const NodeControllerPanel = () => {
 						{nodeStyleName && (
 							<div className={styles.paramRow}>
 								<span className={styles.paramLabel}>Type</span>
-								<span className={styles.styleLabel}>{nodeStyleName}</span>
+						<span className={styles.styleLabel}>{translate(`NodeController.TYPE[NodeController.${nodeStyleName}]`) ?? nodeStyleName}</span>
 							</div>
 						)}
 						<div className={styles.paramRow}>
@@ -116,36 +134,27 @@ export const NodeControllerPanel = () => {
 								<FocusDisabled>
 								<Button
 									variant="flat"
-									className={classNames(styles.styleBtn, {
-										[styles.active]: nodeMode === Mode.Flat,
-									})}
-									selected={nodeMode === Mode.Flat}
+									className={classNames(styles.styleBtn, { [styles.active]: nodeMode === Mode.Flat })}
 									onSelect={() => triggerSetNodeMode(Mode.Flat)}
 								>
-									Flat
+									{translate("NodeController.MODE[NodeController.Flat]") ?? "Flat"}
 								</Button>
 								{supportsSlope && (
 									<Button
 										variant="flat"
-										className={classNames(styles.styleBtn, {
-											[styles.active]: nodeMode === Mode.Slope,
-										})}
-										selected={nodeMode === Mode.Slope}
+										className={classNames(styles.styleBtn, { [styles.active]: nodeMode === Mode.Slope })}
 										onSelect={() => triggerSetNodeMode(Mode.Slope)}
 									>
-										Slope
+										{translate("NodeController.MODE[NodeController.Slope]") ?? "Slope"}
 									</Button>
 								)}
 								{supportsFreeForm && (
 									<Button
 										variant="flat"
-										className={classNames(styles.styleBtn, {
-											[styles.active]: nodeMode === Mode.FreeForm,
-										})}
-										selected={nodeMode === Mode.FreeForm}
+										className={classNames(styles.styleBtn, { [styles.active]: nodeMode === Mode.FreeForm })}
 										onSelect={() => triggerSetNodeMode(Mode.FreeForm)}
 									>
-										FreeForm
+										{translate("NodeController.MODE[NodeController.FreeForm]") ?? "FreeForm"}
 									</Button>
 								)}
 								</FocusDisabled>
@@ -162,11 +171,11 @@ export const NodeControllerPanel = () => {
 							{ends.length > 1 && (
 								<span className={styles.dataLabel} />
 							)}
-							<span className={styles.dataLabel}>Offset</span>
-							<span className={styles.dataLabel}>Shift</span>
-							<span className={styles.dataLabel}>Rotate</span>
-							<span className={styles.dataLabel}>Stretch</span>
-							{hasRoad && <span className={styles.dataLabel}>Crosswalk</span>}
+					<span className={styles.dataLabel}>{translate("NodeController.Parameters[NodeController.Offset]") ?? "Offset"}</span>
+					<span className={styles.dataLabel}>{translate("NodeController.Parameters[NodeController.Shift]") ?? "Shift"}</span>
+					<span className={styles.dataLabel}>{translate("NodeController.Parameters[NodeController.Rotate]") ?? "Rotate"}</span>
+					<span className={styles.dataLabel}>{translate("NodeController.Parameters[NodeController.Stretch]") ?? "Stretch"}</span>
+					{hasRoad && <span className={styles.dataLabel}>{translate("NodeController.Parameters[NodeController.Crosswalk]") ?? "Crosswalk"}</span>}
 						</div>
 						{/* Cells column — single scrollable */}
 						<Scrollable horizontal smooth className={styles.dataCellsScroll}>
@@ -179,7 +188,7 @@ export const NodeControllerPanel = () => {
 											})}
 											onClick={() => setActiveTab(-1)}
 										>
-											All
+											{translate("NodeController.Column[NodeController.All]") ?? "All"}
 										</span>
 										{ends.map((seg, i) => (
 											<span
@@ -208,8 +217,7 @@ export const NodeControllerPanel = () => {
 									activeTab={activeTab}
 									getRaw={(seg) => seg.Shift}
 									suffix="m"
-									decimals={1}
-									onCommit={(segIdx, val) => triggerSetShift(segIdx, val)}
+									decimals={1}								allValue={ends.length > 0 ? ends[0].Shift : undefined}									onCommit={(segIdx, val) => triggerSetShift(segIdx, val)}
 								/>
 								<DataCells
 									ends={ends}
@@ -225,8 +233,7 @@ export const NodeControllerPanel = () => {
 									getRaw={(seg) => seg.Stretch * 100}
 									suffix="%"
 									decimals={0}
-									defaultValue={100}
-									onCommit={(segIdx, val) => triggerSetStretch(segIdx, val / 100)}
+									defaultValue={100}								isInt									onCommit={(segIdx, val) => triggerSetStretch(segIdx, val / 100)}
 								/>
 								{hasRoad && (
 									<CrosswalkCells
@@ -249,9 +256,16 @@ export const NodeControllerPanel = () => {
 // CrosswalkRow sub-component
 // =====================================================================
 
-const CROSSWALK_LABELS: Record<number, string> = {
-	[CrosswalkMode.Default]: "Auto",
-	[CrosswalkMode.ForceAdd]: "On",
+// Maps numeric CrosswalkMode values to their locale key suffixes.
+// The C# enum names (Default/ForceAdd/ForceRemove) differ from the locale key names (None/On/Off).
+const CROSSWALK_LOCALE_KEYS: Record<number, string> = {
+	[CrosswalkMode.Default]:     "NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.None]",
+	[CrosswalkMode.ForceAdd]:    "NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.On]",
+	[CrosswalkMode.ForceRemove]: "NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.Off]",
+};
+const CROSSWALK_FALLBACKS: Record<number, string> = {
+	[CrosswalkMode.Default]:     "Auto",
+	[CrosswalkMode.ForceAdd]:    "On",
 	[CrosswalkMode.ForceRemove]: "Off",
 };
 
@@ -267,6 +281,7 @@ interface CrosswalkRowProps {
 }
 
 const CrosswalkCells = ({ ends, activeTab }: CrosswalkRowProps) => {
+	const { translate } = useLocalization();
 	const isAllTab = activeTab === -1;
 	const visible = isAllTab ? ends : ends.filter((_, i) => i === activeTab);
 
@@ -279,7 +294,7 @@ const CrosswalkCells = ({ ends, activeTab }: CrosswalkRowProps) => {
 	return (
 		<div className={styles.dataCells}>
 			{isAllTab && ends.length > 1 && (
-				<Tooltip tooltip="Toggle all crosswalks off / auto">
+				<Tooltip tooltip={translate("Tooltip.LABEL[NodeController.Panel.CrosswalkToggleAll]") ?? "Toggle all crosswalks off / auto"}>
 					<Button
 						variant="flat"
 						className={classNames(styles.dataCell, styles.allCell, {
@@ -302,15 +317,15 @@ const CrosswalkCells = ({ ends, activeTab }: CrosswalkRowProps) => {
 						{ends.every(
 							(s) => s.CrosswalkMode === CrosswalkMode.ForceRemove
 						)
-							? "Off"
-							: "Auto"}
+							? (translate(CROSSWALK_LOCALE_KEYS[CrosswalkMode.ForceRemove]) ?? "Off")
+							: (translate(CROSSWALK_LOCALE_KEYS[CrosswalkMode.Default]) ?? "Auto")}
 					</Button>
 				</Tooltip>
 			)}
 			{visible.map((seg) => (
 				<Tooltip
 					key={seg.Index}
-					tooltip="Click to cycle: Auto → On → Off"
+					tooltip={translate("Tooltip.LABEL[NodeController.Panel.CrosswalkCycle]") ?? "Click to cycle: Auto → On → Off"}
 				>
 					<Button
 						variant="flat"
@@ -325,7 +340,7 @@ const CrosswalkCells = ({ ends, activeTab }: CrosswalkRowProps) => {
 							)
 						}
 					>
-						{CROSSWALK_LABELS[seg.CrosswalkMode] ?? "Auto"}
+						{translate(CROSSWALK_LOCALE_KEYS[seg.CrosswalkMode]) ?? CROSSWALK_FALLBACKS[seg.CrosswalkMode] ?? "Auto"}
 					</Button>
 				</Tooltip>
 			))}
@@ -344,17 +359,21 @@ interface DataCellsProps {
 	suffix: string;
 	decimals?: number;
 	defaultValue?: number;
+	allValue?: number;
+	isInt?: boolean;
 	onCommit: (segIndex: number, value: number) => void;
 }
 
-const DataCells = ({ ends, activeTab, getRaw, suffix, decimals = 1, defaultValue = 0, onCommit }: DataCellsProps) => {
+const DataCells = ({ ends, activeTab, getRaw, suffix, decimals = 1, defaultValue = 0, allValue, isInt, onCommit }: DataCellsProps) => {
 	const isAllTab = activeTab === -1;
 	const visible = isAllTab ? ends : ends.filter((_, i) => i === activeTab);
 
-	// Compute average for the "All" column
-	const avg = ends.length > 0
-		? ends.reduce((sum, seg) => sum + getRaw(seg), 0) / ends.length
-		: 0;
+	// Compute average for the "All" column (overridable via allValue)
+	const avg = allValue !== undefined
+		? allValue
+		: ends.length > 0
+			? ends.reduce((sum, seg) => sum + getRaw(seg), 0) / ends.length
+			: 0;
 
 	return (
 		<div className={styles.dataCells}>
@@ -366,6 +385,7 @@ const DataCells = ({ ends, activeTab, getRaw, suffix, decimals = 1, defaultValue
 					decimals={decimals}
 					highlighted={false}
 					isAllCell
+					isInt={isInt}
 					onCommit={(val: number) => onCommit(-1, val)}
 				/>
 			)}
@@ -380,6 +400,7 @@ const DataCells = ({ ends, activeTab, getRaw, suffix, decimals = 1, defaultValue
 						decimals={decimals}
 						highlighted={activeTab === seg.Index}
 						isModified={modified}
+						isInt={isInt}
 						onCommit={(val: number) => onCommit(seg.Index, val)}
 					/>
 				);
@@ -402,46 +423,19 @@ interface EditableCellProps {
 	highlighted: boolean;
 	isAllCell?: boolean;
 	isModified?: boolean;
+	isInt?: boolean;
 	onCommit: (value: number) => void;
 }
 
-const EditableCell = ({ value, suffix, decimals, highlighted, isAllCell, isModified, onCommit }: EditableCellProps) => {
+const EditableCell = ({ value, suffix, decimals, highlighted, isAllCell, isModified, isInt, onCommit }: EditableCellProps) => {
 	const [editing, setEditing] = useState(false);
-	const [draft, setDraft] = useState("");
-	const inputRef = useRef<HTMLInputElement>(null);
 
 	const baseStep = decimals > 0 ? Math.pow(10, -decimals) : 1;
 
-	const startEditing = useCallback(() => {
-		setDraft(value.toFixed(decimals));
-		setEditing(true);
-		setTimeout(() => inputRef.current?.select(), 0);
-	}, [value, decimals]);
-
-	const commit = useCallback(() => {
-		setEditing(false);
-		const parsed = parseFloat(draft);
-		if (!isNaN(parsed)) {
-			onCommit(parsed);
-		}
-	}, [draft, onCommit]);
-
-	const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-		const text = e.target.value;
-		setDraft(text);
-		const parsed = parseFloat(text);
-		if (!isNaN(parsed)) {
-			onCommit(parsed);
-		}
-	}, [onCommit]);
-
-	const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-		if (e.key === "Enter") {
-			commit();
-		} else if (e.key === "Escape") {
-			setEditing(false);
-		}
-	}, [commit]);
+	const dragTransformation = useCallback((base: number, delta: number) =>
+		parseFloat((base + 60 * delta).toFixed(decimals + 2)),
+		[decimals]
+	);
 
 	const handleWheel = useCallback((e: React.WheelEvent) => {
 		e.preventDefault();
@@ -450,37 +444,49 @@ const EditableCell = ({ value, suffix, decimals, highlighted, isAllCell, isModif
 		if (e.ctrlKey) step *= 0.1;
 		const direction = e.deltaY < 0 ? 1 : -1;
 		const newVal = parseFloat((value + direction * step).toFixed(decimals + 2));
-		setDraft(newVal.toFixed(decimals));
 		onCommit(newVal);
 	}, [value, baseStep, decimals, onCommit]);
 
 	if (editing) {
 		return (
-			<input
-				ref={inputRef}
-				type="text"
-				className={classNames(styles.dataCell, styles.dataCellInput)}
-				value={draft}
-				onChange={handleChange}
-				onBlur={commit}
-				onKeyDown={handleKeyDown}
-				onWheel={handleWheel}
-				autoFocus
-			/>
+			<FocusDisabled>
+				{isInt
+					? <VC.IntInput
+						className={classNames(styles.dataCell, styles.dataCellInput)}
+						value={Math.round(value)}
+						onChange={onCommit}
+						onBlur={() => setEditing(false)}
+					/>
+					: <VC.FloatInput
+						className={classNames(styles.dataCell, styles.dataCellInput)}
+						value={value}
+						fractionDigits={decimals}
+						onChange={onCommit}
+						onBlur={() => setEditing(false)}
+					/>
+				}
+			</FocusDisabled>
 		);
 	}
 
 	return (
-		<span
-			className={classNames(styles.dataCell, {
-				[styles.highlighted]: highlighted,
-				[styles.allCell]: isAllCell,
-				[styles.isModified]: isModified && !isAllCell,
-			})}
-			onClick={startEditing}
-			onWheel={handleWheel}
+		<VC.DraggableValue
+			value={value}
+			onChange={onCommit}
+			dragTransformation={dragTransformation}
+			disabled={editing}
 		>
-			{value.toFixed(decimals)}{suffix}
-		</span>
+			<span
+				className={classNames(styles.dataCell, {
+					[styles.highlighted]: highlighted,
+					[styles.allCell]: isAllCell,
+					[styles.isModified]: isModified && !isAllCell,
+				})}
+				onClick={() => setEditing(true)}
+				onWheel={handleWheel}
+			>
+				{value.toFixed(decimals)}{suffix}
+			</span>
+		</VC.DraggableValue>
 	);
 };

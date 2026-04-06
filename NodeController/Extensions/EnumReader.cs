@@ -1,9 +1,8 @@
-﻿// <copyright file="EnumReader.cs" company="Yenyang's Mods. MIT License">
+// <copyright file="EnumReader.cs" company="Yenyang's Mods. MIT License">
 // Copyright (c) Yenyang's Mods. MIT License. All rights reserved.
 // </copyright>
 
-namespace NodeController.Extensions
-{
+namespace NodeController.Extensions {
     using Colossal.UI.Binding;
 
     public class EnumReader<T> : IReader<T>

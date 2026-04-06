@@ -1,11 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using System.Collections.Generic;
+	using System.Linq;
+	using System;
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
+	using UnityEngine;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// Full port of NC30's ModsCommon.Utilities.Intersection struct.
 	/// Handles trajectory-vs-trajectory intersection using recursive
@@ -450,16 +450,11 @@ namespace NodeController.Domain.Common
 			float2 a1, float2 a2, float2 b1, float2 b2,
 			out float tA, out float tB)
 		{
-			tA = 0f;
-			tB = 0f;
-			float2 dA = a2 - a1;
-			float2 dB = b2 - b1;
-			float denom = dA.x * dB.y - dA.y * dB.x;
-			if (math.abs(denom) < 1e-10f) return false;
-			float2 d = b1 - a1;
-			tA = (d.x * dB.y - d.y * dB.x) / denom;
-			tB = (d.x * dA.y - d.y * dA.x) / denom;
-			return true;
+			bool result = MathUtils.Intersect(
+				new Line2(a1, a2), new Line2(b1, b2), out float2 t);
+			tA = t.x;
+			tB = t.y;
+			return result;
 		}
 
 		// =============================================================

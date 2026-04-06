@@ -42,7 +42,6 @@ export const ToolModeType = {
 	RotateCorner: 5,
 	Align: 6,
 	ChangeMain: 7,
-	Slope: 8,
 } as const;
 
 // =====================================================================
@@ -71,6 +70,7 @@ export const supportStretch$ = new OneWayBinding<boolean>("supportStretch", fals
 export const supportShift$ = new OneWayBinding<boolean>("supportShift", false);
 export const supportDeltaHeight$ = new OneWayBinding<boolean>("supportDeltaHeight", false);
 export const hasRoad$ = new OneWayBinding<boolean>("hasRoad", false);
+export const underground$ = new OneWayBinding<boolean>("underground", false);
 
 // =====================================================================
 // Action triggers (UI → C#)
@@ -81,7 +81,7 @@ export const triggerSelectTool = triggerBuilder.create("selectTool");
 
 export const triggerSetKeepDefaults = triggerBuilder.create("setKeepDefaults");
 export const triggerResetToDefault = triggerBuilder.create("resetToDefault");
-export const triggerMakeStraight = triggerBuilder.create<[number]>("makeStraight");
+export const triggerMakeStraight = triggerBuilder.create("makeStraight");
 export const triggerPreviewStraighten = triggerBuilder.create<[number]>("previewStraighten");
 export const triggerCommitStraighten = triggerBuilder.create("commitStraighten");
 export const triggerCancelStraighten = triggerBuilder.create("cancelStraighten");
@@ -99,3 +99,4 @@ export const triggerSetCrosswalk = triggerBuilder.create<[number, number]>("setC
 export const triggerSetNodeShift = triggerBuilder.create<[number]>("setNodeShift");
 export const triggerSetNodeMode = triggerBuilder.create<[number]>("setNodeMode");
 export const triggerSetAllCrosswalks = triggerBuilder.create<[number]>("setAllCrosswalks");
+export const triggerSetUnderground = triggerBuilder.create<[boolean]>("setUnderground");

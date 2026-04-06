@@ -1,11 +1,10 @@
-using Colossal.Mathematics;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Extensions {
+	using Game.Rendering;
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Domain.Common;
 
-namespace NodeController.Extensions
-{
 	/// <summary>
 	/// Overlay rendering data passed to extension methods.
 	/// </summary>

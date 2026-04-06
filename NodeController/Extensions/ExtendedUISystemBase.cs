@@ -1,11 +1,8 @@
-﻿﻿// <copyright file="ExtendedUISystemBase.cs" company="Yenyang's Mods. MIT License">
+﻿// <copyright file="ExtendedUISystemBase.cs" company="Yenyang's Mods. MIT License">
 // Copyright (c) Yenyang's Mods. MIT License. All rights reserved.
 // </copyright>
 
-
-
-namespace NodeController.Extensions
-{
+namespace NodeController.Extensions {
     using System;
     using System.Collections.Generic;
     using Colossal.UI.Binding;

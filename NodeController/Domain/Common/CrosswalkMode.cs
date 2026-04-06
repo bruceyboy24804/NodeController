@@ -1,5 +1,4 @@
-namespace NodeController.Domain.Common
-{
+namespace NodeController.Domain.Common {
 	/// <summary>
 	/// Controls whether a crosswalk is forced on/off at a node
 	/// for a specific connected edge.

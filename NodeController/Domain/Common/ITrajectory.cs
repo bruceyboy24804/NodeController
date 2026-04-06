@@ -1,9 +1,8 @@
-using Colossal.Mathematics;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
+	using UnityEngine;
 
-namespace NodeController.Domain.Common
-{
 	public enum TrajectoryType
 	{
 		Line,

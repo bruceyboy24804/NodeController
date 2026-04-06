@@ -1,11 +1,10 @@
-using System.Collections.Generic;
-using Game.Net;
-using NodeController.Domain.Common;
-using Unity.Entities;
-using Unity.Mathematics;
+namespace NodeController.Main.Helpers {
+	using System.Collections.Generic;
+	using Game.Net;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using NodeController.Domain.Common;
 
-namespace NodeController.Main.Helpers
-{
 	/// <summary>
 	/// Captures the original ECS state of a single connected edge at a node.
 	/// Used to restore vanilla geometry on reset.

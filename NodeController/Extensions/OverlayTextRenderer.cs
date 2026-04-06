@@ -1,12 +1,11 @@
-using System.Collections.Generic;
-using Game.Rendering;
-using TMPro;
-using Unity.Mathematics;
-using UnityEngine;
-using UnityEngine.Rendering;
+namespace NodeController.Extensions {
+	using System.Collections.Generic;
+	using Game.Rendering;
+	using TMPro;
+	using Unity.Mathematics;
+	using UnityEngine.Rendering;
+	using UnityEngine;
 
-namespace NodeController.Extensions
-{
 	/// <summary>
 	/// Renders world-space text overlays using TextMeshPro glyph meshes.
 	/// Based on RoadSpeedAdjuster's SpeedLimitRenderSystem approach:
@@ -133,22 +132,50 @@ namespace NodeController.Extensions
 			var textMesh = overlayRenderSystem.GetTextMesh();
 			if (textMesh == null) return default;
 
+			// Save original state so we don't permanently mutate the shared TMP component
+			var savedColor = textMesh.color;
+			var savedFontSize = textMesh.fontSize;
+			var savedAlignment = textMesh.alignment;
+			var savedCharSpacing = textMesh.characterSpacing;
+			var savedFontStyle = textMesh.fontStyle;
+
 			// Configure text appearance
 			textMesh.rectTransform.sizeDelta = new Vector2(500f, 100f);
 			textMesh.fontSize = 35f;
 			textMesh.alignment = TextAlignmentOptions.Center;
-			textMesh.color = color;
+			textMesh.color = Color.white;
 			textMesh.characterSpacing = 8f;
 			textMesh.fontStyle = FontStyles.Normal;
 
 			var textInfo = textMesh.GetTextInfo(text);
 
 			if (textInfo.meshInfo.Length == 0)
+			{
+				textMesh.color = savedColor;
+				textMesh.fontSize = savedFontSize;
+				textMesh.alignment = savedAlignment;
+				textMesh.characterSpacing = savedCharSpacing;
+				textMesh.fontStyle = savedFontStyle;
 				return default;
+			}
 
 			var tmpMeshInfo = textInfo.meshInfo[0];
 			if (tmpMeshInfo.vertexCount == 0)
+			{
+				textMesh.color = savedColor;
+				textMesh.fontSize = savedFontSize;
+				textMesh.alignment = savedAlignment;
+				textMesh.characterSpacing = savedCharSpacing;
+				textMesh.fontStyle = savedFontStyle;
 				return default;
+			}
+
+			// Use white vertex colors so the SDF shader's _FaceColor
+			// is the sole color source (avoids _FaceColor * vertex_color double-tinting).
+			// Must match vertices.Length (TMP pre-allocates arrays larger than vertexCount).
+			var whiteColors = new Color32[tmpMeshInfo.vertices.Length];
+			for (var i = 0; i < whiteColors.Length; i++)
+				whiteColors[i] = new Color32(255, 255, 255, 255);
 
 			// Create Unity Mesh from TMP data
 			var mesh = new Mesh
@@ -158,7 +185,7 @@ namespace NodeController.Extensions
 				triangles = tmpMeshInfo.triangles,
 				uv = tmpMeshInfo.uvs0,
 				uv2 = tmpMeshInfo.uvs2,
-				colors32 = tmpMeshInfo.colors32
+				colors32 = whiteColors
 			};
 			mesh.RecalculateBounds();
 
@@ -167,13 +194,22 @@ namespace NodeController.Extensions
 			{
 				name = $"NCTextMat_{text}"
 			};
-			material.SetColor(faceColorID, color);
 			material.SetFloat("_FaceDilate", 0f);
 			material.SetFloat("_OutlineWidth", 0f);
 
-			// Copy font atlas parameters for correct SDF rendering
+			// Copy font atlas parameters for correct SDF rendering,
+			// then set _FaceColor last so it is never overwritten by the copy
 			overlayRenderSystem.CopyFontAtlasParameters(
 				tmpMeshInfo.material, material);
+			material.SetColor(faceColorID, color);
+
+			// Restore the shared TMP component to its original state so we
+			// don't permanently tint game text that uses the same font material
+			textMesh.color = savedColor;
+			textMesh.fontSize = savedFontSize;
+			textMesh.alignment = savedAlignment;
+			textMesh.characterSpacing = savedCharSpacing;
+			textMesh.fontStyle = savedFontStyle;
 
 			return new TextMeshEntry { Mesh = mesh, Material = material };
 		}

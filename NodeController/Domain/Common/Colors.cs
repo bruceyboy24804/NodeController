@@ -1,8 +1,7 @@
-using System;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using System;
+	using UnityEngine;
 
-namespace NodeController.Domain.Common
-{
     public static class Colors
     {
         private const byte Alpha = 224;

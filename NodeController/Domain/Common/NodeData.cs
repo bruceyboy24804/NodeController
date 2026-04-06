@@ -1,9 +1,7 @@
-using System.Collections.Generic;
-using Unity.Entities;
-using Unity.Mathematics;
+namespace NodeController.Domain.Common {
+	using Unity.Entities;
+	using Unity.Mathematics;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// Stores per-node modification data. CS2 equivalent of the CS1 NodeData class.
 	/// In CS2, nodes are identified by Entity rather than ushort ID.
@@ -35,27 +33,14 @@ namespace NodeController.Domain.Common
 
 		public float Shift { get; set; }
 
+		/// <summary>
+		/// When true, rendering components are stripped from secondary
+		/// lane entities at this node (hides crosswalk/crossing markings).
+		/// </summary>
+		public bool HideNodeMarkings { get; set; }
+
 		public SegmentEndData FirstMainSegmentEnd { get; set; }
 		public SegmentEndData SecondMainSegmentEnd { get; set; }
-
-		/// <summary>
-		/// All segment end data for this node.
-		/// </summary>
-		public List<SegmentEndData> SegmentEndDatas { get; set; } = new();
-
-		/// <summary>
-		/// Main segment end datas (first and second, if set).
-		/// </summary>
-		public IEnumerable<SegmentEndData> MainSegmentEndDatas
-		{
-			get
-			{
-				if (FirstMainSegmentEnd != null)
-					yield return FirstMainSegmentEnd;
-				if (SecondMainSegmentEnd != null)
-					yield return SecondMainSegmentEnd;
-			}
-		}
 
 		/// <summary>
 		/// Bezier trajectory between the two main segment ends.
@@ -85,11 +70,6 @@ namespace NodeController.Domain.Common
 			}
 		}
 
-		public NodeData()
-		{
-			StyleType = NodeStyleType.Custom;
-		}
-
 		public NodeData(Entity nodeEntity, float3 position)
 		{
 			NodeEntity = nodeEntity;
@@ -98,25 +78,14 @@ namespace NodeController.Domain.Common
 		}
 
 		/// <summary>
-		/// Sets new main segment end pair.
+		/// Sets a new main segment end pair.
 		/// </summary>
-		public void SetMain(Entity firstSegment, Entity secondSegment)
+		public void SetMain(SegmentEndData first, SegmentEndData second)
 		{
-			SegmentEndData newFirst = null;
-			SegmentEndData newSecond = null;
-
-			foreach (var segEnd in SegmentEndDatas)
-			{
-				if (segEnd.SegmentEntity == firstSegment)
-					newFirst = segEnd;
-				if (segEnd.SegmentEntity == secondSegment)
-					newSecond = segEnd;
-			}
-
-			if (newFirst != null)
-				FirstMainSegmentEnd = newFirst;
-			if (newSecond != null)
-				SecondMainSegmentEnd = newSecond;
+			if (first != null)
+				FirstMainSegmentEnd = first;
+			if (second != null)
+				SecondMainSegmentEnd = second;
 		}
 	}
 }

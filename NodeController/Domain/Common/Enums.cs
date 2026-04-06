@@ -1,5 +1,4 @@
-namespace NodeController.Domain.Common
-{
+namespace NodeController.Domain.Common {
 	public enum SideType : byte
 	{
 		Left,

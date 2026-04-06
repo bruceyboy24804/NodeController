@@ -1,7 +1,4 @@
-﻿
-
-namespace NodeController.Extensions
-{
+namespace NodeController.Extensions {
     using System;
     using System.Collections.Generic;
     using Colossal.UI.Binding;

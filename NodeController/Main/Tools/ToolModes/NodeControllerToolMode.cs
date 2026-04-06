@@ -1,18 +1,18 @@
-using Colossal.Mathematics;
-using Game.Common;
-using Game.Input;
-using Game.Net;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using NodeController.Extensions;
-using NodeController.Main.Helpers;
-using NodeController.Main.Rendering;
-using Unity.Entities;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Main.Tools.ToolModes {
+	using Game.Common;
+	using Game.Input;
+	using Game.Net;
+	using Game.Rendering;
+	using Colossal.Mathematics;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Domain.Components;
+	using NodeController.Extensions;
+	using NodeController.Main.Helpers;
+	using NodeController.Main.Rendering;
 
-namespace NodeController.Main.Tools.ToolModes
-{
 	/// <summary>
 	/// Base class for all NodeController tool modes.
 	/// Mirrors the CS1 NodeControllerToolMode pattern.
@@ -30,6 +30,27 @@ namespace NodeController.Main.Tools.ToolModes
 		public bool ShiftHeld { get; set; }
 		public bool CtrlHeld { get; set; }
 		public bool AltHeld { get; set; }
+
+		protected bool OnlyShiftHeld => ShiftHeld && !CtrlHeld && !AltHeld;
+		protected bool OnlyCtrlHeld => CtrlHeld && !ShiftHeld && !AltHeld;
+		protected bool OnlyAltHeld => AltHeld && !ShiftHeld && !CtrlHeld;
+
+		protected int GetModifierState()
+		{
+			int state = 0;
+			if (AltHeld) state += 1;
+			if (CtrlHeld) state += 2;
+			if (ShiftHeld) state += 4;
+			return state;
+		}
+
+		protected static float3 SnapDelta(float3 delta, float step)
+		{
+			return new float3(
+				math.round(delta.x / step) * step,
+				math.round(delta.y / step) * step,
+				math.round(delta.z / step) * step);
+		}
 
 		public void SetTool(NodeControllerTool tool)
 		{
@@ -58,6 +79,12 @@ namespace NodeController.Main.Tools.ToolModes
 		/// Called every frame while this mode is active.
 		/// </summary>
 		public virtual void OnToolUpdate() { }
+
+		/// <summary>
+		/// Called when the mouse scroll wheel is moved.
+		/// delta is normalised to +1 (scroll up) or -1 (scroll down).
+		/// </summary>
+		public virtual void OnScroll(float delta) { }
 
 		/// <summary>
 		/// Called when primary mouse button is clicked (down + up).
@@ -91,32 +118,21 @@ namespace NodeController.Main.Tools.ToolModes
 		public abstract void RenderOverlay(NCOverlayRenderSystem renderer);
 
 		// =============================================================
-		// Preview entity lifecycle (NT OperationPhase pattern)
+		// Handle callbacks (NT pattern)
+		// Tool modes override these to react to handle interactions.
 		// =============================================================
 
-		/// <summary>
-		/// Current operation phase. Controls HandleTempEntities dispatch:
-		///   Idle       — no preview entities needed
-		///   Configuring — user adjusting params, no preview yet
-		///   Ready      — emit ghost preview entities each frame
-		///   Applying   — changes committed, clear previews
-		/// Tool modes set this to drive the preview lifecycle.
-		/// </summary>
-		public OperationPhase Phase { get; set; } = OperationPhase.Idle;
+		/// <summary>Called when a handle is clicked (down + up, no drag).</summary>
+		public virtual void OnHandleClick(Entity handle) { }
 
-		/// <summary>
-		/// Set to true when preview state changes and ghost entities
-		/// need to be regenerated. Prevents redundant re-emission.
-		/// The tool reads and resets this flag each frame.
-		/// (NT's m_UpdateNeeded pattern)
-		/// </summary>
-		public bool UpdateNeeded { get; set; }
+		/// <summary>Called when a handle drag starts (past threshold).</summary>
+		public virtual void OnHandleDragStart(Entity handle) { }
 
-		/// <summary>
-		/// Emit CreationDefinition + NetCourse preview entities via the ECB.
-		/// Called by HandleTempEntities when Phase == Ready and UpdateNeeded.
-		/// </summary>
-		public virtual void EmitPreviewEntities(EntityCommandBuffer ecb) { }
+		/// <summary>Called each frame while dragging a handle.</summary>
+		public virtual void OnHandleDragging(Entity handle) { }
+
+		/// <summary>Called when a handle drag ends (mouse released).</summary>
+		public virtual void OnHandleDragEnd(Entity handle) { }
 
 		/// <summary>
 		/// Returns context-sensitive tooltip text for the current mode state.
@@ -212,15 +228,8 @@ namespace NodeController.Main.Tools.ToolModes
 			// Store absolute points in domain data
 			segEnd.Endpoint = newEndpoint;
 			segEnd.ControlPoint = newControlPoint;
-		}
 
-		/// <summary>
-		/// Triggers geometry recalculation for the selected node and all
-		/// connected edges.
-		/// </summary>
-		protected void MarkEdgeUpdated(Entity segEntity)
-		{
-			Tool.MarkEdgeAndNodeUpdated(Tool.SelectedNode);
+			Tool.MarkEdgeAndNodeUpdated(segEnd.NodeEntity);
 		}
 	}
 }

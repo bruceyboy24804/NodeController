@@ -1,5 +1,4 @@
-namespace NodeController.Main.Tools.ToolModes
-{
+namespace NodeController.Main.Tools.ToolModes {
 	/// <summary>
 	/// All tool mode types in NodeController.
 	/// Mirrors the CS1 NodeController tool mode types.
@@ -14,7 +13,5 @@ namespace NodeController.Main.Tools.ToolModes
 		RotateCorner,
 		Align,
 		ChangeMain,
-		Slope,
-		StraightenEnd,
 	}
 }

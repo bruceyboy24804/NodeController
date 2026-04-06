@@ -1,18 +1,17 @@
-using Colossal.Mathematics;
-using Game.Input;
-using Game.Net;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using Mode = NodeController.Domain.Common.Mode;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Entities;
-using Unity.Mathematics;
-using UnityEngine;
-using UnityEngine.InputSystem;
+namespace NodeController.Main.Tools.ToolModes {
+	using Game.Input;
+	using Game.Net;
+	using Game.Rendering;
+	using Colossal.Mathematics;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using UnityEngine.InputSystem;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
+	using Mode = NodeController.Domain.Common.Mode;
 
-namespace NodeController.Main.Tools.ToolModes
-{
 	/// <summary>
 	/// Rotate the segment end by dragging around its center.
 	/// Free rotation by default with exponential smoothing.
@@ -154,6 +153,7 @@ namespace NodeController.Main.Tools.ToolModes
 			smoothedAngle += degrees;
 			ApplyRotation(smoothedAngle);
 			beginDirection = CurrentDirection;
+			Tool.PlaySelectSound();
 		}
 
 		public override void OnMouseDrag(float3 mouseWorldPos)

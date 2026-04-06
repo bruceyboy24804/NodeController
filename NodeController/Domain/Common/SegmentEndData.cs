@@ -1,16 +1,16 @@
-using System;
-using System.Linq;
-using Colossal.Mathematics;
-using Game.Net;
-using Game.Rendering;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Entities;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Domain.Common {
+	using System.Linq;
+	using System;
+	using System.Collections.Generic;
+	using Game.Net;
+	using Game.Rendering;
+	using Colossal.Mathematics;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
 
-namespace NodeController.Domain.Common
-{
 	/// <summary>
 	/// Stores per-segment-end modification data. CS2 equivalent of the CS1 SegmentEndData class.
 	/// Each segment has two ends (one at each node), and each end has left/right sides.
@@ -47,6 +47,15 @@ namespace NodeController.Domain.Common
 		/// recalculates EdgeGeometry → we re-read stale data.
 		/// </summary>
 		public bool SkipInitialize { get; set; }
+
+		/// <summary>
+		/// True after the first call to InitializeSegmentEnd.
+		/// When true, InitializeSegmentEnd skips re-reading
+		/// OriginalEndpoint/Endpoint from the ECS Curve (which the game
+		/// may have regenerated, wiping our modifications) and only
+		/// refreshes trajectory/flag data instead.
+		/// </summary>
+		public bool HasBaseline { get; set; }
 
 		public float Width { get; set; }
 		public float HalfWidth { get; set; }
@@ -142,6 +151,14 @@ namespace NodeController.Domain.Common
 		public float MinOffset { get; private set; } = NodeStyle.MinOffset;
 		public float MaxOffset { get; private set; } = NodeStyle.MaxOffset;
 
+		/// <summary>
+		/// The offset already consumed by the segment end at the other node of
+		/// this segment. Set by the manager before CalculateSegmentLimit so that
+		/// MaxOffset is clamped to prevent the two ends from crossing each other.
+		/// -1 means not set (no cap applied).
+		/// </summary>
+		public float OpposingOffset { get; set; } = -1f;
+
 		private float RotateValue
 		{
 			get => rotateValue;
@@ -163,14 +180,11 @@ namespace NodeController.Domain.Common
 			get
 			{
 				if (Mode != Mode.FreeForm) return rotateValue;
-				var originDir = ((Vector3)LeftSide.OriginalPos).MakeFlat()
-					- ((Vector3)RightSide.OriginalPos).MakeFlat();
-				var currentDir = ((Vector3)LeftSide.StartPos).MakeFlat()
-					- ((Vector3)RightSide.StartPos).MakeFlat();
-				var rotation = Quaternion.FromToRotation(originDir, currentDir);
-				return rotation.eulerAngles.y > 180f
-					? rotation.eulerAngles.y - 360f
-					: rotation.eulerAngles.y;
+				var originDir = ((float3)LeftSide.OriginalPos - (float3)RightSide.OriginalPos).xz;
+				var currentDir = ((float3)LeftSide.StartPos - (float3)RightSide.StartPos).xz;
+				return math.degrees(MathUtils.RotationAngleSignedRight(
+					math.normalizesafe(originDir),
+					math.normalizesafe(currentDir)));
 			}
 			set
 			{
@@ -185,6 +199,27 @@ namespace NodeController.Domain.Common
 					var rightDir = RightDirDelta;
 					rightDir.x += delta;
 					RightDirDelta = rightDir;
+
+					// Also rotate the corner positions around the segment center
+					var leftOriginalPos = ((float3)LeftSide.OriginalPos).MakeFlat();
+					var rightOriginalPos = ((float3)RightSide.OriginalPos).MakeFlat();
+					var originDir = leftOriginalPos - rightOriginalPos;
+					var length = math.length(originDir);
+					var dir = (float3)(UnityEngine.Quaternion.AngleAxis(value, UnityEngine.Vector3.up)
+						* (UnityEngine.Vector3)math.normalizesafe(originDir));
+					var center = (float3)CalculatedPosition;
+
+					var leftPos = center + dir * length * 0.5f;
+					var leftDelta = leftPos - leftOriginalPos;
+					leftDelta = LeftSide.FromAbsoluteDeltaPos(leftDelta);
+					leftDelta.y = LeftSide.PosDelta.y;
+					LeftSide.PosDelta = leftDelta;
+
+					var rightPos = center - dir * length * 0.5f;
+					var rightDelta = rightPos - rightOriginalPos;
+					rightDelta = RightSide.FromAbsoluteDeltaPos(rightDelta);
+					rightDelta.y = RightSide.PosDelta.y;
+					RightSide.PosDelta = rightDelta;
 				}
 			}
 		}
@@ -203,10 +238,34 @@ namespace NodeController.Domain.Common
 				var leftPos = LeftSide.StartPos;
 				var rightPos = RightSide.StartPos;
 				var deltaH = rightPos.y - leftPos.y;
-				var distance = ((Vector3)(rightPos - leftPos)).magnitude;
-				return Mathf.Asin(deltaH / distance) * Mathf.Rad2Deg;
+				var distance = math.length((float3)rightPos - (float3)leftPos);
+				return math.degrees(math.asin(deltaH / distance));
 			}
-			set => twistValue = value;
+			set
+			{
+				if (Mode != Mode.FreeForm)
+				{
+					twistValue = value;
+				}
+				else
+				{
+					var direction = (float3)(RightSide.StartPos - LeftSide.StartPos);
+					var halfWidth = math.length(direction) * 0.5f;
+					direction = direction.MakeFlatNormalized();
+					var normal = direction.Turn90(false);
+					direction = (float3)(UnityEngine.Quaternion.AngleAxis(value, (UnityEngine.Vector3)normal)
+						* (UnityEngine.Vector3)direction);
+					var center = (float3)CalculatedPosition;
+
+					var leftPos = center - direction * halfWidth;
+					var leftDelta = leftPos - (float3)LeftSide.OriginalPos;
+					LeftSide.PosDelta = LeftSide.FromAbsoluteDeltaPos(leftDelta);
+
+					var rightPos = center + direction * halfWidth;
+					var rightDelta = rightPos - (float3)RightSide.OriginalPos;
+					RightSide.PosDelta = RightSide.FromAbsoluteDeltaPos(rightDelta);
+				}
+			}
 		}
 
 		public float Shift
@@ -214,7 +273,23 @@ namespace NodeController.Domain.Common
 			get => Mode != Mode.FreeForm
 				? shiftValue
 				: (RightPosDelta.z + LeftPosDelta.z) * 0.5f;
-			set => shiftValue = value;
+			set
+			{
+				if (Mode != Mode.FreeForm)
+				{
+					shiftValue = value;
+				}
+				else
+				{
+					var delta = value - Shift;
+					var right = RightPosDelta;
+					right.z += delta;
+					RightPosDelta = right;
+					var left = LeftPosDelta;
+					left.z += delta;
+					LeftPosDelta = left;
+				}
+			}
 		}
 
 		public float Stretch
@@ -223,7 +298,28 @@ namespace NodeController.Domain.Common
 				? stretchValue
 				: MathExtensions.LengthXZ(
 					RightSide.StartPos - LeftSide.StartPos) / (HalfWidth * 2f);
-			set => stretchValue = value;
+			set
+			{
+				if (Mode != Mode.FreeForm)
+				{
+					stretchValue = value;
+				}
+				else
+				{
+					var direction = math.normalizesafe(
+						(float3)(LeftSide.StartPos - RightSide.StartPos));
+					var halfWidth = HalfWidth * value;
+					var center = (float3)CalculatedPosition;
+
+					var leftPos = center + direction * halfWidth;
+					var leftDelta = leftPos - (float3)LeftSide.OriginalPos;
+					LeftSide.PosDelta = LeftSide.FromAbsoluteDeltaPos(leftDelta);
+
+					var rightPos = center - direction * halfWidth;
+					var rightDelta = rightPos - (float3)RightSide.OriginalPos;
+					RightSide.PosDelta = RightSide.FromAbsoluteDeltaPos(rightDelta);
+				}
+			}
 		}
 
 		public float StretchPercent
@@ -299,13 +395,13 @@ namespace NodeController.Domain.Common
 		public float WidthRatio => Mode switch
 		{
 			Mode.Flat => Stretch,
-			Mode.Slope => Stretch * Mathf.Cos(TwistAngle * Mathf.Deg2Rad),
+			Mode.Slope => Stretch * math.cos(math.radians(TwistAngle)),
 			Mode.FreeForm => 1f,
 			_ => 1f,
 		};
 
 		public float HeightRatio =>
-			Mode != Mode.Flat ? Mathf.Tan(TwistAngle * Mathf.Deg2Rad) : 0f;
+			Mode != Mode.Flat ? math.tan(math.radians(TwistAngle)) : 0f;
 
 		public bool IsStartBorderOffset => offsetValue == MinOffset;
 		public bool IsEndBorderOffset => offsetValue == MaxOffset;
@@ -391,16 +487,14 @@ namespace NodeController.Domain.Common
 			// Average direction from both sides
 			var avgDir = math.normalizesafe((float3)LeftSide.StartDir + (float3)RightSide.StartDir);
 
-			// Preserve the original control arm length
-			var originalArmLength = math.length(ControlPoint - Endpoint);
-			if (originalArmLength < 0.01f)
-				originalArmLength = math.length(
-					OriginalControlPoint - OriginalEndpoint);
+			// Use original arm length as base to avoid compounding
+			var baseArmLength = math.length(OriginalControlPoint - OriginalEndpoint);
+			if (baseArmLength < 0.01f)
+				baseArmLength = math.length(ControlPoint - Endpoint);
 
-			// Control point = endpoint + direction * arm length
-			// For start node, control points along tangent away from node
-			// For end node, tangent points toward node (same convention)
-			var newControlPoint = newEndpoint + avgDir * originalArmLength;
+			// Control point = endpoint + direction * arm length * stretch
+			// Stretch scales the control arm (default 1.0 = no change)
+			var newControlPoint = newEndpoint + avgDir * baseArmLength * Stretch;
 
 			Endpoint = newEndpoint;
 			ControlPoint = newControlPoint;
@@ -457,27 +551,90 @@ namespace NodeController.Domain.Common
 			HasOverlayData = false;
 			var segEntity = SegmentEntity;
 			if (!em.HasComponent<Edge>(segEntity)) return;
-			if (!em.HasComponent<EdgeGeometry>(segEntity)) return;
+			if (!em.HasComponent<Curve>(segEntity)) return;
 
 			var edge = em.GetComponentData<Edge>(segEntity);
-			var edgeGeo = em.GetComponentData<EdgeGeometry>(segEntity);
 			bool isEnd = NodeEntity == edge.m_End;
 
-			// Start half: .a = node side, .d = segment center
-			// End half:   .d = node side, .a = segment center
-			Segment half = isEnd ? edgeGeo.m_End : edgeGeo.m_Start;
-			LeftCornerPos = isEnd ? half.m_Left.d : half.m_Left.a;
-			RightCornerPos = isEnd ? half.m_Right.d : half.m_Right.a;
-			LeftFarPos = isEnd ? half.m_Left.a : half.m_Left.d;
-			RightFarPos = isEnd ? half.m_Right.a : half.m_Right.d;
-			LeftCurve = half.m_Left;
-			RightCurve = half.m_Right;
-
 			// Cache center curve, oriented so t=0 is node side
-			if (em.HasComponent<Curve>(segEntity))
+			var rawBezier = em.GetComponentData<Curve>(segEntity).m_Bezier;
+			CenterCurve = isEnd ? MathUtils.Invert(rawBezier) : rawBezier;
+
+			if (em.HasComponent<EdgeGeometry>(segEntity))
 			{
-				var bezier = em.GetComponentData<Curve>(segEntity).m_Bezier;
-				CenterCurve = isEnd ? MathUtils.Invert(bezier) : bezier;
+				// Primary path: use EdgeGeometry for accurate left/right curves.
+				//
+				// EdgeGeometry beziers span the FULL edge length (node → far node).
+				// Clip to the near half (t=0..0.5) so the contour stays local to
+				// this node and doesn't draw a box all the way to the other node.
+				var edgeGeo = em.GetComponentData<EdgeGeometry>(segEntity);
+				Segment half = isEnd ? edgeGeo.m_End : edgeGeo.m_Start;
+				var clipRange = new float2(0f, 0.5f);
+				if (!isEnd)
+				{
+					var leftFull  = half.m_Left;
+					var rightFull = half.m_Right;
+					LeftCornerPos  = leftFull.a;
+					RightCornerPos = rightFull.a;
+					LeftCurve      = MathUtils.Cut(leftFull,  clipRange);
+					RightCurve     = MathUtils.Cut(rightFull, clipRange);
+					LeftFarPos     = LeftCurve.d;
+					RightFarPos    = RightCurve.d;
+				}
+				else
+				{
+					// Swap spatial Left/Right so they match Invert(m_End.m_Right/Left)
+					var leftFull  = half.m_Right;
+					var rightFull = half.m_Left;
+					LeftCornerPos  = leftFull.d;
+					RightCornerPos = rightFull.d;
+					// Invert so t=0 is at this node, then clip to near half
+					LeftCurve      = MathUtils.Cut(MathUtils.Invert(leftFull),  clipRange);
+					RightCurve     = MathUtils.Cut(MathUtils.Invert(rightFull), clipRange);
+					LeftFarPos     = LeftCurve.d;
+					RightFarPos    = RightCurve.d;
+				}
+			}
+			else
+			{
+				// Fallback: EdgeGeometry absent (e.g. node-less or switch segments).
+				// Build approximate overlay by offsetting the center curve laterally
+				// by HalfWidth. Not pixel-perfect but gives valid overlay/handles.
+				var hw = HalfWidth > 0f ? HalfWidth : 4f;
+
+				// Perpendicular at node side (a/b) and far side (c/d)
+				var tangA = math.normalizesafe(CenterCurve.b - CenterCurve.a);
+				var tangD = math.normalizesafe(CenterCurve.d - CenterCurve.c);
+				var perpA = new float3(-tangA.z, 0f, tangA.x);
+				var perpD = new float3(-tangD.z, 0f, tangD.x);
+
+				// Offset all four control points; b/c use blended perp so the
+				// interior handles stay reasonable on curved segments.
+				var perpB = math.normalizesafe(perpA + perpD);
+				var perpC = perpB;
+
+				var leftFull = new Bezier4x3
+				{
+					a = CenterCurve.a + perpA * hw,
+					b = CenterCurve.b + perpB * hw,
+					c = CenterCurve.c + perpC * hw,
+					d = CenterCurve.d + perpD * hw,
+				};
+				var rightFull = new Bezier4x3
+				{
+					a = CenterCurve.a - perpA * hw,
+					b = CenterCurve.b - perpB * hw,
+					c = CenterCurve.c - perpC * hw,
+					d = CenterCurve.d - perpD * hw,
+				};
+
+				LeftCornerPos  = leftFull.a;
+				RightCornerPos = rightFull.a;
+				var clipRange  = new float2(0f, 0.5f);
+				LeftCurve      = MathUtils.Cut(leftFull,  clipRange);
+				RightCurve     = MathUtils.Cut(rightFull, clipRange);
+				LeftFarPos     = LeftCurve.d;
+				RightFarPos    = RightCurve.d;
 			}
 
 			HasOverlayData = true;
@@ -890,6 +1047,17 @@ namespace NodeController.Domain.Common
 				RawSegmentBezier.Distance(0f, segmentMaxT),
 				MaxPossibleOffset);
 
+			// Guardrail: don't let this end's offset eat into the opposing
+			// end's territory. Leave at least 1 m of clearance between them.
+			if (OpposingOffset >= 0f)
+			{
+				const float clearance = 1f;
+				var maxFromOpposing = RawSegmentBezier.Length
+					- OpposingOffset - clearance;
+				MaxOffset = Mathf.Min(MaxOffset,
+					Mathf.Max(MaxOffset > 0f ? 0f : MaxOffset, maxFromOpposing));
+			}
+
 			SegmentBezier = (BezierTrajectory)
 				RawSegmentBezier.Cut(0f, segmentMaxT);
 		}
@@ -1013,10 +1181,10 @@ namespace NodeController.Domain.Common
 		{
 			var first = MathExtensions.NormalizeXZ(cornerDir);
 			var second = MathExtensions.NormalizeXZ(segmentDir);
-			var sign = -Mathf.Sign(MathExtensions.CrossXZ(first, second));
-			var angle = Mathf.Acos(Mathf.Clamp(
+			var sign = -math.sign(MathExtensions.CrossXZ(first, second));
+			var angle = math.acos(math.clamp(
 				MathExtensions.DotXZ(first, second), -1f, 1f));
-			return sign * angle * Mathf.Rad2Deg;
+			return sign * math.degrees(angle);
 		}
 
 		// =============================================================
@@ -1144,215 +1312,6 @@ namespace NodeController.Domain.Common
 			{
 				left = new SideLimits(data.LeftSide);
 				right = new SideLimits(data.RightSide);
-			}
-		}
-
-		public static void UpdateMinLimits(NodeData data)
-		{
-			var endDatas = data.SegmentEndDatas
-				.OrderBy(s => s.AbsoluteAngle).ToArray();
-			var count = endDatas.Length;
-			var limits = endDatas
-				.Select(d => new SegmentLimits(d)).ToArray();
-
-			if (count >= 2 && !data.IsMiddleNode)
-			{
-				for (var leftI = 0; leftI < count; leftI += 1)
-				{
-					if (!GetNextIndex(endDatas, leftI, out var rightI))
-						continue;
-
-					GetMainMinLimit(endDatas[leftI], endDatas[rightI],
-						count, ref limits[leftI].left,
-						ref limits[rightI].right);
-
-					limits[leftI].left.defaultT =
-						limits[leftI].left.mainMinT;
-					limits[rightI].right.defaultT =
-						limits[rightI].right.mainMinT;
-
-					var leftDir = MathExtensions.NormalizeXZ(
-						endDatas[leftI].RawSegmentBezier.StartDirection);
-					var rightDir = MathExtensions.NormalizeXZ(
-						endDatas[rightI].RawSegmentBezier.StartDirection);
-					var cross = MathExtensions.CrossXZ(leftDir, rightDir);
-					var dot = MathExtensions.DotXZ(leftDir, rightDir);
-
-					if ((cross > 0f || dot < -0.75f)
-						&& (count > 2
-							|| (dot > -0.999f && cross > 0.001f)))
-					{
-						if (GetPrevIndex(endDatas, leftI, out var prevLeftI))
-							GetSubMinLimit(
-								endDatas[leftI].RightSide.MainTrajectory,
-								endDatas[prevLeftI].LeftSide.MainTrajectory,
-								SideType.Left,
-								ref limits[leftI].left.defaultT);
-
-						if (GetNextIndex(endDatas, rightI, out var nextRightI))
-							GetSubMinLimit(
-								endDatas[rightI].LeftSide.MainTrajectory,
-								endDatas[nextRightI].RightSide.MainTrajectory,
-								SideType.Right,
-								ref limits[rightI].right.defaultT);
-					}
-				}
-
-				if (count >= 3)
-				{
-					for (var currentI = 0; currentI < count; currentI += 1)
-					{
-						if (!GetPrevIndex(endDatas, currentI, out var prevI)
-							|| !GetNextIndex(endDatas, currentI, out var nextI)
-							|| prevI == nextI)
-							continue;
-
-						var prevMin = Mathf.Clamp01(
-							limits[prevI].left.mainMinT ?? 0f);
-						var nextMin = Mathf.Clamp01(
-							limits[nextI].right.mainMinT ?? 0f);
-						var prevBezier =
-							endDatas[prevI].LeftSide.MainTrajectory;
-						var nextBezier =
-							endDatas[nextI].RightSide.MainTrajectory;
-
-						var limitBezier = new BezierTrajectory(
-							(float3)prevBezier.Position(prevMin),
-							-(float3)prevBezier.Tangent(prevMin),
-							(float3)nextBezier.Position(nextMin),
-							-(float3)nextBezier.Tangent(nextMin),
-							new BezierTrajectory.Data(true, true, true));
-
-						if (Intersection.CalculateSingle(
-							endDatas[currentI].LeftSide.MainTrajectory,
-							limitBezier, out var leftT, out _))
-						{
-							limits[currentI].left.mainMinT = Mathf.Max(
-								limits[currentI].left.mainMinT ?? 0f, leftT);
-							limits[currentI].left.defaultT = Mathf.Max(
-								limits[currentI].left.defaultT ?? 0f, leftT);
-						}
-
-						if (Intersection.CalculateSingle(
-							endDatas[currentI].RightSide.MainTrajectory,
-							limitBezier, out var rightT, out _))
-						{
-							limits[currentI].right.mainMinT = Mathf.Max(
-								limits[currentI].right.mainMinT ?? 0f,
-								rightT);
-							limits[currentI].right.defaultT = Mathf.Max(
-								limits[currentI].right.defaultT ?? 0f,
-								rightT);
-						}
-					}
-				}
-
-				for (var currentI = 0; currentI < count; currentI += 1)
-				{
-					if ((limits[currentI].left.defaultT == null)
-						!= (limits[currentI].right.defaultT == null))
-					{
-						if (limits[currentI].left.defaultT == null)
-						{
-							if (limits[currentI].right.defaultT.Value == 0)
-								limits[currentI].left.defaultT = 0;
-						}
-						else if (limits[currentI].right.defaultT == null)
-						{
-							if (limits[currentI].left.defaultT.Value == 0)
-								limits[currentI].right.defaultT = 0;
-						}
-					}
-
-					var minCornerOffset =
-						endDatas[currentI].GetMinCornerOffset(
-							data.Style.DefaultOffset);
-					var defaultOffset =
-						endDatas[currentI].HalfWidth < 4f ? 0f : 8f;
-					var additionalOffset = data.Style.AdditionalOffset;
-
-					CorrectDefaultOffset(
-						endDatas[currentI].LeftSide.MainTrajectory,
-						ref limits[currentI].left.defaultT,
-						count == 2, defaultOffset,
-						minCornerOffset, additionalOffset);
-					CorrectDefaultOffset(
-						endDatas[currentI].RightSide.MainTrajectory,
-						ref limits[currentI].right.defaultT,
-						count == 2, defaultOffset,
-						minCornerOffset, additionalOffset);
-
-					if (!limits[currentI].left.MinFound
-						&& GetPrevIndex(endDatas, currentI, out var prevI2))
-					{
-						if (Intersection.CalculateSingle(
-							endDatas[currentI].LeftSide.AdditionalTrajectory,
-							endDatas[prevI2].RightSide.RawTrajectory,
-							out var leftT2, out _))
-							limits[currentI].left.additionalMinT = leftT2;
-					}
-
-					if (!limits[currentI].right.MinFound
-						&& GetNextIndex(endDatas, currentI, out var nextI2))
-					{
-						if (Intersection.CalculateSingle(
-							endDatas[currentI].RightSide.AdditionalTrajectory,
-							endDatas[nextI2].LeftSide.RawTrajectory,
-							out var rightT2, out _))
-							limits[currentI].right.additionalMinT = rightT2;
-					}
-				}
-			}
-			else if (count == 1)
-			{
-				limits[0].left.mainMinT = null;
-				limits[0].right.mainMinT = null;
-			}
-
-			for (var i = 0; i < count; i += 1)
-			{
-				var endData = endDatas[i];
-
-				if (endData.IsNodeLess)
-				{
-					endData.LeftSide.MinT = limits[i].left.FinalMinT;
-					endData.RightSide.MinT = limits[i].right.FinalMinT;
-				}
-				else if (endData.Mode == Mode.FreeForm)
-				{
-					endData.LeftSide.MinT = endData.LeftSide.MainT;
-					endData.RightSide.MinT = endData.RightSide.MainT;
-				}
-				else
-				{
-					endData.LeftSide.MinT = limits[i].left.FinalMinT;
-					endData.RightSide.MinT = limits[i].right.FinalMinT;
-				}
-
-				if (endData.IsNodeLess)
-				{
-					endData.LeftSide.DefaultT = endData.LeftSide.MainT;
-					endData.RightSide.DefaultT = endData.RightSide.MainT;
-				}
-				else if (endData.Mode == Mode.FreeForm)
-				{
-					endData.LeftSide.DefaultT =
-						limits[i].left.FinalDefaultT;
-					endData.RightSide.DefaultT =
-						limits[i].right.FinalDefaultT;
-				}
-				else if (count >= 2)
-				{
-					endData.LeftSide.DefaultT =
-						limits[i].left.FinalDefaultT;
-					endData.RightSide.DefaultT =
-						limits[i].right.FinalDefaultT;
-				}
-				else
-				{
-					endData.LeftSide.DefaultT = endData.LeftSide.MainT;
-					endData.RightSide.DefaultT = endData.RightSide.MainT;
-				}
 			}
 		}
 
@@ -1525,6 +1484,197 @@ namespace NodeController.Domain.Common
 				Mathf.Max(minCornerOffset - distance, additionalOffset));
 		}
 
+		public static void UpdateMinLimits(
+			NodeData data, IReadOnlyList<SegmentEndData> segmentEnds)
+		{
+			var endDatas = segmentEnds
+				.OrderBy(s => s.AbsoluteAngle)
+				.ToArray();
+			var count = endDatas.Length;
+
+			var limits = new SegmentLimits[count];
+			for (var i = 0; i < count; i++)
+				limits[i] = new SegmentLimits(endDatas[i]);
+
+			if (count >= 2 && !data.IsMiddleNode)
+			{
+				for (var leftI = 0; leftI < count; leftI++)
+				{
+					if (!GetNextIndex(endDatas, leftI, out var rightI))
+						continue;
+
+					GetMainMinLimit(endDatas[leftI], endDatas[rightI], count,
+						ref limits[leftI].left, ref limits[rightI].right);
+					limits[leftI].left.defaultT = limits[leftI].left.mainMinT;
+					limits[rightI].right.defaultT = limits[rightI].right.mainMinT;
+
+					var leftDir = MathExtensions.NormalizeXZ(
+						(float3)endDatas[leftI].RawSegmentBezier.StartDirection);
+					var rightDir = MathExtensions.NormalizeXZ(
+						(float3)endDatas[rightI].RawSegmentBezier.StartDirection);
+					var cross = MathExtensions.CrossXZ(leftDir, rightDir);
+					var dot = MathExtensions.DotXZ(leftDir, rightDir);
+
+					if ((cross > 0f || dot < -0.75f)
+						&& (count > 2 || (dot > -0.999f && cross > 0.001f)))
+					{
+						if (GetPrevIndex(endDatas, leftI, out var prevLeftI))
+							GetSubMinLimit(
+								endDatas[leftI].RightSide.MainTrajectory,
+								endDatas[prevLeftI].LeftSide.MainTrajectory,
+								SideType.Left, ref limits[leftI].left.defaultT);
+
+						if (GetNextIndex(endDatas, rightI, out var nextRightI))
+							GetSubMinLimit(
+								endDatas[rightI].LeftSide.MainTrajectory,
+								endDatas[nextRightI].RightSide.MainTrajectory,
+								SideType.Right, ref limits[rightI].right.defaultT);
+					}
+				}
+
+				if (count >= 3)
+				{
+					for (var currentI = 0; currentI < count; currentI++)
+					{
+						if (!GetPrevIndex(endDatas, currentI, out var prevI)
+							|| !GetNextIndex(endDatas, currentI, out var nextI)
+							|| prevI == nextI)
+							continue;
+
+						var prevMin = math.saturate(limits[prevI].left.mainMinT ?? 0f);
+						var nextMin = math.saturate(limits[nextI].right.mainMinT ?? 0f);
+						var prevBezier = endDatas[prevI].LeftSide.MainTrajectory;
+						var nextBezier = endDatas[nextI].RightSide.MainTrajectory;
+
+						var limitBezier = new BezierTrajectory(
+							prevBezier.Position(prevMin), -prevBezier.Tangent(prevMin),
+							nextBezier.Position(nextMin), -nextBezier.Tangent(nextMin),
+							new BezierTrajectory.Data(true, true, true));
+
+						if (Intersection.CalculateSingle(
+							endDatas[currentI].LeftSide.MainTrajectory,
+							limitBezier, out var leftT, out _))
+						{
+							limits[currentI].left.mainMinT =
+								math.max(limits[currentI].left.mainMinT ?? 0f, leftT);
+							limits[currentI].left.defaultT =
+								math.max(limits[currentI].left.defaultT ?? 0f, leftT);
+						}
+
+						if (Intersection.CalculateSingle(
+							endDatas[currentI].RightSide.MainTrajectory,
+							limitBezier, out var rightT, out _))
+						{
+							limits[currentI].right.mainMinT =
+								math.max(limits[currentI].right.mainMinT ?? 0f, rightT);
+							limits[currentI].right.defaultT =
+								math.max(limits[currentI].right.defaultT ?? 0f, rightT);
+						}
+					}
+				}
+
+				for (var currentI = 0; currentI < count; currentI++)
+				{
+					if ((limits[currentI].left.defaultT == null)
+						!= (limits[currentI].right.defaultT == null))
+					{
+						if (limits[currentI].left.defaultT == null)
+						{
+							if (limits[currentI].right.defaultT.Value == 0)
+								limits[currentI].left.defaultT = 0;
+						}
+						else if (limits[currentI].right.defaultT == null)
+						{
+							if (limits[currentI].left.defaultT.Value == 0)
+								limits[currentI].right.defaultT = 0;
+						}
+					}
+
+					var minCornerOffset =
+						endDatas[currentI].GetMinCornerOffset(data.Style.DefaultOffset);
+					var defaultOffset = endDatas[currentI].HalfWidth < 4f ? 0f : 8f;
+					var additionalOffset = data.Style.AdditionalOffset;
+
+					CorrectDefaultOffset(
+						endDatas[currentI].LeftSide.MainTrajectory,
+						ref limits[currentI].left.defaultT,
+						count == 2, defaultOffset, minCornerOffset, additionalOffset);
+
+					CorrectDefaultOffset(
+						endDatas[currentI].RightSide.MainTrajectory,
+						ref limits[currentI].right.defaultT,
+						count == 2, defaultOffset, minCornerOffset, additionalOffset);
+
+					if (!limits[currentI].left.MinFound
+						&& GetPrevIndex(endDatas, currentI, out var prevI))
+					{
+						if (Intersection.CalculateSingle(
+							endDatas[currentI].LeftSide.AdditionalTrajectory,
+							endDatas[prevI].RightSide.RawTrajectory,
+							out var leftT, out _))
+							limits[currentI].left.additionalMinT = leftT;
+					}
+
+					if (!limits[currentI].right.MinFound
+						&& GetNextIndex(endDatas, currentI, out var nextI))
+					{
+						if (Intersection.CalculateSingle(
+							endDatas[currentI].RightSide.AdditionalTrajectory,
+							endDatas[nextI].LeftSide.RawTrajectory,
+							out var rightT, out _))
+							limits[currentI].right.additionalMinT = rightT;
+					}
+				}
+			}
+			else if (count == 1)
+			{
+				limits[0].left.mainMinT = null;
+				limits[0].right.mainMinT = null;
+			}
+
+			for (var i = 0; i < count; i++)
+			{
+				var endData = endDatas[i];
+
+				if (endData.IsNodeLess)
+				{
+					endData.LeftSide.MinT = limits[i].left.FinalMinT;
+					endData.RightSide.MinT = limits[i].right.FinalMinT;
+				}
+				else if (endData.Mode == Mode.FreeForm)
+				{
+					endData.LeftSide.MinT = endData.LeftSide.MainT;
+					endData.RightSide.MinT = endData.RightSide.MainT;
+				}
+				else
+				{
+					endData.LeftSide.MinT = limits[i].left.FinalMinT;
+					endData.RightSide.MinT = limits[i].right.FinalMinT;
+				}
+
+				if (endData.IsNodeLess)
+				{
+					endData.LeftSide.DefaultT = endData.LeftSide.MainT;
+					endData.RightSide.DefaultT = endData.RightSide.MainT;
+				}
+				else if (endData.Mode == Mode.FreeForm)
+				{
+					endData.LeftSide.DefaultT = limits[i].left.FinalDefaultT;
+					endData.RightSide.DefaultT = limits[i].right.FinalDefaultT;
+				}
+				else if (count >= 2)
+				{
+					endData.LeftSide.DefaultT = limits[i].left.FinalDefaultT;
+					endData.RightSide.DefaultT = limits[i].right.FinalDefaultT;
+				}
+				else
+				{
+					endData.LeftSide.DefaultT = endData.LeftSide.MainT;
+					endData.RightSide.DefaultT = endData.RightSide.MainT;
+				}
+			}
+		}
+
 		public static void UpdateMaxLimits(
 			SegmentEndData start, SegmentEndData end)
 		{
@@ -1623,10 +1773,40 @@ namespace NodeController.Domain.Common
 			if (LeftSide == null || RightSide == null) return;
 
 			KeepDefaults = false;
-			// Force rotation to 0 (perpendicular)
-			rotateValue = 0f;
-			// Pull offset to minimum allowed value
-			SetOffset(MinOffset);
+
+			// Recalculate rotation limits at the current offset before checking.
+			CalculateMinMaxRotate();
+
+			if (MinRotate <= 0f && 0f <= MaxRotate)
+			{
+				// 0° rotation is within legal limits — just apply it.
+				SetRotate(0f);
+			}
+			else
+			{
+				// The road curves enough that a zero-rotation cut isn't valid
+				// at the current offset. Find the offset on the centre bezier
+				// where a perpendicular cut from each side corner intersects it,
+				// then advance to the furthest of the two.
+				var leftT  = GetStraightT(LeftSide);
+				var rightT = GetStraightT(RightSide);
+				var offset = RawSegmentBezier.Distance(0f, Mathf.Max(leftT, rightT));
+				SetOffset(offset);
+				SetRotate(0f, true);
+			}
+		}
+
+		/// <summary>
+		/// NC30 algorithm: from the side corner's current position, cast a ray
+		/// perpendicular to the side trajectory and intersect it with the centre
+		/// bezier. Returns the t parameter on the centre bezier.
+		/// </summary>
+		private float GetStraightT(SegmentSide side)
+		{
+			var position  = side.RawTrajectory.Position(side.CurrentTempT);
+			var direction = side.RawTrajectory.Tangent(side.CurrentTempT).Turn90(true);
+			var line = new StraightTrajectory(position, position + direction, false);
+			return Intersection.CalculateSingle(RawSegmentBezier, line, out var t, out _) ? t : 0f;
 		}
 
 		public static void FixMiddle(

@@ -1,10 +1,9 @@
-﻿using Colossal.IO.AssetDatabase;
-using Game.Input;
-using Game.Modding;
-using Game.Settings;
+namespace NodeController {
+	using Game.Input;
+	using Game.Modding;
+	using Game.Settings;
+	using Colossal.IO.AssetDatabase;
 
-namespace NodeController
-{
     [FileLocation(nameof(NodeController))]
     [SettingsUIGroupOrder(kGeneralGroup, kKeybindingGroup)]
     [SettingsUIShowGroupName(kGeneralGroup)]
@@ -13,6 +12,10 @@ namespace NodeController
     [SettingsUIKeyboardAction(Mod.kRotateLeftActionName, ActionType.Button,
         usages: new string[] { Usages.kToolUsage })]
     [SettingsUIKeyboardAction(Mod.kRotateRightActionName, ActionType.Button,
+        usages: new string[] { Usages.kToolUsage })]
+    [SettingsUIKeyboardAction(Mod.kResetNodeActionName, ActionType.Button,
+        usages: new string[] { Usages.kToolUsage })]
+    [SettingsUIKeyboardAction(Mod.kStraightenActionName, ActionType.Button,
         usages: new string[] { Usages.kToolUsage })]
     public class Setting : ModSetting
     {
@@ -42,6 +45,14 @@ namespace NodeController
         [SettingsUIKeyboardBinding(BindingKeyboard.RightArrow, Mod.kRotateRightActionName)]
         [SettingsUISection(kSection, kKeybindingGroup)]
         public ProxyBinding RotateRightBinding { get; set; }
+
+        [SettingsUIKeyboardBinding(BindingKeyboard.R, Mod.kResetNodeActionName, alt: true)]
+        [SettingsUISection(kSection, kKeybindingGroup)]
+        public ProxyBinding ResetNodeBinding { get; set; }
+
+        [SettingsUIKeyboardBinding(BindingKeyboard.S, Mod.kStraightenActionName, alt: true)]
+        [SettingsUISection(kSection, kKeybindingGroup)]
+        public ProxyBinding StraightenNodeBinding { get; set; }
 
         [SettingsUISection(kSection, kKeybindingGroup)]
         public bool ResetBindings

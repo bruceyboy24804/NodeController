@@ -1,18 +1,18 @@
-using Colossal.Mathematics;
-using Game;
-using Game.Rendering;
-using Game.Tools;
-using NodeController.Domain.Common;
-using NodeController.Main.Tools;
-using Unity.Burst;
-using Unity.Collections;
-using Unity.Entities;
-using Unity.Jobs;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Main.Rendering {
+	using Game.Rendering;
+	using Game.Tools;
+	using Game;
+	using Colossal.Mathematics;
+	using Unity.Burst;
+	using Unity.Collections;
+	using Unity.Entities;
+	using Unity.Jobs;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Extensions;
+	using NodeController.Main.Tools;
 
-namespace NodeController.Main.Rendering
-{
 	/// <summary>
 	/// Centralized overlay rendering system (NT pattern).
 	/// Tool modes enqueue draw commands via convenience methods;
@@ -29,6 +29,10 @@ namespace NodeController.Main.Rendering
 		public NativeList<CurveDrawCommand> CurveCommands;
 		public NativeList<CircleDrawCommand> CircleCommands;
 		public NativeList<LineDrawCommand> LineCommands;
+		public NativeList<DashedCurveDrawCommand> DashedCurveCommands;
+		public NativeList<DashedLineDrawCommand> DashedLineCommands;
+
+		private PrefixedLogger m_Log;
 
 		protected override void OnCreate()
 		{
@@ -40,41 +44,65 @@ namespace NodeController.Main.Rendering
 			m_ToolSystem =
 				World.GetOrCreateSystemManaged<ToolSystem>();
 
+			m_Log = new PrefixedLogger(nameof(NCOverlayRenderSystem));
+
 			CurveCommands = new NativeList<CurveDrawCommand>(
 				64, Allocator.Persistent);
 			CircleCommands = new NativeList<CircleDrawCommand>(
 				64, Allocator.Persistent);
 			LineCommands = new NativeList<LineDrawCommand>(
 				32, Allocator.Persistent);
+			DashedCurveCommands = new NativeList<DashedCurveDrawCommand>(
+				16, Allocator.Persistent);
+			DashedLineCommands = new NativeList<DashedLineDrawCommand>(
+				16, Allocator.Persistent);
+
+			// Only run when our tool is active
+			m_ToolSystem.EventToolChanged += OnToolChanged;
+			Enabled = false;
+
+			m_Log.Info("Initialized.");
+		}
+
+		private void OnToolChanged(ToolBaseSystem tool)
+		{
+			Enabled = tool == m_Tool;
 		}
 
 		protected override void OnDestroy()
 		{
+			if (m_ToolSystem != null)
+				m_ToolSystem.EventToolChanged -= OnToolChanged;
 			if (CurveCommands.IsCreated) CurveCommands.Dispose();
 			if (CircleCommands.IsCreated) CircleCommands.Dispose();
 			if (LineCommands.IsCreated) LineCommands.Dispose();
+			if (DashedCurveCommands.IsCreated) DashedCurveCommands.Dispose();
+			if (DashedLineCommands.IsCreated) DashedLineCommands.Dispose();
 			base.OnDestroy();
 		}
 
 		protected override void OnUpdate()
 		{
-			if (m_ToolSystem.activeTool != m_Tool) return;
-
 			// Let the active tool mode enqueue its draw commands
 			m_Tool.EnqueueOverlays(this);
 
 			// Nothing to draw
 			if (CurveCommands.Length == 0
 				&& CircleCommands.Length == 0
-				&& LineCommands.Length == 0)
+				&& LineCommands.Length == 0
+				&& DashedCurveCommands.Length == 0
+				&& DashedLineCommands.Length == 0)
 				return;
 
-			// Get the game's overlay buffer
-			var buffer = m_OverlayRenderSystem.GetBuffer(
-				out var dependencies);
-			dependencies.Complete();
+			// Get the game's overlay buffer; combine its dependency with the
+			// system's incoming Dependency so we don't race with prior writers.
+			// NT pattern: never call .Complete() here — chain handles instead.
+			var buffer = m_OverlayRenderSystem.GetBuffer(out var bufferDep);
+			var startDep = JobHandle.CombineDependencies(Dependency, bufferDep);
 
-			// Schedule Burst jobs to flush commands
+			// Schedule Burst jobs to flush commands.
+			// Sequential chain because the buffer is not thread-safe for
+			// parallel writes. Use ScheduleByRef to avoid boxing the job struct.
 			var curveJob = new FlushCurvesJob
 			{
 				Buffer = buffer,
@@ -90,20 +118,32 @@ namespace NodeController.Main.Rendering
 				Buffer = buffer,
 				Commands = LineCommands.AsArray()
 			};
+			var dashedCurveJob = new FlushDashedCurvesJob
+			{
+				Buffer = buffer,
+				Commands = DashedCurveCommands.AsArray()
+			};
+			var dashedLineJob = new FlushDashedLinesJob
+			{
+				Buffer = buffer,
+				Commands = DashedLineCommands.AsArray()
+			};
 
-			// Run sequentially (buffer is not thread-safe
-			// for parallel writes from multiple job types)
-			var h1 = curveJob.Schedule();
-			var h2 = circleJob.Schedule(h1);
-			var h3 = lineJob.Schedule(h2);
+			var h1 = curveJob.ScheduleByRef(startDep);
+			var h2 = circleJob.ScheduleByRef(h1);
+			var h3 = lineJob.ScheduleByRef(h2);
+			var h4 = dashedCurveJob.ScheduleByRef(h3);
+			var h5 = dashedLineJob.ScheduleByRef(h4);
 
-			m_OverlayRenderSystem.AddBufferWriter(h3);
-			Dependency = h3;
+			m_OverlayRenderSystem.AddBufferWriter(h5);
+			Dependency = h5;
 
 			// Clear for next frame
 			CurveCommands.Clear();
 			CircleCommands.Clear();
 			LineCommands.Clear();
+			DashedCurveCommands.Clear();
+			DashedLineCommands.Clear();
 		}
 
 		// =============================================================
@@ -196,6 +236,72 @@ namespace NodeController.Main.Rendering
 			Color color, Line3.Segment line, float width)
 		{
 			DrawLine(color, color, 0f, 0, line, width, 1f);
+		}
+
+		/// <summary>
+		/// Draw a dashed curve overlay (NT pattern).
+		/// </summary>
+		public void DrawDashedCurve(
+			Color outlineColor, Color fillColor,
+			float outlineWidth, OverlayRenderSystem.StyleFlags style,
+			Bezier4x3 curve, float width,
+			float dashLength, float gapLength)
+		{
+			DashedCurveCommands.Add(new DashedCurveDrawCommand
+			{
+				Curve = curve,
+				OutlineColor = outlineColor,
+				FillColor = fillColor,
+				OutlineWidth = outlineWidth,
+				Style = style,
+				Width = width,
+				DashLength = dashLength,
+				GapLength = gapLength
+			});
+		}
+
+		/// <summary>
+		/// Simplified dashed curve (solid color, default dash).
+		/// </summary>
+		public void DrawDashedCurve(
+			Color color, Bezier4x3 curve, float width,
+			float dashLength = 1f, float gapLength = 0.5f)
+		{
+			DrawDashedCurve(color, color, 0f, 0,
+				curve, width, dashLength, gapLength);
+		}
+
+		/// <summary>
+		/// Draw a dashed line overlay (NT pattern).
+		/// </summary>
+		public void DrawDashedLine(
+			Color outlineColor, Color fillColor,
+			float outlineWidth, OverlayRenderSystem.StyleFlags style,
+			Line3.Segment line, float width,
+			float dashLength, float gapLength)
+		{
+			DashedLineCommands.Add(new DashedLineDrawCommand
+			{
+				Line = line,
+				OutlineColor = outlineColor,
+				FillColor = fillColor,
+				OutlineWidth = outlineWidth,
+				Style = style,
+				Width = width,
+				DashLength = dashLength,
+				GapLength = gapLength
+			});
+		}
+
+		/// <summary>
+		/// Simplified dashed line (solid color, default dash).
+		/// </summary>
+		public void DrawDashedLine(
+			Color color, Line3.Segment line, float width,
+			float dashLength = 1f, float gapLength = 0.5f)
+		{
+			DrawDashedLine(color, color, 0f, 0,
+				line, width, dashLength, gapLength);
 		}
 
 		// =============================================================
@@ -311,6 +417,46 @@ namespace NodeController.Main.Rendering
 						cmd.OutlineColor, cmd.FillColor,
 						cmd.OutlineWidth, cmd.Style,
 						cmd.Line, cmd.Width, cmd.Roundness);
+				}
+			}
+		}
+
+		[BurstCompile]
+		private struct FlushDashedCurvesJob : IJob
+		{
+			public OverlayRenderSystem.Buffer Buffer;
+			[ReadOnly] public NativeArray<DashedCurveDrawCommand> Commands;
+
+			public void Execute()
+			{
+				for (int i = 0; i < Commands.Length; i++)
+				{
+					var cmd = Commands[i];
+					Buffer.DrawDashedCurve(
+						cmd.OutlineColor, cmd.FillColor,
+						cmd.OutlineWidth, cmd.Style,
+						cmd.Curve, cmd.Width,
+						cmd.DashLength, cmd.GapLength);
+				}
+			}
+		}
+
+		[BurstCompile]
+		private struct FlushDashedLinesJob : IJob
+		{
+			public OverlayRenderSystem.Buffer Buffer;
+			[ReadOnly] public NativeArray<DashedLineDrawCommand> Commands;
+
+			public void Execute()
+			{
+				for (int i = 0; i < Commands.Length; i++)
+				{
+					var cmd = Commands[i];
+					Buffer.DrawDashedLine(
+						cmd.OutlineColor, cmd.FillColor,
+						cmd.OutlineWidth, cmd.Style,
+						cmd.Line, cmd.Width,
+						cmd.DashLength, cmd.GapLength);
 				}
 			}
 		}

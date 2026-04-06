@@ -1,18 +1,19 @@
-﻿using System.Reflection;
-using Colossal.Logging;
-using Game;
-using Game.Modding;
-using Game.SceneFlow;
-using Colossal.IO.AssetDatabase;
-using Game.Input;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using NodeController.Main.Systems;
-using NodeController.Main.Tools;
-using NodeController.Main.UISystems;
+using Game.Net;
 
-namespace NodeController
-{
+namespace NodeController {
+	using System.Reflection;
+	using Game.Input;
+	using Game.Modding;
+	using Game.SceneFlow;
+	using Game;
+	using Colossal.IO.AssetDatabase;
+	using Colossal.Logging;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
+	using NodeController.Main.Systems;
+	using NodeController.Main.Tools;
+	using NodeController.Main.UISystems;
+
     public class Mod : IMod
     {
         public static ILog log = LogManager.GetLogger($"{nameof(NodeController)}.{nameof(Mod)}")
@@ -39,6 +40,12 @@ namespace NodeController
         public const string kRotateRightActionName = "RotateRight";
         public static ProxyAction m_RotateRightAction;
 
+        // Input actions: node-level operations
+        public const string kResetNodeActionName = "ResetNode";
+        public static ProxyAction m_ResetNodeAction;
+        public const string kStraightenActionName = "StraightenNode";
+        public static ProxyAction m_StraightenAction;
+
         public void OnLoad(UpdateSystem updateSystem)
         {
             log.Info(nameof(OnLoad));
@@ -55,12 +62,17 @@ namespace NodeController
             m_Setting.RegisterKeyBindings();
 
             m_ToggleToolAction = m_Setting.GetAction(kToggleToolActionName);
-            m_ToggleToolAction.shouldBeEnabled = true;
+            if (m_ToggleToolAction != null) m_ToggleToolAction.shouldBeEnabled = true;
 
             m_RotateLeftAction = m_Setting.GetAction(kRotateLeftActionName);
-            m_RotateLeftAction.shouldBeEnabled = true;
+            if (m_RotateLeftAction != null) m_RotateLeftAction.shouldBeEnabled = true;
             m_RotateRightAction = m_Setting.GetAction(kRotateRightActionName);
-            m_RotateRightAction.shouldBeEnabled = true;
+            if (m_RotateRightAction != null) m_RotateRightAction.shouldBeEnabled = true;
+
+            m_ResetNodeAction = m_Setting.GetAction(kResetNodeActionName);
+            if (m_ResetNodeAction != null) m_ResetNodeAction.shouldBeEnabled = true;
+            m_StraightenAction = m_Setting.GetAction(kStraightenActionName);
+            if (m_StraightenAction != null) m_StraightenAction.shouldBeEnabled = true;
 
             AssetDatabase.global.LoadSettings(nameof(NodeController),
                 m_Setting, new Setting(this));
@@ -76,6 +88,13 @@ namespace NodeController
         public void OnDispose()
         {
             log.Info(nameof(OnDispose));
+
+            // Disable all ProxyActions (NetworkTools lifecycle pattern)
+            if (m_ToggleToolAction != null) m_ToggleToolAction.shouldBeEnabled = false;
+            if (m_RotateLeftAction != null) m_RotateLeftAction.shouldBeEnabled = false;
+            if (m_RotateRightAction != null) m_RotateRightAction.shouldBeEnabled = false;
+            if (m_ResetNodeAction != null) m_ResetNodeAction.shouldBeEnabled = false;
+            if (m_StraightenAction != null) m_StraightenAction.shouldBeEnabled = false;
             if (m_Setting != null)
             {
                 m_Setting.UnregisterInOptionsUI();

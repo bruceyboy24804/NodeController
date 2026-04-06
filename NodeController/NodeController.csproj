@@ -24,9 +24,9 @@
         <Reference Include="Colossal.Collections">
             <Private>false</Private>
         </Reference>
-                                                                                                                                                                            <Reference Include="Colossal.Mathematics">
-                                                                                                                                                                                <Private>false</Private>
-                                                                                                                                                                            </Reference>
+        <Reference Include="Colossal.Mathematics">
+            <Private>false</Private>
+        </Reference>
         <Reference Include="Colossal.IO.AssetDatabase">
             <Private>false</Private>
         </Reference>
@@ -86,7 +86,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="Domain\Components\" />
       <Folder Include="Main\Helpers\" />
       <Folder Include="Main\Rendering\" />
       <Folder Include="Main\Systems\Helpers\" />
@@ -100,6 +99,9 @@
     </ItemGroup>
     <ItemGroup>
       <Folder Include="Locale\" />
+    </ItemGroup>
+    <ItemGroup>
+      <PackageReference Include="Lib.Harmony" Version="2.2.2" />
     </ItemGroup>
     <Target Name="InstallUI" AfterTargets="AfterBuild">
 		<Exec Command="npm run build" WorkingDirectory="$(ProjectDir)/UI" />

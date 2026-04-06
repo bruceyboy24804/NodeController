@@ -1,16 +1,15 @@
-using Game.Input;
-using Game.Net;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using Mode = NodeController.Domain.Common.Mode;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Entities;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Main.Tools.ToolModes {
+	using Game.Input;
+	using Game.Net;
+	using Game.Rendering;
+	using Unity.Entities;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
+	using Mode = NodeController.Domain.Common.Mode;
 
-namespace NodeController.Main.Tools.ToolModes
-{
 	/// <summary>
 	/// Drag a corner of a segment end in FreeForm mode.
 	/// NT pattern: translates endpoint + control point directly,
@@ -29,10 +28,6 @@ namespace NodeController.Main.Tools.ToolModes
 		private float3 cachedDragOrigin;
 		private float cachedDeltaHeight;
 		private int wasModifierState;
-
-		private bool OnlyShiftHeld => ShiftHeld && !CtrlHeld && !AltHeld;
-		private bool OnlyCtrlHeld => CtrlHeld && !ShiftHeld && !AltHeld;
-		private bool OnlyAltHeld => AltHeld && !ShiftHeld && !CtrlHeld;
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
@@ -82,11 +77,7 @@ namespace NodeController.Main.Tools.ToolModes
 		{
 			if (SegmentEnd == null) return;
 
-			var isPressed = 0;
-			if (AltHeld) isPressed += 1;
-			if (CtrlHeld) isPressed += 2;
-			if (ShiftHeld) isPressed += 4;
-
+			var isPressed = GetModifierState();
 			if (isPressed != wasModifierState)
 				Reset(this);
 			wasModifierState = isPressed;
@@ -148,7 +139,6 @@ namespace NodeController.Main.Tools.ToolModes
 			SegmentEnd.ControlPoint = newControlPoint;
 
 			Tool.WriteCurveAndMark(SegmentEnd);
-			Tool.MarkEdgeAndNodeUpdated(Tool.SelectedNode);
 		}
 
 		public override void OnPrimaryMouseClicked() => ReturnToEdit();
@@ -156,16 +146,7 @@ namespace NodeController.Main.Tools.ToolModes
 
 		private void ReturnToEdit()
 		{
-			Tool.MarkEdgeAndNodeUpdated(Tool.SelectedNode);
 			Tool.SetMode(ToolModeType.Edit);
-		}
-
-		private static float3 SnapDelta(float3 delta, float step)
-		{
-			return new float3(
-				math.round(delta.x / step) * step,
-				math.round(delta.y / step) * step,
-				math.round(delta.z / step) * step);
 		}
 
 		public override string GetToolInfo()

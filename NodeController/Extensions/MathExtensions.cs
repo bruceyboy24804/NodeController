@@ -1,7 +1,6 @@
-using Unity.Mathematics;
+namespace NodeController.Extensions {
+	using Unity.Mathematics;
 
-namespace NodeController.Extensions
-{
 	/// <summary>
 	/// Math helper extensions for float3 vectors, ported from CS1's VectorExtensions.
 	/// </summary>

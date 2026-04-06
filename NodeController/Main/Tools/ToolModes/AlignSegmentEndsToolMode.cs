@@ -1,47 +1,73 @@
-using System.Collections.Generic;
-using Colossal.Mathematics;
-using Game.Net;
-using Game.Rendering;
-using NodeController.Domain.Common;
-using NodeController.Extensions;
-using NodeController.Main.Rendering;
-using Unity.Mathematics;
-using UnityEngine;
+namespace NodeController.Main.Tools.ToolModes {
+	using System.Collections.Generic;
+	using Game.Net;
+	using Game.Rendering;
+	using Colossal.Mathematics;
+	using Unity.Mathematics;
+	using UnityEngine;
+	using NodeController.Domain.Common;
+	using NodeController.Extensions;
+	using NodeController.Main.Rendering;
 
-namespace NodeController.Main.Tools.ToolModes
-{
 	/// <summary>
-	/// Align Bezier mode: click a source segment end, then click a
-	/// target segment end to copy the full bezier profile
-	/// (grade + tangent direction).
-	/// Entry: Shift+Click in Edit mode.
-	///   - Visual preview line from source to hovered target
-	///   - Color-coded target circles (green=valid, cyan=hover,
-	///     orange=already-aligned)
-	///   - Sound feedback on source select, apply, and cancel
-	///   - Shift+click to apply alignment to all targets at once
+	/// Align mode: click a side (left or right edge) of a segment end,
+	/// then click the opposite side of another segment end to align
+	/// the shift so road edges line up at the node.
+	/// Based on NC30's AlignSegmentEnds approach.
+	/// Entry: Shift+click in Edit mode.
 	/// </summary>
 	public class AlignSegmentEndsToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.Align;
 		public override bool ShowPanel => false;
 
-		// "Already aligned" thresholds
-		private const float AngleThreshold = 1f;  // degrees
-		private const float GradeThreshold = 0.5f; // percent grade
+		// A selectable (segment end side) reference.
+		// Same-node refs carry SegEnd; far-node (cross-segment) refs set SegEnd = null.
+		private readonly struct SideRef
+		{
+			// Non-null for same-node refs; null for cross-node far-node refs.
+			public readonly SegmentEndData SegEnd;
+			public readonly SideType Side;
+			public readonly float3 MarkerPosition;
+			public readonly float Shift;
+			public readonly float HalfWidth;
 
-		private List<SegmentEndData> targets = new();
+			/// <summary>Same-node constructor — derives position/shift/halfwidth from SegEnd.</summary>
+			public SideRef(SegmentEndData segEnd, SideType side)
+			{
+				SegEnd = segEnd;
+				Side = side;
+				MarkerPosition = side == SideType.Left ? segEnd.LeftCornerPos : segEnd.RightCornerPos;
+				Shift = segEnd.Shift;
+				HalfWidth = segEnd.HalfWidth;
+			}
 
-		private SegmentEndData hoverEnd;
-		private bool IsHoverEnd => hoverEnd != null;
+			/// <summary>Far-node constructor — explicit position, shift and halfwidth.</summary>
+			public SideRef(float3 markerPos, SideType side, float shift, float halfWidth)
+			{
+				SegEnd = null;
+				Side = side;
+				MarkerPosition = markerPos;
+				Shift = shift;
+				HalfWidth = halfWidth;
+			}
 
-		private SegmentEndData selectedEnd;
-		private bool IsSelectedEnd => selectedEnd != null;
+			public bool SameAs(SideRef other) =>
+				SegEnd != null && ReferenceEquals(SegEnd, other.SegEnd) && Side == other.Side;
+		}
+
+		private readonly List<SideRef> m_targets = new();
+
+		private SideRef? m_hovered;
+		private SideRef? m_selected;
+
+		private bool IsHovered => m_hovered.HasValue;
+		private bool IsSelected => m_selected.HasValue;
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
-			hoverEnd = null;
-			selectedEnd = null;
+			m_hovered = null;
+			m_selected = null;
 			SelectTargets();
 		}
 
@@ -53,73 +79,54 @@ namespace NodeController.Main.Tools.ToolModes
 				return;
 			}
 
-			// Exit align mode when shift is released (before source
-			// is selected)
-			if (!IsSelectedEnd && !ShiftHeld)
+			if (!IsSelected && !ShiftHeld)
 			{
 				Tool.SetDefaultMode();
 				return;
 			}
 
-			// Best-match hover: pick closest segment end center
-			var prevHover = hoverEnd;
-			hoverEnd = null;
+			var prevHovered = m_hovered;
+			m_hovered = null;
 			float bestT = float.MaxValue;
 
-			foreach (var target in targets)
+			foreach (var target in m_targets)
 			{
-				var pos = target.Position;
-				if (Tool.RaySphereTest(pos,
-					SegmentEndData.CenterRadius, out var t)
-					&& t < bestT)
+				if (Tool.RaySphereTest(target.MarkerPosition,
+					SegmentEndData.CenterRadius, out var t) && t < bestT)
 				{
 					bestT = t;
-					hoverEnd = target;
+					m_hovered = target;
 				}
 			}
 
-			if (hoverEnd != null && hoverEnd != prevHover)
+			if (IsHovered && (!prevHovered.HasValue
+					|| !m_hovered.Value.SameAs(prevHovered.Value)))
 				Tool.PlayHoverSound();
 		}
 
 		public override void OnPrimaryMouseClicked()
 		{
-			if (!IsSelectedEnd)
+			if (!IsSelected)
 			{
-				// First click: select source segment end
-				if (IsHoverEnd)
+				if (IsHovered)
 				{
-					selectedEnd = hoverEnd;
+					m_selected = m_hovered;
 					SelectTargets();
 					Tool.PlaySelectSound();
 				}
 			}
-			else if (IsHoverEnd)
+			else if (IsHovered)
 			{
-				if (ShiftHeld)
-				{
-					// Shift+click: apply to ALL targets at once
-					foreach (var target in targets)
-						ApplyAlignToTarget(target);
-				}
-				else
-				{
-					// Normal click: align single target
-					ApplyAlignToTarget(hoverEnd);
-				}
-
-				Manager.RecalculateNode(Tool.SelectedNode);
-				Tool.SyncAllSegmentEndsToECS(Tool.SelectedNode);
-				Tool.PlayDragStartSound();
+				ApplyAlign();
 				Tool.SetDefaultMode();
 			}
 		}
 
 		public override void OnSecondaryMouseClicked()
 		{
-			if (IsSelectedEnd)
+			if (IsSelected)
 			{
-				selectedEnd = null;
+				m_selected = null;
 				SelectTargets();
 				Tool.PlayCancelSound();
 			}
@@ -130,211 +137,159 @@ namespace NodeController.Main.Tools.ToolModes
 		}
 
 		// ============================================================
-		// Bezier alignment logic
+		// NC30-style shift alignment
 		// ============================================================
 
 		/// <summary>
-		/// Copies the full bezier profile (grade + tangent deviation)
-		/// from selectedEnd to a single target segment end.
-		/// Does NOT call RecalculateNode — caller must do that.
+		/// Computes and applies the shift value that aligns the
+		/// selected side's road edge flush with the hovered side's road edge.
+		///
+		/// Rather than mixing local-frame shift values (which are in different
+		/// coordinate directions for non-parallel roads), this uses a purely
+		/// geometric approach:
+		///   1. Find the source road's lateral direction from its corner positions.
+		///   2. Project (targetEdgeWorldPos - sourceEdgeWorldPos) onto that direction.
+		///   3. Add the result directly to the source shift.
+		/// This guarantees the source edge moves exactly to the target edge's lateral
+		/// position regardless of the angle between the two roads.
 		/// </summary>
-		private void ApplyAlignToTarget(SegmentEndData target)
+		private void ApplyAlign()
 		{
-			if (selectedEnd == null || target == null) return;
+			if (!m_selected.HasValue || !m_hovered.HasValue) return;
+			var src = m_selected.Value;
+			var tgt = m_hovered.Value;
+			if (src.SegEnd == null) return;
 
-			var srcEndpoint = selectedEnd.Endpoint;
-			var srcCtrl = selectedEnd.ControlPoint;
-			var srcArm = srcCtrl - srcEndpoint;
-			var srcArmXZ = new float2(srcArm.x, srcArm.z);
-			var srcArmLenXZ = math.length(srcArmXZ);
-			if (srcArmLenXZ < 0.01f) return;
+			var segEntity = src.SegEnd.SegmentEntity;
+			if (!EntityManager.HasComponent<Game.Net.Curve>(segEntity)) return;
 
-			// Source grade: rise per unit XZ run of the control arm
-			float srcGrade = srcArm.y / srcArmLenXZ;
+			// Get the road's tangent and perp at this end — identical to
+			// NCUISystem.Handlers.GetSegmentDirs, which is what SetShift uses.
+			var bezier = EntityManager.GetComponentData<Game.Net.Curve>(segEntity).m_Bezier;
+			var tangent = src.SegEnd.IsStartNode
+				? math.normalizesafe(bezier.b - bezier.a)
+				: math.normalizesafe(bezier.c - bezier.d);
+			tangent = math.normalizesafe(new float3(tangent.x, 0f, tangent.z));
+			var perp = new float3(-tangent.z, 0f, tangent.x);
 
-			// Source deviation: angle between natural direction and
-			// actual tangent (in XZ)
-			var srcFarEnd = GetFarEndpoint(selectedEnd);
-			var srcNatural = math.normalizesafe(
-				new float2(srcFarEnd.x - srcEndpoint.x,
-					srcFarEnd.z - srcEndpoint.z));
-			var srcActual = srcArmXZ / srcArmLenXZ;
-			float srcDeviation = SignedAngle2D(
-				srcNatural, srcActual);
+			// Current longitudinal offset (kept intact) and lateral shift.
+			var endpointDelta = src.SegEnd.EndpointDelta;
+			var currentOffset = math.dot(endpointDelta, tangent);
+			var currentShift  = math.dot(endpointDelta, perp);
 
-			// Target arm
-			var tgtEndpoint = target.Endpoint;
-			var tgtCtrl = target.ControlPoint;
-			var tgtArm = tgtCtrl - tgtEndpoint;
-			var tgtArmLenXZ = math.length(
-				new float2(tgtArm.x, tgtArm.z));
-			if (tgtArmLenXZ < 0.01f) return;
+			// How far is the target edge from the source edge, along our perp axis?
+			var gapAlongPerp = math.dot(tgt.MarkerPosition - src.MarkerPosition, perp);
+			var newShift = math.clamp(
+				currentShift + gapAlongPerp,
+				NodeData.MinShift, NodeData.MaxShift);
 
-			// Target natural direction
-			var tgtFarEnd = GetFarEndpoint(target);
-			var tgtNatural = math.normalizesafe(
-				new float2(tgtFarEnd.x - tgtEndpoint.x,
-					tgtFarEnd.z - tgtEndpoint.z));
+			// Apply exactly as NCUISystem.Handlers.SetShift does:
+			// keep the longitudinal component, replace the lateral component.
+			src.SegEnd.Endpoint = src.SegEnd.OriginalEndpoint
+				+ tangent * currentOffset + perp * newShift;
+			src.SegEnd.ControlPoint = src.SegEnd.OriginalControlPoint
+				+ perp * newShift;
+			src.SegEnd.Shift = newShift; // update display value for the panel
 
-			// Apply source deviation angle to target
-			var tgtNewDir = Rotate2D(tgtNatural, srcDeviation);
-
-			// New control point with matched grade + direction
-			var newCtrl = tgtEndpoint + new float3(
-				tgtNewDir.x * tgtArmLenXZ,
-				srcGrade * tgtArmLenXZ,
-				tgtNewDir.y * tgtArmLenXZ);
-
-			ApplyModification(target, tgtEndpoint, newCtrl);
+			Tool.WriteCurveAndMark(src.SegEnd);
+			Tool.PlayDragStartSound();
 		}
 
 		/// <summary>
-		/// Checks if a target's bezier profile already matches
-		/// the source (within thresholds).
+		/// Populates <see cref="m_targets"/> with selectable sides.
+		/// Phase 1 (no source): both sides of every segment end.
+		/// Phase 2 (source selected): the opposite side type of every
+		/// other segment end (left source → right targets, and vice
+		/// versa), plus the opposite-side corner at the far node of the
+		/// source segment (CS1 Individually parity).
 		/// </summary>
-		private bool IsAlreadyAligned(SegmentEndData target)
-		{
-			if (!IsSelectedEnd) return false;
-
-			var srcGrade = ComputeGrade(selectedEnd);
-			var tgtGrade = ComputeGrade(target);
-			if (math.abs(srcGrade - tgtGrade) > GradeThreshold)
-				return false;
-
-			var srcDev = ComputeDeviation(selectedEnd);
-			var tgtDev = ComputeDeviation(target);
-			return math.abs(srcDev - tgtDev) < AngleThreshold;
-		}
-
-		private float ComputeGrade(SegmentEndData segEnd)
-		{
-			var arm = segEnd.ControlPoint - segEnd.Endpoint;
-			var lenXZ = math.length(
-				new float2(arm.x, arm.z));
-			return lenXZ > 0.01f
-				? (arm.y / lenXZ) * 100f : 0f;
-		}
-
-		private float ComputeDeviation(SegmentEndData segEnd)
-		{
-			var arm = segEnd.ControlPoint - segEnd.Endpoint;
-			var armXZ = new float2(arm.x, arm.z);
-			var lenXZ = math.length(armXZ);
-			if (lenXZ < 0.01f) return 0f;
-
-			var farEnd = GetFarEndpoint(segEnd);
-			var natural = math.normalizesafe(
-				new float2(farEnd.x - segEnd.Endpoint.x,
-					farEnd.z - segEnd.Endpoint.z));
-			return SignedAngle2D(natural, armXZ / lenXZ);
-		}
-
-		private float3 GetFarEndpoint(SegmentEndData segEnd)
-		{
-			var segEntity = segEnd.SegmentEntity;
-			if (!EntityManager.HasComponent<Curve>(segEntity))
-				return segEnd.Endpoint;
-
-			var bezier = EntityManager
-				.GetComponentData<Curve>(segEntity).m_Bezier;
-			return segEnd.IsStartNode ? bezier.d : bezier.a;
-		}
-
 		private void SelectTargets()
 		{
-			targets.Clear();
-
+			m_targets.Clear();
 			var segEnds = Manager.GetSegmentEnds(Tool.SelectedNode);
 			if (segEnds == null) return;
 
-			foreach (var segEnd in segEnds)
+			foreach (var seg in segEnds)
 			{
-				if (segEnd.IsUntouchable) continue;
+				if (seg.IsUntouchable) continue;
 
-				if (!IsSelectedEnd)
-					targets.Add(segEnd);
-				else if (segEnd != selectedEnd)
-					targets.Add(segEnd);
+				if (!IsSelected)
+				{
+					if (seg.LeftSide != null)
+						m_targets.Add(new SideRef(seg, SideType.Left));
+					if (seg.RightSide != null)
+						m_targets.Add(new SideRef(seg, SideType.Right));
+				}
+				else if (!ReferenceEquals(seg, m_selected.Value.SegEnd))
+				{
+					var targetSide = m_selected.Value.Side == SideType.Left
+						? SideType.Right : SideType.Left;
+					if (seg[targetSide] != null)
+						m_targets.Add(new SideRef(seg, targetSide));
+				}
 			}
+
+			// CS1 parity: add far-node opposite-side corner of the source segment.
+			// If source is Left, the far-node target is the opposite spatial side
+			// (because left/right conventions flip at the other end of the segment).
+			if (IsSelected)
+				TryAddFarNodeTarget(m_selected.Value);
 		}
 
-		private static float SignedAngle2D(float2 from, float2 to)
+		/// <summary>
+		/// If the source segment's far node has tracked EdgeGeometry, adds a
+		/// cross-node SideRef for it (opposite side of the source's side).
+		/// </summary>
+		private void TryAddFarNodeTarget(SideRef src)
 		{
-			var cross = from.x * to.y - from.y * to.x;
-			var dot = math.dot(from, to);
-			return math.degrees(math.atan2(cross, dot));
-		}
+			var segEntity = src.SegEnd.SegmentEntity;
+			if (!EntityManager.HasComponent<Edge>(segEntity)) return;
+			if (!EntityManager.HasComponent<EdgeGeometry>(segEntity)) return;
 
-		private static float2 Rotate2D(float2 v, float degrees)
-		{
-			var rad = math.radians(degrees);
-			var cos = math.cos(rad);
-			var sin = math.sin(rad);
-			return new float2(
-				v.x * cos - v.y * sin,
-				v.x * sin + v.y * cos);
+			var edge = EntityManager.GetComponentData<Edge>(segEntity);
+			var edgeGeo = EntityManager.GetComponentData<EdgeGeometry>(segEntity);
+
+			bool srcIsStart = src.SegEnd.NodeEntity == edge.m_Start;
+
+			// CS1 convention: the far-node target is the opposite side type.
+			var farSide = src.Side == SideType.Left ? SideType.Right : SideType.Left;
+
+			// Compute the far corner position using UpdateOverlayPositions' convention:
+			// - At a start node: LeftCorner = m_Start.m_Left.a, RightCorner = m_Start.m_Right.a
+			// - At an end node:  LeftCorner = m_End.m_Right.d,  RightCorner = m_End.m_Left.d
+			float3 farMarkerPos;
+			if (srcIsStart)
+			{
+				// Far node is the end node.
+				var farHalf = edgeGeo.m_End;
+				farMarkerPos = farSide == SideType.Left ? farHalf.m_Right.d : farHalf.m_Left.d;
+			}
+			else
+			{
+				// Far node is the start node.
+				var farHalf = edgeGeo.m_Start;
+				farMarkerPos = farSide == SideType.Left ? farHalf.m_Left.a : farHalf.m_Right.a;
+			}
+
+			// Use the far SegmentEndData's shift if that node is already tracked.
+			float farShift = 0f;
+			var farSegEnd = Manager.GetOpposingSegmentEnd(src.SegEnd);
+			if (farSegEnd != null) farShift = farSegEnd.Shift;
+
+			m_targets.Add(new SideRef(farMarkerPos, farSide, farShift, src.HalfWidth));
 		}
 
 		public override string GetToolInfo()
 		{
-			if (!IsSelectedEnd)
-				return LocaleHelper.GetTooltip("AlignSelectSource");
+			if (!IsSelected)
+				return LocaleHelper.GetTooltip("AlignSelectSource")
+					+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
 			return LocaleHelper.GetTooltip("AlignClickAlign")
+				+ "\n" + LocaleHelper.GetTooltip("AlignShiftAll")
 				+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
 		}
 
-		public override string[] GetModifierHints()
-		{
-			if (!IsSelectedEnd) return null;
-			return new[]
-			{
-				LocaleHelper.GetTooltip("AlignShiftAll"),
-			};
-		}
-
-		public override bool GetExtraInfo(
-			out string text, out Color color, out float size,
-			out float3 position, out float3 direction)
-		{
-			// Show grade + deviation on hovered or selected end
-			var infoEnd = IsHoverEnd ? hoverEnd
-				: IsSelectedEnd ? selectedEnd : null;
-			if (infoEnd != null)
-			{
-				var grade = ComputeGrade(infoEnd);
-				var dev = ComputeDeviation(infoEnd);
-				var gSign = grade >= 0 ? "+" : "";
-				var dSign = dev >= 0 ? "+" : "";
-				text = $"{gSign}{grade:0.0}% | {dSign}{dev:0.0}°";
-				color = GradeColor(grade);
-				size = 2f;
-				position = infoEnd.Position
-					+ new float3(0f, 3f, 0f);
-				direction = new float3(0f, 0f, 1f);
-				return true;
-			}
-
-			text = null;
-			color = default;
-			size = 0f;
-			position = default;
-			direction = default;
-			return false;
-		}
-
-		private static Color GradeColor(float gradePercent)
-		{
-			var abs = math.abs(gradePercent);
-			if (abs < 1f) return new Color(0.3f, 1f, 0.3f, 1f);
-			if (abs < 5f) return new Color(1f, 0.9f, 0.2f, 1f);
-			return new Color(1f, 0.4f, 0.3f, 1f);
-		}
-
-		// Arm line length for tangent visualization
-		private const float ArmDisplayLength = 8f;
-
-		public override void RenderOverlay(
-			NCOverlayRenderSystem renderer)
+		public override void RenderOverlay(NCOverlayRenderSystem renderer)
 		{
 			var selectedNode = Tool.SelectedNode;
 			if (selectedNode == Unity.Entities.Entity.Null) return;
@@ -344,102 +299,51 @@ namespace NodeController.Main.Tools.ToolModes
 
 			var width = SegmentEndData.CenterRadius * 2f;
 
-			// Segment contours + tangent arm lines
+			// Segment contours
 			for (int i = 0; i < segEnds.Count; i++)
 			{
-				var segEnd = segEnds[i];
-				if (segEnd.IsUntouchable) continue;
-
 				var edgeColor = Colors.GetOverlayColor(i);
-				var defaultData = new OverlayData
-				{
-					Color = (Color)edgeColor
-				};
-				segEnd.RenderContour(renderer, defaultData);
-
-				// Tangent arm: endpoint → control point direction
-				var arm = segEnd.ControlPoint - segEnd.Endpoint;
-				var armLenXZ = math.length(
-					new float2(arm.x, arm.z));
-				if (armLenXZ < 0.01f) continue;
-
-				var armDir = arm / armLenXZ;
-				var armEnd = segEnd.Endpoint
-					+ armDir * ArmDisplayLength;
-
-				// Grade-colored arm line
-				var grade = ComputeGrade(segEnd);
-				var armColor = GradeColor(grade);
-				bool isActive = segEnd == selectedEnd
-					|| segEnd == hoverEnd;
-				armColor.a = isActive ? 0.9f : 0.4f;
-				var armWidth = isActive ? 0.25f : 0.12f;
-
-				renderer.DrawLine(
-					armColor, armColor, 0f, 0,
-					new Line3.Segment(
-						segEnd.Endpoint, armEnd),
-					armWidth, new float2(1f, 1f));
-
-				// Arrowhead dot at arm tip
-				renderer.DrawCircle(
-					armColor, armColor, 0f, 0,
-					new float2(0f, 1f), armEnd,
-					isActive ? 0.8f : 0.4f);
+				segEnds[i].RenderContour(renderer,
+					new OverlayData { Color = (Color)edgeColor });
 			}
 
-			// Target circles: green for valid, orange for
-			// already-aligned
-			var greenColor = (Color)Colors.Green;
-			var orangeColor = new Color(
-				1f, 0.6f, 0f, 0.9f);
-
-			foreach (var target in targets)
+			// Target side circles: green
+			var green = new Color(0.2f, 1f, 0.2f, 0.9f);
+			foreach (var target in m_targets)
 			{
-				if (target == hoverEnd || target == selectedEnd)
-					continue;
-
-				var circleColor = IsSelectedEnd
-					&& IsAlreadyAligned(target)
-					? orangeColor
-					: greenColor;
-				renderer.DrawCircle(
-					circleColor, circleColor, 0f, 0,
-					new float2(0f, 1f), target.Position, width);
+				if (IsHovered && m_hovered.Value.SameAs(target)) continue;
+				renderer.DrawCircle(green, green, 0f, 0,
+					new float2(0f, 1f), target.MarkerPosition, width);
 			}
 
-			// Hover: cyan circle + preview line from source
-			if (IsHoverEnd)
+			// Hovered side: cyan + preview line from source
+			if (IsHovered)
 			{
-				var cyan = new Color(
-					0f, 0.9f, 1f, 1f);
-				var hoverPos = hoverEnd.Position;
+				var cyan = new Color(0f, 0.9f, 1f, 1f);
+				var hoverPos = m_hovered.Value.MarkerPosition;
 				renderer.DrawCircle(cyan, cyan, 0f, 0,
 					new float2(0f, 1f), hoverPos, width * 1.3f);
 
-				if (IsSelectedEnd)
+				if (IsSelected)
 				{
-					var srcPos = selectedEnd.Position;
-					var previewColor = new Color(
-						1f, 1f, 1f, 0.6f);
-					var line = new Line3.Segment(
-						srcPos, hoverPos);
-					renderer.DrawLine(
-						previewColor, previewColor,
-						0.15f,
+					var srcPos = m_selected.Value.MarkerPosition;
+					var previewColor = new Color(1f, 1f, 1f, 0.6f);
+					renderer.DrawLine(previewColor, previewColor, 0.15f,
 						OverlayRenderSystem.StyleFlags.Projected,
-						line, 0.3f, new float2(1f, 1f));
+						new Line3.Segment(srcPos, hoverPos),
+						0.3f, new float2(1f, 1f));
 				}
 			}
 
-			// Source: purple
-			if (IsSelectedEnd)
+			// Selected side: purple
+			if (IsSelected)
 			{
 				var purple = (Color)Colors.Purple;
 				renderer.DrawCircle(purple, purple, 0f, 0,
 					new float2(0f, 1f),
-					selectedEnd.Position, width * 1.2f);
+					m_selected.Value.MarkerPosition, width * 1.2f);
 			}
 		}
 	}
 }
+
