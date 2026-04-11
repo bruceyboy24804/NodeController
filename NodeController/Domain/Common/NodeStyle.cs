@@ -1,12 +1,6 @@
-namespace NodeController.Domain.Common {
-	/// <summary>
-	/// Describes the styling capabilities of a node, determining which
-	/// modifications are supported. Each NodeStyleType has a concrete subclass.
-	/// Mirrors CS1's NodeStyle / NodeType hierarchy.
-	/// </summary>
+﻿namespace NodeController.Domain.Common {
 	public abstract class NodeStyle
 	{
-		// --- Static limits (matching CS1) ---
 
 		public const float MinOffset = 0f;
 		public const float MaxOffset = 100f;
@@ -15,14 +9,12 @@ namespace NodeController.Domain.Common {
 
 		public abstract NodeStyleType Type { get; }
 
-		// --- Support options (overridden per type) ---
 
 		public virtual SupportOption SupportMode => SupportOption.None;
 		public virtual SupportOption SupportOffset => SupportOption.None;
 		public virtual SupportOption SupportShift => SupportOption.None;
 		public virtual SupportOption SupportRotate => SupportOption.None;
 		public virtual SupportOption SupportSlope => SupportOption.None;
-		public virtual SupportOption SupportTwist => SupportOption.None;
 		public virtual SupportOption SupportStretch => SupportOption.None;
 		public virtual SupportOption SupportMarking => SupportOption.None;
 		public virtual SupportOption SupportCollision => SupportOption.None;
@@ -32,7 +24,6 @@ namespace NodeController.Domain.Common {
 		public virtual SupportOption SupportCornerDelta => SupportOption.None;
 		public virtual SupportOption SupportCornerFlatEnd => SupportOption.None;
 
-		// --- Behavioral flags ---
 
 		public virtual bool SupportsFlat => true;
 		public virtual bool SupportsSlope => true;
@@ -42,14 +33,12 @@ namespace NodeController.Domain.Common {
 		public virtual bool ForceKeepDefault => false;
 		public virtual bool NeedFixDirection => true;
 
-		// --- Defaults ---
 
 		public virtual float DefaultOffset => 0f;
 		public virtual float AdditionalOffset => 0f;
 		public virtual Mode DefaultMode => Mode.Flat;
 		public virtual float DefaultRotate => 0f;
 		public virtual float DefaultSlope => 0f;
-		public virtual float DefaultTwist => 0f;
 		public virtual float DefaultShift => 0f;
 		public virtual float DefaultStretch => 1f;
 		public virtual UnityEngine.Vector3 DefaultPosDelta => UnityEngine.Vector3.zero;
@@ -64,7 +53,6 @@ namespace NodeController.Domain.Common {
 
 		public virtual bool GetDefaultCollision(SegmentEndData segEnd) => true;
 
-		// --- Factory ---
 
 		public static NodeStyle Create(NodeStyleType type, NodeData data)
 		{
@@ -82,9 +70,6 @@ namespace NodeController.Domain.Common {
 		}
 	}
 
-	// =====================================================================
-	// End — dead-end node (1 segment)
-	// =====================================================================
 	public class EndNodeStyle : NodeStyle
 	{
 		private readonly NodeData data;
@@ -100,8 +85,6 @@ namespace NodeController.Domain.Common {
 		public override SupportOption SupportShift =>
 			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
 		public override SupportOption SupportSlope => SupportOption.Full;
-		public override SupportOption SupportTwist =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
 		public override SupportOption SupportStretch =>
 			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
 		public override SupportOption SupportDeltaHeight => SupportOption.Full;
@@ -113,9 +96,6 @@ namespace NodeController.Domain.Common {
 		public override bool IsMoveable => true;
 	}
 
-	// =====================================================================
-	// Middle — 2 segments, straight-through
-	// =====================================================================
 	public class MiddleNodeStyle : NodeStyle
 	{
 		private readonly NodeData data;
@@ -129,7 +109,6 @@ namespace NodeController.Domain.Common {
 		public override SupportOption SupportRotate =>
 			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override SupportOption SupportSlope => SupportOption.Full;
-		public override SupportOption SupportTwist => SupportOption.Full;
 		public override SupportOption SupportShift => SupportOption.Full;
 		public override SupportOption SupportStretch => SupportOption.Full;
 		public override SupportOption SupportDeltaHeight =>
@@ -143,9 +122,6 @@ namespace NodeController.Domain.Common {
 		public override bool IsMoveable => data.Mode == Mode.FreeForm;
 	}
 
-	// =====================================================================
-	// Bend — 2 segments, angled
-	// =====================================================================
 	public class BendNodeStyle : NodeStyle
 	{
 		public BendNodeStyle(NodeData data) { }
@@ -158,7 +134,6 @@ namespace NodeController.Domain.Common {
 		public override SupportOption SupportOffset => SupportOption.Full;
 		public override SupportOption SupportRotate => SupportOption.Full;
 		public override SupportOption SupportSlope => SupportOption.Full;
-		public override SupportOption SupportTwist => SupportOption.Full;
 		public override SupportOption SupportShift => SupportOption.Full;
 		public override SupportOption SupportStretch => SupportOption.Full;
 		public override SupportOption SupportDeltaHeight => SupportOption.Full;
@@ -167,9 +142,6 @@ namespace NodeController.Domain.Common {
 		public override bool IsMoveable => true;
 	}
 
-	// =====================================================================
-	// Stretch — 2 segments, stretched (similar to Bend)
-	// =====================================================================
 	public class StretchNodeStyle : NodeStyle
 	{
 		public StretchNodeStyle(NodeData data) { }
@@ -182,7 +154,6 @@ namespace NodeController.Domain.Common {
 		public override SupportOption SupportOffset => SupportOption.Full;
 		public override SupportOption SupportRotate => SupportOption.Full;
 		public override SupportOption SupportSlope => SupportOption.Full;
-		public override SupportOption SupportTwist => SupportOption.Full;
 		public override SupportOption SupportShift => SupportOption.Full;
 		public override SupportOption SupportStretch => SupportOption.Full;
 		public override SupportOption SupportDeltaHeight => SupportOption.Full;
@@ -191,9 +162,6 @@ namespace NodeController.Domain.Common {
 		public override bool IsMoveable => true;
 	}
 
-	// =====================================================================
-	// Crossing — pedestrian crossing node
-	// =====================================================================
 	public class CrossingNodeStyle : NodeStyle
 	{
 		public CrossingNodeStyle(NodeData data) { }
@@ -202,7 +170,6 @@ namespace NodeController.Domain.Common {
 		public override float DefaultOffset => 2f;
 		public override SupportOption SupportMode => SupportOption.Full;
 		public override SupportOption SupportShift => SupportOption.Full;
-		public override SupportOption SupportTwist => SupportOption.Full;
 		public override SupportOption SupportStretch => SupportOption.Full;
 		public override SupportOption SupportMarking => SupportOption.Full;
 		public override bool ForceKeepDefault => true;
@@ -210,9 +177,6 @@ namespace NodeController.Domain.Common {
 		public override bool NeedFixDirection => false;
 	}
 
-	// =====================================================================
-	// UTurn — U-turn node
-	// =====================================================================
 	public class UTurnNodeStyle : NodeStyle
 	{
 		public UTurnNodeStyle(NodeData data) { }
@@ -220,7 +184,6 @@ namespace NodeController.Domain.Common {
 		public override NodeStyleType Type => NodeStyleType.UTurn;
 		public override float DefaultOffset => 8f;
 		public override SupportOption SupportShift => SupportOption.Full;
-		public override SupportOption SupportTwist => SupportOption.Full;
 		public override SupportOption SupportStretch => SupportOption.Full;
 		public override SupportOption SupportMarking => SupportOption.Full;
 		public override SupportOption SupportMode => SupportOption.Full;
@@ -229,9 +192,6 @@ namespace NodeController.Domain.Common {
 		public override bool NeedFixDirection => false;
 	}
 
-	// =====================================================================
-	// Custom — junction with custom geometry (most permissive)
-	// =====================================================================
 	public class CustomNodeStyle : NodeStyle
 	{
 		public CustomNodeStyle(NodeData data) { }
@@ -245,7 +205,6 @@ namespace NodeController.Domain.Common {
 		public override SupportOption SupportShift => SupportOption.Full;
 		public override SupportOption SupportRotate => SupportOption.Full;
 		public override SupportOption SupportSlope => SupportOption.Full;
-		public override SupportOption SupportTwist => SupportOption.Full;
 		public override SupportOption SupportStretch => SupportOption.Full;
 		public override SupportOption SupportMarking => SupportOption.Full;
 		public override SupportOption SupportCollision => SupportOption.Full;

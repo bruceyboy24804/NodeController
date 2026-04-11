@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools {
+﻿namespace NodeController.Main.Tools {
 	using Game.Net;
 	using Unity.Entities;
 	using Unity.Mathematics;
@@ -8,15 +8,7 @@ namespace NodeController.Main.Tools {
 
 	public partial class NodeControllerTool
 	{
-		// =====================================================================
-		// Reset (CS1-style: two levels)
-		// =====================================================================
 
-		/// <summary>
-		/// Resets all segment end offsets/deltas back to zero, keeping the
-		/// current node type and mode. CS1 equivalent: "Keep Default".
-		/// The node stays selected and the panel refreshes.
-		/// </summary>
 		public void SetKeepDefaults()
 		{
 			if (selectedNode == Entity.Null) return;
@@ -52,35 +44,24 @@ namespace NodeController.Main.Tools {
 			SyncAllSegmentEndsToECS(selectedNode);
 		}
 
-		/// <summary>
-		/// Fully resets the node back to its auto-detected default type and
-		/// mode. All modifications are removed. CS1 equivalent: "Reset to Default".
-		/// The node stays selected and the panel rebuilds.
-		/// </summary>
 		public void ResetToDefault()
 		{
 			if (selectedNode == Entity.Null) return;
 
-			// Restore original ECS components if we have a snapshot
 			if (manager.HasOriginalEcs(selectedNode))
 			{
 				var ecsSnap = manager.GetOriginalEcs(selectedNode);
 				ecsSnap.Restore(EntityManager);
 			}
 
-			// Remove all managed modification data
 			manager.RemoveNode(selectedNode);
 
-			// Trigger game recalculation so geometry updates
 			MarkEdgeAndNodeUpdated(selectedNode);
 
-			// Re-create node data with fresh defaults (auto-detected type)
 			manager.GetOrCreateNodeData(selectedNode);
 
-			// Re-capture the now-clean ECS state as the new baseline
 			manager.CaptureOriginalEcs(selectedNode);
 
-			// Re-initialize segment ends from the restored ECS state
 			var edgeIter = CreateEdgeIterator(selectedNode);
 			EdgeIteratorValue iterVal;
 			while (edgeIter.GetNext(out iterVal))
@@ -93,13 +74,9 @@ namespace NodeController.Main.Tools {
 
 			manager.RecalculateNode(selectedNode);
 
-			// Stay in edit mode with the node selected
 			SetMode(ToolModeType.Edit);
 		}
 
-		/// <summary>
-		/// Resets a single segment end to defaults.
-		/// </summary>
 		public void ResetSegmentEnd(Entity segmentEntity)
 		{
 			if (selectedNode == Entity.Null) return;
@@ -117,10 +94,6 @@ namespace NodeController.Main.Tools {
 			WriteCurveAndMark(segEnd);
 		}
 
-		/// <summary>
-		/// Syncs all segment end domain data back to ECS for a node.
-		/// Used after mode changes to push restored state to the game.
-		/// </summary>
 		public void SyncAllSegmentEndsToECS(Entity nodeEntity)
 		{
 			var segEnds = manager.GetSegmentEnds(nodeEntity);
@@ -129,18 +102,13 @@ namespace NodeController.Main.Tools {
 			foreach (var segEnd in segEnds)
 			{
 				segEnd.UpdateBezierFromSides();
-				WriteCurveAndMark(segEnd);
+				WriteCurve(segEnd);
 			}
+
+			MarkEdgeAndNodeUpdated(nodeEntity);
 		}
 
-		// =====================================================================
-		// Bulk Operations
-		// =====================================================================
 
-		/// <summary>
-		/// Applies MakeStraight() to every segment end at the selected node
-		/// (the same operation as the "Straighten" UI button).
-		/// </summary>
 		public void MakeStraightAll()
 		{
 			if (selectedNode == Entity.Null) return;
@@ -152,11 +120,6 @@ namespace NodeController.Main.Tools {
 			SyncAllSegmentEndsToECS(selectedNode);
 		}
 
-		/// <summary>
-		/// Sets all segment ends at the node to have straight
-		/// (perpendicular) road-edge cuts by computing the perpendicular
-		/// corner positions (rotateAngle = 0) via the NC30 pattern.
-		/// </summary>
 		public float3 GetNeighborNodePosition(Entity segmentEntity, Entity thisNode)
 		{
 			if (!EntityManager.HasComponent<Edge>(segmentEntity))
@@ -171,21 +134,13 @@ namespace NodeController.Main.Tools {
 			return float3.zero;
 		}
 
-		// =====================================================================
-		// Overlay Rendering
-		// =====================================================================
 
-		/// <summary>
-		/// Called by NCOverlayRenderSystem to let the active mode
-		/// enqueue draw commands + render extra info text.
-		/// </summary>
 		public void EnqueueOverlays(Rendering.NCOverlayRenderSystem renderer)
 		{
 			if (currentMode == null) return;
 
 			currentMode.RenderOverlay(renderer);
 
-			// Draw extra info text (e.g. offset value during drag)
 			if (textRenderer != null && currentMode.GetExtraInfo(
 				out var text, out var color, out var size,
 				out var position, out var direction))

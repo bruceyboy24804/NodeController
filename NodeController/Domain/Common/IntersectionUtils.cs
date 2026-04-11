@@ -1,27 +1,13 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using Colossal.Mathematics;
 	using Unity.Mathematics;
 
-	/// <summary>
-	/// Bezier4x3-specific intersection utilities for CS2 raw types.
-	/// For general ITrajectory-vs-ITrajectory intersection, use
-	/// <see cref="Intersection.Calculate"/> or
-	/// <see cref="Intersection.CalculateSingle"/>.
-	/// </summary>
 	public static class IntersectionUtils
 	{
 		private const float MinLength = 0.5f;
 		private const int MaxParts = 10;
 		private const int MaxDepth = 8;
 
-		/// <summary>
-		/// Finds the first intersection of a bezier with a line in XZ.
-		/// Uses NC30's recursive subdivision: split bezier into segments,
-		/// find where a segment crosses the line, then subdivide that
-		/// portion and repeat until MinLength is reached.
-		///
-		/// lineUnlimited: if true, line extends infinitely (no t clamping).
-		/// </summary>
 		public static bool Intersect(
 			Bezier4x3 bezier, float3 lineA, float3 lineB,
 			out float bezierT, out float lineT,
@@ -60,7 +46,6 @@ namespace NodeController.Domain.Common {
 		{
 			float range = tEnd - tStart;
 
-			// Sample points along the bezier in this range
 			var startPos = MathUtils.Position(bezier, tStart);
 			var endPos = MathUtils.Position(bezier, tEnd);
 			float arcLen = math.distance(startPos.xz, endPos.xz);
@@ -69,7 +54,6 @@ namespace NodeController.Domain.Common {
 				(int)math.ceil(arcLen / MinLength), MaxParts);
 			if (parts < 1) parts = 1;
 
-			// Base case: single segment, check intersection
 			if (parts == 1 || depth >= MaxDepth)
 			{
 				var sa = MathUtils.Position(bezier, tStart).xz;
@@ -89,7 +73,6 @@ namespace NodeController.Domain.Common {
 				return false;
 			}
 
-			// Subdivide and check each part
 			for (int i = 0; i < parts; i++)
 			{
 				float subStart = tStart + range * i / parts;
@@ -105,7 +88,6 @@ namespace NodeController.Domain.Common {
 						&& (lineUnlimited
 							|| (lnT >= -0.1f && lnT <= 1.1f)))
 					{
-						// Recurse into this sub-range
 						if (IntersectRecursive(
 							bezier, la, lb, lineUnlimited,
 							subStart, subEnd, depth + 1,
@@ -120,12 +102,6 @@ namespace NodeController.Domain.Common {
 			return false;
 		}
 
-		/// <summary>
-		/// 2D line-line intersection (XZ plane).
-		/// Returns true if lines intersect. Outputs t parameters
-		/// for each line (0..1 = within segment).
-		/// Port of ColossalFramework.Math.Line2.Intersect.
-		/// </summary>
 		private static bool Line2Intersect(
 			float2 a1, float2 a2, float2 b1, float2 b2,
 			out float tA, out float tB)
@@ -137,10 +113,6 @@ namespace NodeController.Domain.Common {
 			return result;
 		}
 
-		/// <summary>
-		/// Finds the first intersection of a BezierTrajectory with a
-		/// straight line in XZ space.
-		/// </summary>
 		public static bool Intersect(
 			BezierTrajectory bezier, StraightTrajectory line,
 			out float bezierT, out float lineT)
@@ -149,10 +121,6 @@ namespace NodeController.Domain.Common {
 				out bezierT, out lineT);
 		}
 
-		/// <summary>
-		/// Finds the first intersection of a bezier with an infinite ray
-		/// from lineA through lineB.
-		/// </summary>
 		public static bool IntersectRay(
 			Bezier4x3 bezier, float3 lineA, float3 lineB,
 			out float bezierT, out float lineT)
@@ -161,10 +129,6 @@ namespace NodeController.Domain.Common {
 				out bezierT, out lineT, lineUnlimited: true);
 		}
 
-		/// <summary>
-		/// Finds the first intersection of any ITrajectory with a
-		/// straight line, returning the global t on the trajectory.
-		/// </summary>
 		public static bool Intersect(
 			ITrajectory trajectory, StraightTrajectory line,
 			out float trajectoryT, out float lineT)
@@ -214,10 +178,6 @@ namespace NodeController.Domain.Common {
 			return false;
 		}
 
-		/// <summary>
-		/// Finds the first intersection of any ITrajectory with an
-		/// infinite ray from lineA through lineB.
-		/// </summary>
 		public static bool IntersectRay(
 			ITrajectory trajectory, float3 lineA, float3 lineB,
 			out float trajectoryT, out float lineT)

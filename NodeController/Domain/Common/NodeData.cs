@@ -1,11 +1,7 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using Unity.Entities;
 	using Unity.Mathematics;
 
-	/// <summary>
-	/// Stores per-node modification data. CS2 equivalent of the CS1 NodeData class.
-	/// In CS2, nodes are identified by Entity rather than ushort ID.
-	/// </summary>
 	public class NodeData
 	{
 		public const float MinShift = -32f;
@@ -33,18 +29,11 @@ namespace NodeController.Domain.Common {
 
 		public float Shift { get; set; }
 
-		/// <summary>
-		/// When true, rendering components are stripped from secondary
-		/// lane entities at this node (hides crosswalk/crossing markings).
-		/// </summary>
 		public bool HideNodeMarkings { get; set; }
 
 		public SegmentEndData FirstMainSegmentEnd { get; set; }
 		public SegmentEndData SecondMainSegmentEnd { get; set; }
 
-		/// <summary>
-		/// Bezier trajectory between the two main segment ends.
-		/// </summary>
 		public BezierTrajectory MainBezier
 		{
 			get
@@ -77,9 +66,6 @@ namespace NodeController.Domain.Common {
 			StyleType = NodeStyleType.Custom;
 		}
 
-		/// <summary>
-		/// Sets a new main segment end pair.
-		/// </summary>
 		public void SetMain(SegmentEndData first, SegmentEndData second)
 		{
 			if (first != null)

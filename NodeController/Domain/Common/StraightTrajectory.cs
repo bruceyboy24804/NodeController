@@ -1,14 +1,10 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using Game.Net;
 	using Colossal.Mathematics;
 	using Unity.Mathematics;
 	using UnityEngine;
 	using NodeController.Extensions;
 
-	/// <summary>
-	/// A trajectory that represents a straight line between two points.
-	/// Ported from NC30's ModsCommon StraightTrajectory, adapted for CS2 float3.
-	/// </summary>
 	public readonly struct StraightTrajectory : ITrajectory
 	{
 		public TrajectoryType TrajectoryType => TrajectoryType.Line;
@@ -64,7 +60,6 @@ namespace NodeController.Domain.Common {
 			: this(trajectory.StartPosition, trajectory.EndPosition,
 				isSection, isSection) { }
 
-		// --- ITrajectory implementation ---
 
 		public StraightTrajectory Cut(float t0, float t1) =>
 			new StraightTrajectory(Position(t0), Position(t1));
@@ -168,7 +163,6 @@ namespace NodeController.Domain.Common {
 
 		public float GetLength(float minAngleDelta, int depth) => Length;
 
-		// --- Operators ---
 
 		public override bool Equals(object obj) =>
 			obj is StraightTrajectory trajectory && Equals(trajectory);

@@ -1,14 +1,10 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using Game.Net;
 	using Colossal.Mathematics;
 	using Unity.Mathematics;
 	using UnityEngine;
 	using NodeController.Extensions;
 
-	/// <summary>
-	/// A trajectory backed by a Bezier4x3 curve.
-	/// Ported from NC30's ModsCommon BezierTrajectory, adapted for CS2 Bezier4x3.
-	/// </summary>
 	public struct BezierTrajectory : ITrajectory
 	{
 		public const float curveT = 0.3f;
@@ -96,7 +92,6 @@ namespace NodeController.Domain.Common {
 				new Data(true, true, true));
 		}
 
-		// --- Static construction helpers ---
 
 		public static Bezier4x3 GetBezier(
 			Vector3 startPos, Vector3 startDir,
@@ -149,7 +144,6 @@ namespace NodeController.Domain.Common {
 				out startT, out endT);
 		}
 
-		// --- ITrajectory implementation ---
 
 		public Vector3 Position(float t)
 		{
@@ -272,7 +266,6 @@ namespace NodeController.Domain.Common {
 				+ GetLengthRecursive(right, minAngleDelta, depth - 1);
 		}
 
-		// --- Transform methods ---
 
 		public BezierTrajectory Shift(float start, float end)
 		{
@@ -303,7 +296,6 @@ namespace NodeController.Domain.Common {
 		ITrajectory ITrajectory.Elevate(float height) =>
 			Elevate(height);
 
-		// --- Operators ---
 
 		public static implicit operator Bezier4x3(
 			BezierTrajectory trajectory) => trajectory.Curve;
@@ -334,7 +326,6 @@ namespace NodeController.Domain.Common {
 		public override string ToString() =>
 			$"Bezier: {StartPosition} - {EndPosition}";
 
-		// --- Data struct ---
 
 		public struct Data
 		{

@@ -1,13 +1,10 @@
-namespace NodeController.Extensions {
+﻿namespace NodeController.Extensions {
 	using Game.Rendering;
 	using Colossal.Mathematics;
 	using Unity.Mathematics;
 	using UnityEngine;
 	using NodeController.Domain.Common;
 
-	/// <summary>
-	/// Overlay rendering data passed to extension methods.
-	/// </summary>
 	public struct OverlayData
 	{
 		public Color? Color;
@@ -33,11 +30,7 @@ namespace NodeController.Extensions {
 		private static float DefaultWidth => 0.2f;
 		private static Color DefaultColor => Colors.White;
 
-		// --- Bezier ---
 
-		/// <summary>
-		/// Renders a Bezier4x3 curve overlay with the given data.
-		/// </summary>
 		public static void RenderBezier(
 			this ref OverlayRenderSystem.Buffer buffer,
 			Bezier4x3 bezier,
@@ -50,8 +43,6 @@ namespace NodeController.Extensions {
 			var startCut = data.CutStart == true ? cutValue : 0f;
 			var endCut = data.CutEnd == true ? cutValue : 0f;
 
-			// Build a roundness vector to emulate start/end cut behaviour.
-			// x = start roundness, y = end roundness (0 = flat, 1 = round).
 			var roundness = new float2(
 				startCut > 0f ? 1f : 0f,
 				endCut > 0f ? 1f : 0f);
@@ -59,11 +50,7 @@ namespace NodeController.Extensions {
 			buffer.DrawCurve(color, bezier, width, roundness);
 		}
 
-		// --- Circle ---
 
-		/// <summary>
-		/// Renders a circle overlay at the given position.
-		/// </summary>
 		public static void RenderCircle(
 			this ref OverlayRenderSystem.Buffer buffer,
 			float3 position,
@@ -75,10 +62,6 @@ namespace NodeController.Extensions {
 			buffer.DrawCircle(color, position, diameter);
 		}
 
-		/// <summary>
-		/// Renders concentric circle overlays from radius <paramref name="from"/>
-		/// down to radius <paramref name="to"/> with 0.4 step.
-		/// </summary>
 		public static void RenderCircle(
 			this ref OverlayRenderSystem.Buffer buffer,
 			float3 position,
@@ -98,12 +81,7 @@ namespace NodeController.Extensions {
 			while (data.Width > to);
 		}
 
-		// --- Diamond ---
 
-		/// <summary>
-		/// Renders a diamond (rotated square) outline at the given position.
-		/// Matches CS1 Node Controller's node highlight style.
-		/// </summary>
 		public static void RenderDiamond(
 			this ref OverlayRenderSystem.Buffer buffer,
 			float3 position,
@@ -125,11 +103,7 @@ namespace NodeController.Extensions {
 			buffer.DrawLine(color, new Line3.Segment(left, top), width);
 		}
 
-		// --- Quad ---
 
-		/// <summary>
-		/// Renders a quad overlay by drawing its four edges as lines.
-		/// </summary>
 		public static void RenderQuad(
 			this ref OverlayRenderSystem.Buffer buffer,
 			Quad3 quad,
@@ -144,11 +118,7 @@ namespace NodeController.Extensions {
 			buffer.DrawLine(color, new Line3.Segment(quad.d, quad.a), width);
 		}
 
-		// --- Angle ---
 
-		/// <summary>
-		/// Renders an arc overlay between two directions at the given position.
-		/// </summary>
 		public static void RenderAngle(
 			this ref OverlayRenderSystem.Buffer buffer,
 			float3 position,
@@ -187,12 +157,7 @@ namespace NodeController.Extensions {
 			buffer.RenderBezier(bezier, data);
 		}
 
-		// --- Area (triangle fan) ---
 
-		/// <summary>
-		/// Renders a triangulated area overlay. Each group of 3 indices
-		/// forms a triangle rendered as a quad.
-		/// </summary>
 		public static void RenderArea(
 			this ref OverlayRenderSystem.Buffer buffer,
 			float3[] points,
@@ -208,18 +173,13 @@ namespace NodeController.Extensions {
 				var d = points[triangles[i - 2]];
 				var c = (d + b) * 0.5f;
 
-				// Render each triangle as two line segments covering the area.
 				var width = data.Width ?? DefaultWidth;
 				buffer.DrawLine(color, new Line3.Segment(a, b), width);
 				buffer.DrawLine(color, new Line3.Segment(c, d), width);
 			}
 		}
 
-		// --- Trajectory ---
 
-		/// <summary>
-		/// Renders any ITrajectory as a bezier overlay.
-		/// </summary>
 		public static void RenderTrajectory(
 			this ref OverlayRenderSystem.Buffer buffer,
 			ITrajectory trajectory,

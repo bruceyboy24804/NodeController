@@ -1,4 +1,4 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using System.Collections.Generic;
 	using System.Collections;
 	using System.Linq;
@@ -7,11 +7,6 @@ namespace NodeController.Domain.Common {
 	using Unity.Mathematics;
 	using UnityEngine;
 
-	/// <summary>
-	/// A trajectory composed of multiple sub-trajectories joined end-to-end.
-	/// Parts array stores the normalized t start-positions for each
-	/// sub-trajectory (CS1 convention: parts[0]=0, parts[1]=len0/total, ...).
-	/// </summary>
 	public struct CombinedTrajectory : ITrajectory,
 		IEnumerable<ITrajectory>
 	{
@@ -127,14 +122,12 @@ namespace NodeController.Domain.Common {
 		public CombinedTrajectory(IEnumerable<ITrajectory> trajectories)
 			: this(trajectories.ToArray()) { }
 
-		// --- IEnumerable ---
 
 		public IEnumerator<ITrajectory> GetEnumerator() =>
 			((IEnumerable<ITrajectory>)Trajectories).GetEnumerator();
 		IEnumerator IEnumerable.GetEnumerator() =>
 			Trajectories.GetEnumerator();
 
-		// --- Index / Part helpers ---
 
 		private int GetIndex(float t)
 		{
@@ -170,7 +163,6 @@ namespace NodeController.Domain.Common {
 				t * GetRelativeLength(i) + Parts[i]);
 		}
 
-		// --- ITrajectory implementation ---
 
 		public Vector3 Position(float t)
 		{
@@ -413,7 +405,6 @@ namespace NodeController.Domain.Common {
 			return sum;
 		}
 
-		// --- Operators ---
 
 		public override bool Equals(object obj) =>
 			obj is CombinedTrajectory trajectory && Equals(trajectory);

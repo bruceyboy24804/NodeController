@@ -1,4 +1,4 @@
-namespace NodeController.Main.UISystems {
+﻿namespace NodeController.Main.UISystems {
 	using Game.Net;
 	using Colossal.UI.Binding;
 	using Unity.Entities;
@@ -6,23 +6,8 @@ namespace NodeController.Main.UISystems {
 	using NodeController.Domain.Common;
 	using NodeController.Extensions;
 
-	/// <summary>
-	/// Partial class: getter helpers and data conversion methods.
-	/// These feed the GetterValueBindings declared in NCUISystem.cs.
-	/// </summary>
 	public partial class NCUISystem
 	{
-		// =================================================================
-		// Getter helpers
-		// =================================================================
-
-		private int GetEdgeCount()
-		{
-			if (tool.SelectedNode == Entity.Null) return 0;
-			var segEnds = tool.Manager
-				.GetSegmentEnds(tool.SelectedNode);
-			return segEnds?.Count ?? 0;
-		}
 
 		private int GetNodeModeValue()
 		{
@@ -89,10 +74,6 @@ namespace NodeController.Main.UISystems {
 			return result;
 		}
 
-		/// <summary>
-		/// Cheap hash of the current segment end state for change detection.
-		/// Covers count, offset, shift, rotate, stretch, mode, crosswalk, and isModified.
-		/// </summary>
 		private int GetSegmentEndsHash()
 		{
 			if (tool.SelectedNode == Entity.Null) return 0;
@@ -116,36 +97,23 @@ namespace NodeController.Main.UISystems {
 		}
 	}
 
-	/// <summary>
-	/// DTO sent to the UI representing one segment end's state.
-	/// Implements IJsonWritable (NetworkTools pattern) for explicit,
-	/// efficient serialization instead of reflection-based writing.
-	/// </summary>
 	public class SegmentEndUIData : IJsonWritable
 	{
 		public int Index { get; set; }
 		public int EntityIndex { get; set; }
 		public bool IsStartNode { get; set; }
 
-		/// <summary>Longitudinal offset along segment tangent (meters).</summary>
 		public float Offset { get; set; }
 
-		/// <summary>Lateral shift perpendicular to segment (meters).</summary>
 		public float Shift { get; set; }
 
-		/// <summary>Rotation angle of the control handle (degrees).</summary>
 		public float Rotate { get; set; }
 
-		/// <summary>Stretch factor (1 = default, shown as percentage).</summary>
 		public float Stretch { get; set; }
 
 		public bool IsModified { get; set; }
 		public int CrosswalkMode { get; set; }
 
-		/// <summary>
-		/// Explicit JSON serialization (NetworkTools IJsonWritable pattern).
-		/// Avoids reflection overhead from GenericUIWriter for this hot-path DTO.
-		/// </summary>
 		public void Write(IJsonWriter writer)
 		{
 			writer.TypeBegin(GetType().FullName);
@@ -187,24 +155,20 @@ namespace NodeController.Main.UISystems {
 
 			if (em.HasComponent<Curve>(seg.SegmentEntity))
 			{
-				// Tangent from original (unmodified) direction
 				float3 origTangent = math.normalizesafe(
 					seg.OriginalControlPoint - seg.OriginalEndpoint);
 				origTangent.y = 0;
 				origTangent = math.normalizesafe(origTangent);
 				float3 perp = new float3(-origTangent.z, 0, origTangent.x);
 
-				// Project endpoint delta onto tangent/perp
 				offset = math.dot(seg.EndpointDelta, origTangent);
 				shift = math.dot(seg.EndpointDelta, perp);
 
-				// Compute rotation angle between original and modified tangent
 				float3 baseTan = math.normalizesafe(
 					seg.OriginalControlPoint - seg.OriginalEndpoint);
 				float3 modTan = math.normalizesafe(
 					seg.ControlPoint - seg.Endpoint);
 
-				// Signed angle in XZ plane
 				float cross = baseTan.x * modTan.z - baseTan.z * modTan.x;
 				float dot = baseTan.x * modTan.x + baseTan.z * modTan.z;
 				rotate = math.degrees(math.atan2(cross, dot));

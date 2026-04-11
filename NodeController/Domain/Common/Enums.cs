@@ -1,4 +1,4 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	public enum SideType : byte
 	{
 		Left,
@@ -22,10 +22,6 @@ namespace NodeController.Domain.Common {
 
 	public static class SupportOptionExtension
 	{
-		/// <summary>
-		/// Returns true if the option is at least the given level.
-		/// Mirrors CS1's SupportOption.IsSet().
-		/// </summary>
 		public static bool IsSet(this SupportOption option, SupportOption required)
 		{
 			return option >= required;

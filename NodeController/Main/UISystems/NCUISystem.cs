@@ -1,61 +1,41 @@
-namespace NodeController.Main.UISystems {
+﻿namespace NodeController.Main.UISystems {
 	using Game.Tools;
 	using Colossal.UI.Binding;
 	using Unity.Entities;
 	using NodeController.Extensions;
 	using NodeController.Main.Tools;
 
-	/// <summary>
-	/// UI system that exposes tool state to the frontend via bindings
-	/// and receives modification commands via triggers.
-	/// All data flows through this system — the frontend never touches
-	/// ECS or domain objects directly.
-	///
-	/// Split into partial classes (NetworkTools pattern):
-	///   NCUISystem.cs          — Fields, OnCreate, binding declarations
-	///   NCUISystem.Handlers.cs — Trigger/action handler methods
-	///   NCUISystem.Helpers.cs  — Getter helpers and data conversion
-	/// </summary>
 	public partial class NCUISystem : ExtendedUISystemBase
 	{
 		private PrefixedLogger m_Log;
 		private NodeControllerTool tool;
 		private ToolSystem toolSystem;
 
-		// --- Read bindings (C# → UI, push-on-change) ---
 		private ValueBindingHelper<bool>              isToolActive;
 		private ValueBindingHelper<int>               currentModeType;
 		private ValueBindingHelper<bool>              hasSelectedNode;
-		private ValueBindingHelper<int>               selectedNodeEdgeCount;
 		private ValueBindingHelper<int>               selectedNodeModeValue;
 		private ValueBindingHelper<float>             selectedNodeShift;
 		private ValueBindingHelper<SegmentEndUIData[]> segmentEndDatas;
 
-		// --- Node style support flags ---
 		private ValueBindingHelper<string> nodeStyleType;
 		private ValueBindingHelper<bool>   supportFreeForm;
 		private ValueBindingHelper<bool>   supportSlope;
-		private ValueBindingHelper<bool>   supportTwist;
 		private ValueBindingHelper<bool>   supportStretch;
 		private ValueBindingHelper<bool>   supportShift;
-		private ValueBindingHelper<bool>   supportDeltaHeight;
 		private ValueBindingHelper<bool>   hasRoad;
 		private ValueBindingHelper<bool>   underground;
 
-		// --- Last-seen values for change detection ---
 		private bool   m_LastIsToolActive;
 		private int    m_LastCurrentModeType;
 		private bool   m_LastHasSelectedNode;
-		private int    m_LastSelectedNodeEdgeCount;
 		private int    m_LastSelectedNodeModeValue;
 		private float  m_LastSelectedNodeShift;
 		private string m_LastNodeStyleType;
 		private bool   m_LastSupportFreeForm;
 		private bool   m_LastSupportSlope;
-		private bool   m_LastSupportTwist;
 		private bool   m_LastSupportStretch;
 		private bool   m_LastSupportShift;
-		private bool   m_LastSupportDeltaHeight;
 		private bool   m_LastHasRoad;
 		private bool   m_LastUnderground;
 		private int    m_LastSegmentEndsHash;
@@ -71,36 +51,28 @@ namespace NodeController.Main.UISystems {
 
 			tool = World.GetOrCreateSystemManaged<NodeControllerTool>();
 			toolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
-			toolSystem.EventToolChanged += OnToolChanged;
 
-			// --- State bindings ---
 			isToolActive          = CreateBinding("isToolActive",          false);
 			currentModeType       = CreateBinding("currentModeType",       0);
 			hasSelectedNode       = CreateBinding("hasSelectedNode",       false);
-			selectedNodeEdgeCount = CreateBinding("selectedNodeEdgeCount", 0);
 			selectedNodeModeValue = CreateBinding("selectedNodeMode",      0);
 			selectedNodeShift     = CreateBinding("selectedNodeShift",     0f);
 			segmentEndDatas       = CreateBinding("segmentEnds",           System.Array.Empty<SegmentEndUIData>());
 
-			// --- Style support bindings ---
 			nodeStyleType    = CreateBinding("nodeStyleType",    "");
 			supportFreeForm  = CreateBinding("supportFreeForm",  false);
 			supportSlope     = CreateBinding("supportSlope",     false);
-			supportTwist     = CreateBinding("supportTwist",     false);
 			supportStretch   = CreateBinding("supportStretch",   false);
 			supportShift     = CreateBinding("supportShift",     false);
-			supportDeltaHeight = CreateBinding("supportDeltaHeight", false);
 			hasRoad          = CreateBinding("hasRoad",          false);
 			underground      = CreateBinding("underground",      false);
 
-			// --- Tool activation trigger ---
 			CreateTrigger("selectTool", () =>
 			{
 				m_Log.Debug("HandleSelectTool()");
 				toolSystem.activeTool = tool;
 			});
 
-			// --- Action triggers (UI → C#) ---
 			CreateTrigger("setKeepDefaults", () => tool.SetKeepDefaults());
 			CreateTrigger("resetToDefault", () => tool.ResetToDefault());
 			CreateTrigger("makeStraight", () =>
@@ -113,7 +85,6 @@ namespace NodeController.Main.UISystems {
 			CreateTrigger<int>("resetSegmentEnd",
 				(segIndex) => ResetSegmentEndByIndex(segIndex));
 
-			// --- Per-segment modification triggers (CS1-style) ---
 			CreateTrigger<int, float>("setOffset",
 				(segIndex, value) => SetSegEndValue(segIndex,
 					(seg) => SetOffset(seg, value)));
@@ -139,13 +110,11 @@ namespace NodeController.Main.UISystems {
 			CreateTrigger<int, int>("setCrosswalk",
 				(segIndex, mode) => SetCrosswalk(segIndex, mode));
 
-			// --- Node-level triggers ---
 			CreateTrigger<float>("setNodeShift", (value) => SetNodeShift(value));
 			CreateTrigger<int>("setNodeMode", (modeValue) => SetNodeMode(modeValue));
 			CreateTrigger<int>("setAllCrosswalks",
 				(mode) => SetAllCrosswalks(mode));
 
-			// --- Underground toggle ---
 			CreateTrigger<bool>("setUnderground", (val) => tool.Underground = val);
 		}
 
@@ -185,19 +154,15 @@ namespace NodeController.Main.UISystems {
 				underground.Value  = ug;
 			}
 
-			// Only compute node-dependent values when a node is selected
 			if (!hasNode)
 			{
-				if (m_LastSelectedNodeEdgeCount != 0)  { m_LastSelectedNodeEdgeCount  = 0;  selectedNodeEdgeCount.Value  = 0; }
 				if (m_LastSelectedNodeModeValue != 0)  { m_LastSelectedNodeModeValue  = 0;  selectedNodeModeValue.Value  = 0; }
 				if (m_LastSelectedNodeShift     != 0f) { m_LastSelectedNodeShift      = 0f; selectedNodeShift.Value      = 0f; }
 				if (m_LastNodeStyleType         != "") { m_LastNodeStyleType          = ""; nodeStyleType.Value          = ""; }
 				if (m_LastSupportFreeForm)   { m_LastSupportFreeForm   = false; supportFreeForm.Value   = false; }
 				if (m_LastSupportSlope)      { m_LastSupportSlope      = false; supportSlope.Value      = false; }
-				if (m_LastSupportTwist)      { m_LastSupportTwist      = false; supportTwist.Value      = false; }
 				if (m_LastSupportStretch)    { m_LastSupportStretch    = false; supportStretch.Value    = false; }
 				if (m_LastSupportShift)      { m_LastSupportShift      = false; supportShift.Value      = false; }
-				if (m_LastSupportDeltaHeight){ m_LastSupportDeltaHeight = false; supportDeltaHeight.Value = false; }
 				if (m_LastHasRoad)           { m_LastHasRoad           = false; hasRoad.Value           = false; }
 				if (m_LastSegmentEndsHash != 0)
 				{
@@ -205,13 +170,6 @@ namespace NodeController.Main.UISystems {
 					segmentEndDatas.Value = System.Array.Empty<SegmentEndUIData>();
 				}
 				return;
-			}
-
-			var edgeCount = GetEdgeCount();
-			if (edgeCount != m_LastSelectedNodeEdgeCount)
-			{
-				m_LastSelectedNodeEdgeCount  = edgeCount;
-				selectedNodeEdgeCount.Value  = edgeCount;
 			}
 
 			var modeVal = GetNodeModeValue();
@@ -249,13 +207,6 @@ namespace NodeController.Main.UISystems {
 				supportSlope.Value  = slope;
 			}
 
-			var twist = GetStyleFlag(s => s.SupportTwist);
-			if (twist != m_LastSupportTwist)
-			{
-				m_LastSupportTwist  = twist;
-				supportTwist.Value  = twist;
-			}
-
 			var stretch = GetStyleFlag(s => s.SupportStretch);
 			if (stretch != m_LastSupportStretch)
 			{
@@ -268,13 +219,6 @@ namespace NodeController.Main.UISystems {
 			{
 				m_LastSupportShift  = sshift;
 				supportShift.Value  = sshift;
-			}
-
-			var deltaH = GetStyleFlag(s => s.SupportDeltaHeight);
-			if (deltaH != m_LastSupportDeltaHeight)
-			{
-				m_LastSupportDeltaHeight  = deltaH;
-				supportDeltaHeight.Value  = deltaH;
 			}
 
 			var road = GetHasRoad();
@@ -292,16 +236,9 @@ namespace NodeController.Main.UISystems {
 			}
 		}
 
-		private void OnToolChanged(ToolBaseSystem system)
-		{
-			if (system is NodeControllerTool) return;
-		}
-
 		protected override void OnDestroy()
 		{
 			m_Log.Debug("OnDestroy()");
-			if (toolSystem != null)
-				toolSystem.EventToolChanged -= OnToolChanged;
 			base.OnDestroy();
 		}
 	}

@@ -1,8 +1,4 @@
-namespace NodeController.Main.Tools.ToolModes {
-	/// <summary>
-	/// All tool mode types in NodeController.
-	/// Mirrors the CS1 NodeController tool mode types.
-	/// </summary>
+﻿namespace NodeController.Main.Tools.ToolModes {
 	public enum ToolModeType : byte
 	{
 		Select,

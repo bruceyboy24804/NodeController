@@ -1,4 +1,4 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using System;
 	using UnityEngine;
 
@@ -23,19 +23,19 @@ namespace NodeController.Domain.Common {
 
         public static Color32[] OverlayColors { get; } = new Color32[]
         {
-            new Color32(218, 33, 40, Alpha), //Red
-            new Color32(72, 184, 94, Alpha), //Green
-            new Color32(0, 120, 191, Alpha), //Blue
+            new Color32(218, 33, 40, Alpha),
+            new Color32(72, 184, 94, Alpha),
+            new Color32(0, 120, 191, Alpha),
 
-            new Color32(245, 130, 32, Alpha), //Orange
-            new Color32(142, 71, 155, Alpha), //Purple
-            new Color32(180, 212, 69, Alpha), //Lime
+            new Color32(245, 130, 32, Alpha),
+            new Color32(142, 71, 155, Alpha),
+            new Color32(180, 212, 69, Alpha),
 
-            new Color32(53, 201, 159, Alpha), //Turquoise            
-            new Color32(255, 198, 26, Alpha), //Yellow
-            new Color32(230, 106, 192, Alpha), //Pink
+            new Color32(53, 201, 159, Alpha),
+            new Color32(255, 198, 26, Alpha),
+            new Color32(230, 106, 192, Alpha),
 
-            new Color32(0, 193, 243, Alpha), //SkyBlue
+            new Color32(0, 193, 243, Alpha),
         };
         public enum Overlay
         {
@@ -82,7 +82,6 @@ namespace NodeController.Domain.Common {
         public static string AddWarningColor(this string text) => $"<color #FFD119>{text}</color>";
 
         
-
         public static float GetContrast(this Color a, Color b)
         {
             var la = GetLuminance(a);

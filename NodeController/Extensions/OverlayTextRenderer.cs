@@ -1,4 +1,4 @@
-namespace NodeController.Extensions {
+﻿namespace NodeController.Extensions {
 	using System.Collections.Generic;
 	using Game.Rendering;
 	using TMPro;
@@ -6,12 +6,6 @@ namespace NodeController.Extensions {
 	using UnityEngine.Rendering;
 	using UnityEngine;
 
-	/// <summary>
-	/// Renders world-space text overlays using TextMeshPro glyph meshes.
-	/// Based on RoadSpeedAdjuster's SpeedLimitRenderSystem approach:
-	/// generates TMP mesh data, caches Mesh+Material per unique string,
-	/// and renders via Graphics.DrawMesh with camera-facing billboards.
-	/// </summary>
 	public class OverlayTextRenderer
 	{
 		private struct TextMeshEntry
@@ -25,7 +19,6 @@ namespace NodeController.Extensions {
 		private readonly Dictionary<string, TextMeshEntry> cache = new();
 		private readonly int faceColorID;
 
-		// Current frame's pending draws
 		private readonly List<(Mesh mesh, Material material, Matrix4x4 matrix)>
 			pendingDraws = new();
 
@@ -56,10 +49,6 @@ namespace NodeController.Extensions {
 			cache.Clear();
 		}
 
-		/// <summary>
-		/// Queues text to be drawn this frame at the given world position.
-		/// Call from RenderOverlay; actual drawing happens in the render callback.
-		/// </summary>
 		public void DrawText(
 			string text,
 			float3 position,
@@ -77,8 +66,6 @@ namespace NodeController.Extensions {
 				cache[key] = entry;
 			}
 
-			// Store the draw request; actual rendering happens in Render()
-			// Position is offset upward slightly so text floats above the road
 			var pos = new Vector3(position.x, position.y + 1f, position.z);
 			var scale = new Vector3(size, size, size);
 
@@ -103,13 +90,11 @@ namespace NodeController.Extensions {
 					cam.cameraType != CameraType.SceneView)
 					continue;
 
-				// Camera-facing rotation (billboard)
 				var rotation = Quaternion.LookRotation(
 					cam.transform.forward, cam.transform.up);
 
 				foreach (var (mesh, material, matrix) in pendingDraws)
 				{
-					// Extract position and scale, replace rotation with billboard
 					var pos = matrix.GetColumn(3);
 					var scaleX = matrix.GetColumn(0).magnitude;
 					var billboardMatrix = Matrix4x4.TRS(
@@ -132,14 +117,12 @@ namespace NodeController.Extensions {
 			var textMesh = overlayRenderSystem.GetTextMesh();
 			if (textMesh == null) return default;
 
-			// Save original state so we don't permanently mutate the shared TMP component
 			var savedColor = textMesh.color;
 			var savedFontSize = textMesh.fontSize;
 			var savedAlignment = textMesh.alignment;
 			var savedCharSpacing = textMesh.characterSpacing;
 			var savedFontStyle = textMesh.fontStyle;
 
-			// Configure text appearance
 			textMesh.rectTransform.sizeDelta = new Vector2(500f, 100f);
 			textMesh.fontSize = 35f;
 			textMesh.alignment = TextAlignmentOptions.Center;
@@ -170,14 +153,10 @@ namespace NodeController.Extensions {
 				return default;
 			}
 
-			// Use white vertex colors so the SDF shader's _FaceColor
-			// is the sole color source (avoids _FaceColor * vertex_color double-tinting).
-			// Must match vertices.Length (TMP pre-allocates arrays larger than vertexCount).
 			var whiteColors = new Color32[tmpMeshInfo.vertices.Length];
 			for (var i = 0; i < whiteColors.Length; i++)
 				whiteColors[i] = new Color32(255, 255, 255, 255);
 
-			// Create Unity Mesh from TMP data
 			var mesh = new Mesh
 			{
 				name = $"NCText_{text}",
@@ -189,7 +168,6 @@ namespace NodeController.Extensions {
 			};
 			mesh.RecalculateBounds();
 
-			// Create material with proper SDF font rendering
 			var material = new Material(tmpMeshInfo.material)
 			{
 				name = $"NCTextMat_{text}"
@@ -197,14 +175,10 @@ namespace NodeController.Extensions {
 			material.SetFloat("_FaceDilate", 0f);
 			material.SetFloat("_OutlineWidth", 0f);
 
-			// Copy font atlas parameters for correct SDF rendering,
-			// then set _FaceColor last so it is never overwritten by the copy
 			overlayRenderSystem.CopyFontAtlasParameters(
 				tmpMeshInfo.material, material);
 			material.SetColor(faceColorID, color);
 
-			// Restore the shared TMP component to its original state so we
-			// don't permanently tint game text that uses the same font material
 			textMesh.color = savedColor;
 			textMesh.fontSize = savedFontSize;
 			textMesh.alignment = savedAlignment;

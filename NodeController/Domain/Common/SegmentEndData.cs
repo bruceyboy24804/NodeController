@@ -1,4 +1,4 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using System.Linq;
 	using System;
 	using System.Collections.Generic;
@@ -11,15 +11,6 @@ namespace NodeController.Domain.Common {
 	using NodeController.Extensions;
 	using NodeController.Main.Rendering;
 
-	/// <summary>
-	/// Stores per-segment-end modification data. CS2 equivalent of the CS1 SegmentEndData class.
-	/// Each segment has two ends (one at each node), and each end has left/right sides.
-	///
-	/// Modifications are stored as bezier deltas:
-	/// - EndpointDelta: offset applied to the endpoint (a for start, d for end)
-	/// - ControlPointDelta: offset applied to the control handle (b for start, c for end)
-	/// Tool modes write these after modifying the ECS Curve directly.
-	/// </summary>
 	public class SegmentEndData
 	{
 		public const float CircleRadius = 2.5f;
@@ -40,57 +31,25 @@ namespace NodeController.Domain.Common {
 		public bool IsUntouchable { get; set; }
 		public bool IsStartNode { get; set; }
 
-		/// <summary>
-		/// When true, RecalculateNode skips re-reading ECS state
-		/// for this segment end. Used during drag operations to
-		/// prevent the feedback loop where writing Curve → game
-		/// recalculates EdgeGeometry → we re-read stale data.
-		/// </summary>
 		public bool SkipInitialize { get; set; }
 
-		/// <summary>
-		/// True after the first call to InitializeSegmentEnd.
-		/// When true, InitializeSegmentEnd skips re-reading
-		/// OriginalEndpoint/Endpoint from the ECS Curve (which the game
-		/// may have regenerated, wiping our modifications) and only
-		/// refreshes trajectory/flag data instead.
-		/// </summary>
 		public bool HasBaseline { get; set; }
 
 		public float Width { get; set; }
 		public float HalfWidth { get; set; }
 
-		/// <summary>
-		/// The modified endpoint (a for start node, d for end node).
-		/// </summary>
 		public float3 Endpoint { get; set; }
 
-		/// <summary>
-		/// The modified control handle (b for start node, c for end node).
-		/// </summary>
 		public float3 ControlPoint { get; set; }
 
-		/// <summary>
-		/// The original (unmodified) endpoint from the game's baseline.
-		/// </summary>
 		public float3 OriginalEndpoint { get; set; }
 
-		/// <summary>
-		/// The original (unmodified) control handle from the game's baseline.
-		/// </summary>
 		public float3 OriginalControlPoint { get; set; }
 
-		/// <summary>
-		/// Computed delta: Endpoint - OriginalEndpoint.
-		/// </summary>
 		public float3 EndpointDelta => Endpoint - OriginalEndpoint;
 
-		/// <summary>
-		/// Computed delta: ControlPoint - OriginalControlPoint.
-		/// </summary>
 		public float3 ControlPointDelta => ControlPoint - OriginalControlPoint;
 
-		// --- CS1 trajectory data ---
 
 		public BezierTrajectory RawSegmentBezier { get; set; }
 		public BezierTrajectory SegmentBezier { get; set; }
@@ -108,13 +67,11 @@ namespace NodeController.Domain.Common {
 		public bool IsNodeLessByDefault { get; set; }
 		public float VehicleTwist { get; private set; }
 
-		// --- CS1 backing fields ---
 
 		private float offsetValue;
 		private float rotateValue;
 		private bool keepDefault;
 		private float slopeValue;
-		private float twistValue;
 		private float shiftValue;
 		private float stretchValue = 1f;
 		private bool? collisionValue;
@@ -151,12 +108,6 @@ namespace NodeController.Domain.Common {
 		public float MinOffset { get; private set; } = NodeStyle.MinOffset;
 		public float MaxOffset { get; private set; } = NodeStyle.MaxOffset;
 
-		/// <summary>
-		/// The offset already consumed by the segment end at the other node of
-		/// this segment. Set by the manager before CalculateSegmentLimit so that
-		/// MaxOffset is clamped to prevent the two ends from crossing each other.
-		/// -1 means not set (no cap applied).
-		/// </summary>
 		public float OpposingOffset { get; set; } = -1f;
 
 		private float RotateValue
@@ -200,7 +151,6 @@ namespace NodeController.Domain.Common {
 					rightDir.x += delta;
 					RightDirDelta = rightDir;
 
-					// Also rotate the corner positions around the segment center
 					var leftOriginalPos = ((float3)LeftSide.OriginalPos).MakeFlat();
 					var rightOriginalPos = ((float3)RightSide.OriginalPos).MakeFlat();
 					var originDir = leftOriginalPos - rightOriginalPos;
@@ -228,44 +178,6 @@ namespace NodeController.Domain.Common {
 		{
 			get => Mode != Mode.FreeForm ? slopeValue : 0f;
 			set => slopeValue = value;
-		}
-
-		public float TwistAngle
-		{
-			get
-			{
-				if (Mode != Mode.FreeForm) return twistValue;
-				var leftPos = LeftSide.StartPos;
-				var rightPos = RightSide.StartPos;
-				var deltaH = rightPos.y - leftPos.y;
-				var distance = math.length((float3)rightPos - (float3)leftPos);
-				return math.degrees(math.asin(deltaH / distance));
-			}
-			set
-			{
-				if (Mode != Mode.FreeForm)
-				{
-					twistValue = value;
-				}
-				else
-				{
-					var direction = (float3)(RightSide.StartPos - LeftSide.StartPos);
-					var halfWidth = math.length(direction) * 0.5f;
-					direction = direction.MakeFlatNormalized();
-					var normal = direction.Turn90(false);
-					direction = (float3)(UnityEngine.Quaternion.AngleAxis(value, (UnityEngine.Vector3)normal)
-						* (UnityEngine.Vector3)direction);
-					var center = (float3)CalculatedPosition;
-
-					var leftPos = center - direction * halfWidth;
-					var leftDelta = leftPos - (float3)LeftSide.OriginalPos;
-					LeftSide.PosDelta = LeftSide.FromAbsoluteDeltaPos(leftDelta);
-
-					var rightPos = center + direction * halfWidth;
-					var rightDelta = rightPos - (float3)RightSide.OriginalPos;
-					RightSide.PosDelta = RightSide.FromAbsoluteDeltaPos(rightDelta);
-				}
-			}
 		}
 
 		public float Shift
@@ -395,13 +307,12 @@ namespace NodeController.Domain.Common {
 		public float WidthRatio => Mode switch
 		{
 			Mode.Flat => Stretch,
-			Mode.Slope => Stretch * math.cos(math.radians(TwistAngle)),
+			Mode.Slope => Stretch,
 			Mode.FreeForm => 1f,
 			_ => 1f,
 		};
 
-		public float HeightRatio =>
-			Mode != Mode.Flat ? math.tan(math.radians(TwistAngle)) : 0f;
+		public float HeightRatio => 0f;
 
 		public bool IsStartBorderOffset => offsetValue == MinOffset;
 		public bool IsEndBorderOffset => offsetValue == MaxOffset;
@@ -462,47 +373,28 @@ namespace NodeController.Domain.Common {
 			return type == SideType.Left ? LeftSide : RightSide;
 		}
 
-		/// <summary>
-		/// Whether the offset/corners can be changed (not untouchable).
-		/// </summary>
 		public bool IsOffsetChangeable => !IsUntouchable;
 
-		/// <summary>
-		/// Whether rotation is allowed (not untouchable, not narrow).
-		/// </summary>
 		public bool IsRotateChangeable => !IsUntouchable;
 
-		/// <summary>
-		/// Derives Endpoint and ControlPoint from the calculated side positions.
-		/// Call after RecalculateNode to push side pipeline results into the
-		/// bezier representation that WriteCurveAndMark uses.
-		/// </summary>
 		public void UpdateBezierFromSides()
 		{
 			if (LeftSide == null || RightSide == null) return;
 
-			// Endpoint = midpoint of left and right side positions
 			var newEndpoint = ((float3)LeftSide.StartPos + (float3)RightSide.StartPos) * 0.5f;
 
-			// Average direction from both sides
 			var avgDir = math.normalizesafe((float3)LeftSide.StartDir + (float3)RightSide.StartDir);
 
-			// Use original arm length as base to avoid compounding
 			var baseArmLength = math.length(OriginalControlPoint - OriginalEndpoint);
 			if (baseArmLength < 0.01f)
 				baseArmLength = math.length(ControlPoint - Endpoint);
 
-			// Control point = endpoint + direction * arm length * stretch
-			// Stretch scales the control arm (default 1.0 = no change)
 			var newControlPoint = newEndpoint + avgDir * baseArmLength * Stretch;
 
 			Endpoint = newEndpoint;
 			ControlPoint = newControlPoint;
 		}
 
-		/// <summary>
-		/// Whether this segment end has any modifications.
-		/// </summary>
 		public bool IsModified =>
 			math.any(Endpoint != OriginalEndpoint) ||
 			math.any(ControlPoint != OriginalControlPoint) ||
@@ -510,42 +402,27 @@ namespace NodeController.Domain.Common {
 			FlushMedian ||
 			ForceStraightEnd;
 
-		// --- Cached overlay positions (set by UpdateOverlayPositions) ---
 
-		/// <summary> Node-side left corner position from EdgeGeometry. </summary>
 		public float3 LeftCornerPos { get; set; }
 
-		/// <summary> Node-side right corner position from EdgeGeometry. </summary>
 		public float3 RightCornerPos { get; set; }
 
-		/// <summary> Far-end left corner position from EdgeGeometry. </summary>
 		public float3 LeftFarPos { get; set; }
 
-		/// <summary> Far-end right corner position from EdgeGeometry. </summary>
 		public float3 RightFarPos { get; set; }
 
-		/// <summary> Left-side bezier curve from EdgeGeometry. </summary>
 		public Bezier4x3 LeftCurve { get; set; }
 
-		/// <summary> Right-side bezier curve from EdgeGeometry. </summary>
 		public Bezier4x3 RightCurve { get; set; }
 
-		/// <summary> Center bezier curve from Curve component. </summary>
 		public Bezier4x3 CenterCurve { get; set; }
 
-		/// <summary> Whether overlay positions are valid. </summary>
 		public bool HasOverlayData { get; set; }
 
-		/// <summary> Center position = midpoint of left/right corners. </summary>
 		public float3 Position => (LeftCornerPos + RightCornerPos) * 0.5f;
 
-		/// <summary> Whether the segment end is narrow. </summary>
 		public bool IsNarrow => math.distance(LeftCornerPos, RightCornerPos) < MinNarrowWidth;
 
-		/// <summary>
-		/// Updates cached overlay positions from ECS EdgeGeometry.
-		/// Must be called before rendering.
-		/// </summary>
 		public void UpdateOverlayPositions(EntityManager em)
 		{
 			HasOverlayData = false;
@@ -556,17 +433,11 @@ namespace NodeController.Domain.Common {
 			var edge = em.GetComponentData<Edge>(segEntity);
 			bool isEnd = NodeEntity == edge.m_End;
 
-			// Cache center curve, oriented so t=0 is node side
 			var rawBezier = em.GetComponentData<Curve>(segEntity).m_Bezier;
 			CenterCurve = isEnd ? MathUtils.Invert(rawBezier) : rawBezier;
 
 			if (em.HasComponent<EdgeGeometry>(segEntity))
 			{
-				// Primary path: use EdgeGeometry for accurate left/right curves.
-				//
-				// EdgeGeometry beziers span the FULL edge length (node → far node).
-				// Clip to the near half (t=0..0.5) so the contour stays local to
-				// this node and doesn't draw a box all the way to the other node.
 				var edgeGeo = em.GetComponentData<EdgeGeometry>(segEntity);
 				Segment half = isEnd ? edgeGeo.m_End : edgeGeo.m_Start;
 				var clipRange = new float2(0f, 0.5f);
@@ -583,12 +454,10 @@ namespace NodeController.Domain.Common {
 				}
 				else
 				{
-					// Swap spatial Left/Right so they match Invert(m_End.m_Right/Left)
 					var leftFull  = half.m_Right;
 					var rightFull = half.m_Left;
 					LeftCornerPos  = leftFull.d;
 					RightCornerPos = rightFull.d;
-					// Invert so t=0 is at this node, then clip to near half
 					LeftCurve      = MathUtils.Cut(MathUtils.Invert(leftFull),  clipRange);
 					RightCurve     = MathUtils.Cut(MathUtils.Invert(rightFull), clipRange);
 					LeftFarPos     = LeftCurve.d;
@@ -597,19 +466,13 @@ namespace NodeController.Domain.Common {
 			}
 			else
 			{
-				// Fallback: EdgeGeometry absent (e.g. node-less or switch segments).
-				// Build approximate overlay by offsetting the center curve laterally
-				// by HalfWidth. Not pixel-perfect but gives valid overlay/handles.
 				var hw = HalfWidth > 0f ? HalfWidth : 4f;
 
-				// Perpendicular at node side (a/b) and far side (c/d)
 				var tangA = math.normalizesafe(CenterCurve.b - CenterCurve.a);
 				var tangD = math.normalizesafe(CenterCurve.d - CenterCurve.c);
 				var perpA = new float3(-tangA.z, 0f, tangA.x);
 				var perpD = new float3(-tangD.z, 0f, tangD.x);
 
-				// Offset all four control points; b/c use blended perp so the
-				// interior handles stay reasonable on curved segments.
 				var perpB = math.normalizesafe(perpA + perpD);
 				var perpC = perpB;
 
@@ -640,12 +503,7 @@ namespace NodeController.Domain.Common {
 			HasOverlayData = true;
 		}
 
-		// --- Rendering (CS1-style) ---
 
-		/// <summary>
-		/// Renders the full segment end overlay: contour, circles, center.
-		/// Matches CS1 SegmentEndData.Render(contourData, circleData, centerData).
-		/// </summary>
 		public void Render(
 			NCOverlayRenderSystem renderer,
 			OverlayData contourData, OverlayData circleData, OverlayData centerData)
@@ -660,10 +518,6 @@ namespace NodeController.Domain.Common {
 			RenderCenter(renderer, centerData);
 		}
 
-		/// <summary>
-		/// Draws the segment outline: left/right side beziers + start/end cross-lines.
-		/// Matches CS1 SegmentEndData.RenderContour.
-		/// </summary>
 		public void RenderContour(
 			NCOverlayRenderSystem renderer, OverlayData data)
 		{
@@ -672,23 +526,16 @@ namespace NodeController.Domain.Common {
 			var color = data.Color ?? (Color)Colors.White;
 			var width = data.Width ?? 0.2f;
 
-			// Left and right side curves
 			renderer.DrawCurve(color, color, 0, 0, LeftCurve, width, 1);
 			renderer.DrawCurve(color, color, 0, 0, RightCurve, width, 1);
 
-			// Start cross-line (node side: left ↔ right)
 			renderer.DrawLine(color, color, 0, 0,
 				new Line3.Segment(LeftCornerPos, RightCornerPos), width, 1);
 
-			// End cross-line (far side)
 			renderer.DrawLine(color, color, 0, 0,
 				new Line3.Segment(LeftFarPos, RightFarPos), width, 1);
 		}
 
-		/// <summary>
-		/// Draws a filled circle at the center (drag handle).
-		/// Uses native DrawCircle with fill only (no outline).
-		/// </summary>
 		public void RenderCenter(
 			NCOverlayRenderSystem renderer, OverlayData data)
 		{
@@ -697,11 +544,6 @@ namespace NodeController.Domain.Common {
 				new float2(0f, 1f), Position, CenterRadius * 2f);
 		}
 
-		/// <summary>
-		/// Draws a ring at the center (rotation handle).
-		/// Uses native DrawCircle with outline for the ring
-		/// and transparent fill for the gap, matching CS1 style.
-		/// </summary>
 		public void RenderCircle(
 			NCOverlayRenderSystem renderer, OverlayData data)
 		{
@@ -711,10 +553,6 @@ namespace NodeController.Domain.Common {
 				new float2(0f, 1f), Position, CircleRadius * 2f);
 		}
 
-		/// <summary>
-		/// Renders the guide trajectories for both sides.
-		/// Matches CS1 SegmentEndData.RenderGuides.
-		/// </summary>
 		public void RenderGuides(
 			NCOverlayRenderSystem renderer,
 			OverlayData dataAllow, OverlayData dataForbidden, OverlayData dataDefault)
@@ -723,26 +561,17 @@ namespace NodeController.Domain.Common {
 			RightSide?.RenderGuides(renderer, dataAllow, dataForbidden, dataDefault);
 		}
 
-		/// <summary>
-		/// Average direction at the node side, pointing away from the node.
-		/// Used for text positioning.
-		/// </summary>
 		public float3 Direction
 		{
 			get
 			{
 				if (!HasOverlayData)
 					return math.normalizesafe(ControlPoint - Endpoint);
-				// Tangent at t=0 of oriented center curve = direction away from node
 				return MathExtensions.NormalizeXZ(
 					MathUtils.Tangent(CenterCurve, 0f));
 			}
 		}
 
-		/// <summary>
-		/// The offset distance from the original endpoint along the segment
-		/// tangent direction. Positive = moved away from node.
-		/// </summary>
 		public float Offset
 		{
 			get
@@ -752,25 +581,12 @@ namespace NodeController.Domain.Common {
 					var tangent = math.normalizesafe(ControlPoint - Endpoint);
 					return math.dot(Endpoint - OriginalEndpoint, tangent);
 				}
-				// Signed distance along the curve tangent at the node
 				var dir = MathExtensions.NormalizeXZ(
 					MathUtils.Tangent(CenterCurve, 0f));
 				return math.dot(Endpoint - OriginalEndpoint, dir);
 			}
 		}
 
-		/// <summary>
-		/// NC30 pattern: Given both sides' current corner positions
-		/// (from their RawT on their edge trajectories), intersects the
-		/// line between them with the center segment bezier to derive
-		/// the center t and rotation angle.
-		///
-		/// Returns true if intersection found. Outputs:
-		/// - centerT: parameter on RawSegmentBezier where the cross-line
-		///   intersects (used for Offset = arc-length at centerT)
-		/// - rotateAngle: signed angle in degrees between the cross-line
-		///   direction and the perpendicular of the bezier tangent at centerT
-		/// </summary>
 		public bool SetByCorners(
 			Bezier4x3 rawBezier,
 			out float centerT, out float rotateAngle)
@@ -794,8 +610,6 @@ namespace NodeController.Domain.Common {
 
 			centerT = t;
 
-			// Rotation = angle between cross-line direction and
-			// the perpendicular of bezier tangent at intersection
 			var tangent = MathExtensions.NormalizeXZ(
 				MathUtils.Tangent(rawBezier, t));
 			var perpDir = new float3(-tangent.z, 0f, tangent.x);
@@ -810,14 +624,6 @@ namespace NodeController.Domain.Common {
 			return true;
 		}
 
-		/// <summary>
-		/// NC30 pattern: Given a center bezier t and rotation angle,
-		/// fires a ray perpendicular to the bezier tangent (rotated by
-		/// the angle) to find where it intersects each side's trajectory.
-		/// This is the inverse of SetByCorners.
-		///
-		/// Returns the RawT for the given side.
-		/// </summary>
 		public float GetCornerOffset(
 			SegmentSide side, Bezier4x3 rawBezier,
 			float centerT, float rotateAngle)
@@ -826,14 +632,12 @@ namespace NodeController.Domain.Common {
 			var tangent = MathExtensions.NormalizeXZ(
 				MathUtils.Tangent(rawBezier, centerT));
 
-			// Perpendicular rotated by the rotate angle
 			var angle = math.radians(90f + rotateAngle);
 			var direction = new float3(
 				tangent.x * math.cos(angle) - tangent.z * math.sin(angle),
 				0f,
 				tangent.x * math.sin(angle) + tangent.z * math.cos(angle));
 
-			// Cast an infinite ray from center bezier position
 			var rayEnd = position + direction * 100f;
 
 			if (IntersectionUtils.IntersectRay(
@@ -843,13 +647,9 @@ namespace NodeController.Domain.Common {
 				return math.clamp(sideT, side.MinT, side.MaxT);
 			}
 
-			// Fallback: project to closest point
 			return side.RawTrajectory.ClosestPoint(
 				position, out _, out _);
 		}
-		// =============================================================
-		// CS1 SetOffset / SetRotate / SetCornerOffset
-		// =============================================================
 
 		public void SetOffset(float value, bool changeRotate = false)
 		{
@@ -888,9 +688,6 @@ namespace NodeController.Domain.Common {
 			RightDirDelta = style.DefaultDirDelta;
 		}
 
-		// =============================================================
-		// CS1 ResetToDefault
-		// =============================================================
 
 		public void ResetToDefault(
 			NodeStyle style, Mode mode,
@@ -922,9 +719,6 @@ namespace NodeController.Domain.Common {
 					if (style.SupportSlope == SupportOption.None
 						|| forceStyle || IsUntouchable)
 						SlopeAngle = style.DefaultSlope;
-					if (style.SupportTwist == SupportOption.None
-						|| forceStyle || IsUntouchable)
-						TwistAngle = style.DefaultTwist;
 					if (style.SupportShift == SupportOption.None
 						|| forceStyle || IsUntouchable)
 						Shift = style.DefaultShift;
@@ -978,9 +772,6 @@ namespace NodeController.Domain.Common {
 				KeepDefaults = true;
 		}
 
-		// =============================================================
-		// CS1 Calculate pipeline
-		// =============================================================
 
 		public void CalculateMain()
 		{
@@ -1047,8 +838,6 @@ namespace NodeController.Domain.Common {
 				RawSegmentBezier.Distance(0f, segmentMaxT),
 				MaxPossibleOffset);
 
-			// Guardrail: don't let this end's offset eat into the opposing
-			// end's territory. Leave at least 1 m of clearance between them.
 			if (OpposingOffset >= 0f)
 			{
 				const float clearance = 1f;
@@ -1108,9 +897,6 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		// =============================================================
-		// CS1 SetByCorners (full, with prioritySide)
-		// =============================================================
 
 		private void SetByCornersCS1(SideType? prioritySide = null)
 		{
@@ -1173,9 +959,6 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		// =============================================================
-		// CS1 GetAngle
-		// =============================================================
 
 		private float GetAngle(Vector3 cornerDir, Vector3 segmentDir)
 		{
@@ -1187,9 +970,6 @@ namespace NodeController.Domain.Common {
 			return sign * math.degrees(angle);
 		}
 
-		// =============================================================
-		// CS1 GetCornerOffset (full, using Intersection.Calculate)
-		// =============================================================
 
 		private float GetCornerOffsetCS1(SegmentSide side, float t)
 		{
@@ -1219,9 +999,6 @@ namespace NodeController.Domain.Common {
 					? 0f : 1f;
 		}
 
-		// =============================================================
-		// CS1 CalculatePositionAndDirection
-		// =============================================================
 
 		private void CalculatePositionAndDirection()
 		{
@@ -1260,9 +1037,6 @@ namespace NodeController.Domain.Common {
 				diff.y, MathExtensions.LengthXZ(diff)) * Mathf.Rad2Deg;
 		}
 
-		// =============================================================
-		// CS1 Limits
-		// =============================================================
 
 		private struct SideLimits
 		{
@@ -1748,9 +1522,6 @@ namespace NodeController.Domain.Common {
 			return next != index;
 		}
 
-		// =============================================================
-		// CS1 Utilities
-		// =============================================================
 
 		public float GetMinCornerOffset(float styleOffset)
 		{
@@ -1774,20 +1545,14 @@ namespace NodeController.Domain.Common {
 
 			KeepDefaults = false;
 
-			// Recalculate rotation limits at the current offset before checking.
 			CalculateMinMaxRotate();
 
 			if (MinRotate <= 0f && 0f <= MaxRotate)
 			{
-				// 0° rotation is within legal limits — just apply it.
 				SetRotate(0f);
 			}
 			else
 			{
-				// The road curves enough that a zero-rotation cut isn't valid
-				// at the current offset. Find the offset on the centre bezier
-				// where a perpendicular cut from each side corner intersects it,
-				// then advance to the furthest of the two.
 				var leftT  = GetStraightT(LeftSide);
 				var rightT = GetStraightT(RightSide);
 				var offset = RawSegmentBezier.Distance(0f, Mathf.Max(leftT, rightT));
@@ -1796,11 +1561,6 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		/// <summary>
-		/// NC30 algorithm: from the side corner's current position, cast a ray
-		/// perpendicular to the side trajectory and intersect it with the centre
-		/// bezier. Returns the t parameter on the centre bezier.
-		/// </summary>
 		private float GetStraightT(SegmentSide side)
 		{
 			var position  = side.RawTrajectory.Position(side.CurrentTempT);

@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools.ToolModes {
+﻿namespace NodeController.Main.Tools.ToolModes {
 	using Game.Input;
 	using Game.Net;
 	using Game.Rendering;
@@ -11,11 +11,6 @@ namespace NodeController.Main.Tools.ToolModes {
 	using NodeController.Extensions;
 	using NodeController.Main.Rendering;
 
-	/// <summary>
-	/// Rotate a single corner's direction by dragging around it.
-	/// Free rotation by default with exponential smoothing.
-	/// Shift=10° snap, Ctrl=1° snap. FreeForm mode only.
-	/// </summary>
 	public class RotateCornerToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.RotateCorner;
@@ -23,10 +18,8 @@ namespace NodeController.Main.Tools.ToolModes {
 		public SegmentEndData SegmentEnd { get; private set; }
 		public SideType Corner { get; private set; }
 
-		// Smoothing speed (higher = snappier, lower = smoother)
 		private const float SmoothSpeed = 15f;
 
-		// Arrow key nudge
 		private const float NudgeStepNormal = 1f;
 		private const float NudgeStepShift = 10f;
 		private float NudgeStep => ShiftHeld ? NudgeStepShift : NudgeStepNormal;
@@ -38,11 +31,9 @@ namespace NodeController.Main.Tools.ToolModes {
 		private float3 beginDirection;
 		private float smoothedAngle;
 
-		// Cached bezier state at drag start
 		private float3 startEndpoint;
 		private float3 startControlPoint;
 
-		// Snap: Shift=10°, Ctrl=1°, default=free
 		private float SnapStep
 		{
 			get
@@ -102,9 +93,6 @@ namespace NodeController.Main.Tools.ToolModes {
 		{
 			if (SegmentEnd == null) return;
 
-			// Arrow key nudge (press + hold-to-repeat)
-			// ProxyAction doesn't fire when Shift is held, so fall back
-			// to raw keyboard for Shift+Arrow (10° nudge).
 			var rotL = Mod.m_RotateLeftAction;
 			var rotR = Mod.m_RotateRightAction;
 			var kb = Keyboard.current;
@@ -171,17 +159,14 @@ namespace NodeController.Main.Tools.ToolModes {
 
 			var targetAngle = ComputeDeltaAngle();
 
-			// Apply snap if modifier held
 			var snap = SnapStep;
 			if (snap > 0f)
 				targetAngle = RoundToNearest(targetAngle, snap);
 
-			// Exponential smoothing toward target
 			var dt = Time.deltaTime;
 			smoothedAngle = math.lerp(smoothedAngle, targetAngle,
 				1f - math.exp(-SmoothSpeed * dt));
 
-			// Rotate control point around endpoint
 			var rotation = quaternion.RotateY(
 				math.radians(-smoothedAngle));
 			var armOffset = startControlPoint - startEndpoint;
@@ -197,14 +182,12 @@ namespace NodeController.Main.Tools.ToolModes {
 			var mousePos = GetRayPosition(pos.y);
 			var toMouse = mousePos - pos;
 
-			// Ignore when mouse is too close to pivot (prevents erratic jumps)
 			if (math.length(new float2(toMouse.x, toMouse.z)) < 1f)
 				return 0f;
 
 			var curDir = math.normalizesafe(
 				new float3(toMouse.x, 0, toMouse.z));
 
-			// Use Quaternion.FromToRotation (NC30 pattern) for numerical stability
 			var q = UnityEngine.Quaternion.FromToRotation(
 				new UnityEngine.Vector3(beginDirection.x, 0, beginDirection.z),
 				new UnityEngine.Vector3(curDir.x, 0, curDir.z));
@@ -255,11 +238,9 @@ namespace NodeController.Main.Tools.ToolModes {
 			var segColor = (Color)Colors.GetOverlayColor(0);
 			var yellowColor = (Color)Colors.Yellow;
 
-			// Contour
 			var contourData = new OverlayData { Color = segColor, Width = 0.3f };
 			SegmentEnd.RenderContour(renderer, contourData);
 
-			// Yellow ring at the corner being rotated
 			var cornerPos = Corner == SideType.Left
 				? SegmentEnd.LeftCornerPos : SegmentEnd.RightCornerPos;
 			var transparent = new Color(0f, 0f, 0f, 0f);

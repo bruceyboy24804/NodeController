@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools {
+﻿namespace NodeController.Main.Tools {
 	using Game.Common;
 	using Game.Net;
 	using Game.Prefabs;
@@ -9,17 +9,7 @@ namespace NodeController.Main.Tools {
 
 	public partial class NodeControllerTool
 	{
-		// =====================================================================
-		// ECS Writes
-		// =====================================================================
 
-		/// <summary>
-		/// Writes all four bezier control points to Curve directly.
-		/// Used during drag to write a De Casteljau sub-bezier where all four
-		/// points are consistent — avoids the S-curve that occurs when only
-		/// the node-side pair is updated while the far-side pair is stale.
-		/// Does NOT add Updated (same reasoning as WriteCurve).
-		/// </summary>
 		internal void WriteCurveAll(SegmentEndData segEnd, Bezier4x3 fullBezier)
 		{
 			var segEntity = segEnd.SegmentEntity;
@@ -30,11 +20,6 @@ namespace NodeController.Main.Tools {
 			EntityManager.SetComponentData(segEntity, curve);
 		}
 
-		/// <summary>
-		/// Writes modified points to Curve directly.
-		/// Does NOT add Updated — use for per-frame drag paths where triggering
-		/// the geometry pipeline every frame would kill FPS.
-		/// </summary>
 		internal void WriteCurve(SegmentEndData segEnd)
 		{
 			var segEntity = segEnd.SegmentEntity;
@@ -56,23 +41,12 @@ namespace NodeController.Main.Tools {
 			EntityManager.SetComponentData(segEntity, curve);
 		}
 
-		/// <summary>
-		/// Writes modified points to Curve AND marks Updated + BatchesUpdated
-		/// on the node and all connected edges. Use for one-shot commits
-		/// (mouse-up, UI value change, reset, etc.).
-		/// </summary>
 		internal void WriteCurveAndMark(SegmentEndData segEnd)
 		{
 			WriteCurve(segEnd);
 			MarkEdgeAndNodeUpdated(segEnd.NodeEntity);
 		}
 
-		
-
-		/// <summary>
-		/// Marks a node and all connected edges + far nodes as Updated so the
-		/// game recalculates geometry. Safe to call from UI triggers and OnUpdate.
-		/// </summary>
 		public void MarkEdgeAndNodeUpdated(Entity nodeEntity)
 		{
 			MarkEntityUpdated(nodeEntity);
@@ -118,9 +92,6 @@ namespace NodeController.Main.Tools {
 			ecb.AddComponent<BatchesUpdated>(entity);
 		}
 
-		
-
-		
 		public void ReapplyAllModifications()
 		{
 			if (selectedNode == Entity.Null) return;
@@ -168,17 +139,7 @@ namespace NodeController.Main.Tools {
 			}
 		}
 
-		// =====================================================================
-		// Crosswalk Control
-		// =====================================================================
 
-		/// <summary>
-		/// Determines whether crosswalk flags should be on m_Left or m_Right
-		/// of the edge's Upgraded component for the given segment end.
-		/// Reads the Invert flag from the node's composition data
-		/// (set by CompositionSelectSystem based on isStart XOR handedness).
-		/// Returns true = use m_Left, false = use m_Right.
-		/// </summary>
 		private bool GetCrosswalkSideIsLeft(SegmentEndData segEnd)
 		{
 			var segEntity = segEnd.SegmentEntity;
@@ -197,14 +158,9 @@ namespace NodeController.Main.Tools {
 						& CompositionFlags.General.Invert) != 0;
 				}
 			}
-			// Fallback: standard mapping
 			return segEnd.IsStartNode;
 		}
 
-		/// <summary>
-		/// Reads the current crosswalk override state from the edge's
-		/// Upgraded component for the given segment end.
-		/// </summary>
 		public CrosswalkMode ReadCrosswalkFromECS(SegmentEndData segEnd)
 		{
 			var segEntity = segEnd.SegmentEntity;
@@ -224,24 +180,16 @@ namespace NodeController.Main.Tools {
 			return CrosswalkMode.Default;
 		}
 
-		/// <summary>
-		/// Writes crosswalk flags to the edge's Upgraded component
-		/// for the given segment end, then triggers game recalculation.
-		/// Only modifies AddCrosswalk/RemoveCrosswalk bits — preserves
-		/// all other upgrade flags (traffic lights, beautification, etc.).
-		/// </summary>
 		public void ApplyCrosswalkToECS(SegmentEndData segEnd)
 		{
 			var segEntity = segEnd.SegmentEntity;
 			bool useLeft = GetCrosswalkSideIsLeft(segEnd);
 
-			// Read existing flags (or default if no Upgraded component)
 			var flags = EntityManager.HasComponent<Upgraded>(segEntity)
 				? EntityManager.GetComponentData<Upgraded>(segEntity)
 					.m_Flags
 				: default(CompositionFlags);
 
-			// Clear old crosswalk bits on the relevant side
 			const CompositionFlags.Side crosswalkBits =
 				CompositionFlags.Side.AddCrosswalk
 				| CompositionFlags.Side.RemoveCrosswalk;
@@ -251,7 +199,6 @@ namespace NodeController.Main.Tools {
 			else
 				flags.m_Right &= ~crosswalkBits;
 
-			// Set new bits based on mode
 			switch (segEnd.CrosswalkMode)
 			{
 				case CrosswalkMode.ForceAdd:
@@ -271,10 +218,8 @@ namespace NodeController.Main.Tools {
 					break;
 			}
 
-			// Write back
 			if (flags == default(CompositionFlags))
 			{
-				// No flags left — remove component if it exists
 				if (EntityManager.HasComponent<Upgraded>(segEntity))
 					EntityManager.RemoveComponent<Upgraded>(segEntity);
 			}
@@ -287,7 +232,6 @@ namespace NodeController.Main.Tools {
 					EntityManager.AddComponentData(segEntity, upgraded);
 			}
 
-			// Trigger CompositionSelectSystem + geometry recalculation
 			MarkEdgeAndNodeUpdated(segEnd.NodeEntity);
 		}
 	}

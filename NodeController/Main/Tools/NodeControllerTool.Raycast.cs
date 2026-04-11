@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools {
+﻿namespace NodeController.Main.Tools {
 	using Game.Audio;
 	using Game.Common;
 	using Game.Net;
@@ -11,9 +11,6 @@ namespace NodeController.Main.Tools {
 
 	public partial class NodeControllerTool
 	{
-		// =====================================================================
-		// Helpers (exposed to modes)
-		// =====================================================================
 
 		public Entity TryGetRaycast(out RaycastHit hit)
 		{
@@ -45,10 +42,6 @@ namespace NodeController.Main.Tools {
 			return Entity.Null;
 		}
 
-		/// <summary>
-		/// Projects the mouse ray to a given height, returning the XZ position.
-		/// Falls back to vanilla raycast if camera is unavailable.
-		/// </summary>
 		public float3 GetRayPosition(float height)
 		{
 			var cam = UnityEngine.Camera.main;
@@ -76,10 +69,6 @@ namespace NodeController.Main.Tools {
 			return new float3(0f, height, 0f);
 		}
 
-		/// <summary>
-		/// Returns the camera mouse ray as a Line3.Segment for use with
-		/// ITrajectory.GetHitPosition (ray-to-curve intersection).
-		/// </summary>
 		public Line3.Segment GetMouseRay()
 		{
 			var cam = UnityEngine.Camera.main;
@@ -94,15 +83,7 @@ namespace NodeController.Main.Tools {
 			return default;
 		}
 
-		// =====================================================================
-		// Handle Raycasting
-		// =====================================================================
 
-		/// <summary>
-		/// Tests if the current camera mouse ray hits a sphere at the given world position.
-		/// Uses proper 3D ray-sphere intersection for perspective-correct hit testing.
-		/// </summary>
-		/// <returns>True if the ray intersects the sphere; t = ray parameter.</returns>
 		public bool RaySphereTest(float3 sphereCenter, float radius, out float t)
 		{
 			t = float.MaxValue;
@@ -126,11 +107,6 @@ namespace NodeController.Main.Tools {
 			return t >= 0f;
 		}
 
-		/// <summary>
-		/// Tests if the current camera mouse ray hits a ring (circle outline) on a
-		/// horizontal plane at the given world position.
-		/// </summary>
-		/// <returns>True if the ray hits within threshold of the ring.</returns>
 		public bool RayRingTest(
 			float3 center, float ringRadius, float threshold, out float t)
 		{
@@ -159,11 +135,6 @@ namespace NodeController.Main.Tools {
 			return false;
 		}
 
-		/// <summary>
-		/// Projects the camera mouse ray onto a world-space axis line, returning
-		/// the closest point on that axis. Used for constrained handle dragging.
-		/// </summary>
-		/// <returns>True if the projection succeeded.</returns>
 		public bool TryGetAxisIntersection(
 			float3 axisOrigin, float3 axisDir, out float3 intersection)
 		{
@@ -192,11 +163,7 @@ namespace NodeController.Main.Tools {
 			return true;
 		}
 
-		// =====================================================================
-		// Sound Feedback
-		// =====================================================================
 
-		/// <summary>Plays the entity selection sound (node select, handle click).</summary>
 		public void PlaySelectSound()
 		{
 			if (soundQuery.IsEmptyIgnoreFilter) return;
@@ -204,7 +171,6 @@ namespace NodeController.Main.Tools {
 			audioManager.PlayUISound(sounds.m_SelectEntitySound);
 		}
 
-		/// <summary>Plays the net placement start sound (drag start).</summary>
 		public void PlayDragStartSound()
 		{
 			if (soundQuery.IsEmptyIgnoreFilter) return;
@@ -212,7 +178,6 @@ namespace NodeController.Main.Tools {
 			audioManager.PlayUISound(sounds.m_NetStartSound);
 		}
 
-		/// <summary>Plays the cancel/deselect sound (right click).</summary>
 		public void PlayCancelSound()
 		{
 			if (soundQuery.IsEmptyIgnoreFilter) return;
@@ -220,10 +185,6 @@ namespace NodeController.Main.Tools {
 			audioManager.PlayUISound(sounds.m_NetCancelSound);
 		}
 
-		/// <summary>
-		/// Plays a subtle hover feedback sound. Uses PlayUISoundIfNotPlaying
-		/// to avoid spam during rapid mouse movement.
-		/// </summary>
 		public void PlayHoverSound()
 		{
 			if (soundQuery.IsEmptyIgnoreFilter) return;

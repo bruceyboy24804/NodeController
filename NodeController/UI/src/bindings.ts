@@ -1,5 +1,4 @@
 import { OneWayBinding } from "./utils/oneWayBinding";
-import { TwoWayBinding } from "./utils/bothWayBinding";
 import triggerBuilder from "./utils/trigger";
 
 // =====================================================================
@@ -59,13 +58,14 @@ export const selectedNodeMode$ = new OneWayBinding<number>("selectedNodeMode", 0
 export const selectedNodeShift$ = new OneWayBinding<number>("selectedNodeShift", 0);
 
 // --- Segment end data array ---
+// NOTE: no array fallback — passing [] to bindValue returns undefined in some CS2 versions.
+// The component handles null/undefined via `segmentEnds ?? []`.
 export const segmentEnds$ = new OneWayBinding<SegmentEndUIData[]>("segmentEnds", []);
 
 // --- Node style support flags ---
 export const nodeStyleType$ = new OneWayBinding<string>("nodeStyleType", "");
 export const supportFreeForm$ = new OneWayBinding<boolean>("supportFreeForm", false);
 export const supportSlope$ = new OneWayBinding<boolean>("supportSlope", false);
-export const supportTwist$ = new OneWayBinding<boolean>("supportTwist", false);
 export const supportStretch$ = new OneWayBinding<boolean>("supportStretch", false);
 export const supportShift$ = new OneWayBinding<boolean>("supportShift", false);
 export const supportDeltaHeight$ = new OneWayBinding<boolean>("supportDeltaHeight", false);
@@ -79,13 +79,9 @@ export const underground$ = new OneWayBinding<boolean>("underground", false);
 // --- Tool activation ---
 export const triggerSelectTool = triggerBuilder.create("selectTool");
 
-export const triggerSetKeepDefaults = triggerBuilder.create("setKeepDefaults");
 export const triggerResetToDefault = triggerBuilder.create("resetToDefault");
 export const triggerMakeStraight = triggerBuilder.create("makeStraight");
-export const triggerPreviewStraighten = triggerBuilder.create<[number]>("previewStraighten");
-export const triggerCommitStraighten = triggerBuilder.create("commitStraighten");
-export const triggerCancelStraighten = triggerBuilder.create("cancelStraighten");
-export const triggerResetSegmentEnd = triggerBuilder.create<[number]>("resetSegmentEnd");
+
 
 // Per-segment modification triggers (CS1-style): (segIndex, value)
 export const triggerSetOffset = triggerBuilder.create<[number, number]>("setOffset");
@@ -96,7 +92,5 @@ export const triggerSetSegmentMode = triggerBuilder.create<[number, number]>("se
 export const triggerSetCrosswalk = triggerBuilder.create<[number, number]>("setCrosswalk");
 
 // Node-level triggers: (value)
-export const triggerSetNodeShift = triggerBuilder.create<[number]>("setNodeShift");
 export const triggerSetNodeMode = triggerBuilder.create<[number]>("setNodeMode");
-export const triggerSetAllCrosswalks = triggerBuilder.create<[number]>("setAllCrosswalks");
 export const triggerSetUnderground = triggerBuilder.create<[boolean]>("setUnderground");

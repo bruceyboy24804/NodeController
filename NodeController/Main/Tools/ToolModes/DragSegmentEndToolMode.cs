@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools.ToolModes {
+﻿namespace NodeController.Main.Tools.ToolModes {
 	using Game.Input;
 	using Game.Net;
 	using Game.Rendering;
@@ -11,12 +11,6 @@ namespace NodeController.Main.Tools.ToolModes {
 	using NodeController.Main.Rendering;
 	using Mode = NodeController.Domain.Common.Mode;
 
-	/// <summary>
-	/// Drag the segment end along the segment direction.
-	/// Ported from CS1 NodeController DragSegmentEndToolMode.
-	/// - Non-FreeForm: sets Offset via ray-bezier intersection + SetRotate.
-	/// - FreeForm: moves both corners' PosDelta with modifier keys.
-	/// </summary>
 	public class DragSegmentEndToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.DragEnd;
@@ -24,17 +18,14 @@ namespace NodeController.Main.Tools.ToolModes {
 
 		public SegmentEndData SegmentEnd { get; private set; }
 
-		// Non-FreeForm state
 		private float CachedRotate { get; set; }
 
-		// FreeForm state
 		private float3 cachedEndpoint;
 		private float3 cachedControlPoint;
 		private float3 cachedDragOrigin;
 		private float cachedDeltaHeight;
 		private int wasModifierState;
 
-		// Snap: Shift=1, default=0.1
 		private float RoundTo => OnlyShiftHeld ? 1f : 0.1f;
 
 		protected override void Reset(NodeControllerToolMode prevMode)
@@ -90,28 +81,16 @@ namespace NodeController.Main.Tools.ToolModes {
 			var ray = Tool.GetMouseRay();
 			SegmentEnd.RawSegmentBezier.GetHitPosition(ray, out _, out var rawT, out _);
 
-			// Snap offset distance.
 			var dist = SegmentEnd.RawSegmentBezier.Distance(0f, rawT);
 			var snappedDist = MathUtils.Snap(dist, RoundTo);
 
-			// Enforce guardrail against the opposing end's live offset.
 			var maxAllowed = Manager.GetMaxAllowedOffset(SegmentEnd);
 			snappedDist = Mathf.Min(snappedDist, maxAllowed);
 
 			var snappedT = SegmentEnd.RawSegmentBezier.Travel(snappedDist);
 
-			// De Casteljau subdivision: cut the raw bezier from T=snappedT to T=1.
-			// The resulting sub-bezier has all four control points consistent with
-			// the original road arc — no S-curves regardless of slope, twist, etc.
-			// This is mathematically correct: a cut bezier IS the original arc
-			// between those two parameter values, not a deformed approximation.
 			var subBezier = SegmentEnd.RawSegmentBezier.Cut(snappedT, 1f);
 
-			// Linearize elevation on the sub-arc to match game conventions
-			// (NetToolSystem does this after every FitCurve/StraightCurve).
-			// The inner control points keep the exact XZ shape from De Casteljau
-			// but get Y linearized between the two endpoints so sloped roads
-			// don't accumulate elevation kinks at the dragged end.
 			{
 				var c = subBezier.Curve;
 				var bcy = math.lerp(c.a.y, c.d.y, new float2(1f / 3f, 2f / 3f));
@@ -120,9 +99,6 @@ namespace NodeController.Main.Tools.ToolModes {
 				subBezier = new BezierTrajectory(c);
 			}
 
-			// For a start node, bezier goes a→d (node side = a/b).
-			// For an end node, RawSegmentBezier is inverted so Cut gives us the
-			// end-node slice; we re-invert it to get the canonical d/c orientation.
 			Bezier4x3 writeBezier;
 			if (SegmentEnd.IsStartNode)
 			{
@@ -133,27 +109,21 @@ namespace NodeController.Main.Tools.ToolModes {
 				writeBezier = MathUtils.Invert(subBezier.Curve);
 			}
 
-			// Update domain object so offset label / UI stays accurate.
 			SegmentEnd.OffsetValue = snappedDist;
 			SegmentEnd.SetRotate(CachedRotate, true);
 
-			// Record new endpoint/control for pipeline use (e.g. WriteCurveAndMark on release).
 			SegmentEnd.Endpoint    = SegmentEnd.IsStartNode ? writeBezier.a : writeBezier.d;
 			SegmentEnd.ControlPoint = SegmentEnd.IsStartNode ? writeBezier.b : writeBezier.c;
 
-			// Write all four points so the rendered bezier is the clean sub-arc,
-			// then mark updated so the game's geometry pipeline fires each frame.
 			Tool.WriteCurveAll(SegmentEnd, writeBezier);
 			Tool.MarkEdgeAndNodeUpdated(SegmentEnd.NodeEntity);
 		}
 
 		private void DragFreeForm()
 		{
-			// NT pattern: translate endpoint + control point directly.
 			float3 delta;
 			if (OnlyShiftHeld)
 			{
-				// Vertical: intersect camera-facing plane at cached origin
 				var cam = Camera.main;
 				if (cam != null)
 				{
@@ -172,13 +142,11 @@ namespace NodeController.Main.Tools.ToolModes {
 			}
 			else
 			{
-				// XZ plane at cached height
 				var rayPos = GetRayPosition(cachedDragOrigin.y);
 				delta = rayPos - cachedDragOrigin;
 				delta.y = 0f;
 			}
 
-			// Axis locking in segment-local space
 			if (OnlyCtrlHeld || OnlyAltHeld)
 			{
 				var tangent = math.normalizesafe(
@@ -193,10 +161,8 @@ namespace NodeController.Main.Tools.ToolModes {
 					delta = tangent * math.dot(delta, tangent);
 			}
 
-			// Snap delta to 0.1m grid
 			delta = SnapDelta(delta, 0.1f);
 
-			// Translate both endpoint and control point
 			var newEndpoint = cachedEndpoint + delta;
 			var newControlPoint = cachedControlPoint + delta;
 
@@ -317,7 +283,6 @@ namespace NodeController.Main.Tools.ToolModes {
 				var originalMarker = new OverlayData { Color = (Color)Colors.Purple };
 				SegmentEnd.RenderGuides(renderer, allow, forbidden, originalMarker);
 
-				// Center bezier: solid white outline, semi-transparent white fill
 				var outlineColor = (Color)Colors.White;
 				var fillColor = new Color(1f, 1f, 1f, 0.15f);
 				var width = SegmentEndData.CenterRadius * 2f + 1f;

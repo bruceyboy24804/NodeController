@@ -3,7 +3,6 @@ import classNames from "classnames";
 import { useValue } from "cs2/api";
 import { useLocalization } from "cs2/l10n";
 import { Button, Tooltip, Scrollable, Icon } from "cs2/ui";
-import { Color } from "cs2/bindings";
 import {
 	SegmentEndUIData,
 	Mode,
@@ -64,9 +63,6 @@ export const NodeControllerPanel = () => {
 	const [activeTab, setActiveTab] = useState<number>(-1);
 
 	if (!isActive) return null;
-
-	const ends: SegmentEndUIData[] = segmentEnds ?? [];
-
 	return (
 		<div className={styles.panel}>
 			{/* Header */}
@@ -168,7 +164,7 @@ export const NodeControllerPanel = () => {
 					<div className={styles.dataGrid}>
 						{/* Labels column */}
 						<div className={styles.labelsCol}>
-							{ends.length > 1 && (
+							{segmentEnds.length > 1 && (
 								<span className={styles.dataLabel} />
 							)}
 					<span className={styles.dataLabel}>{translate("NodeController.Parameters[NodeController.Offset]") ?? "Offset"}</span>
@@ -180,7 +176,7 @@ export const NodeControllerPanel = () => {
 						{/* Cells column — single scrollable */}
 						<Scrollable horizontal smooth className={styles.dataCellsScroll}>
 							<div className={styles.cellsCol}>
-								{ends.length > 1 && (
+								{segmentEnds.length > 1 && (
 									<div className={styles.segmentTabs}>
 										<span
 											className={classNames(styles.segTab, styles.allTab, {
@@ -190,7 +186,7 @@ export const NodeControllerPanel = () => {
 										>
 											{translate("NodeController.Column[NodeController.All]") ?? "All"}
 										</span>
-										{ends.map((seg, i) => (
+										{segmentEnds.map((seg, i) => (
 											<span
 												key={i}
 												className={classNames(styles.segTab, {
@@ -205,7 +201,7 @@ export const NodeControllerPanel = () => {
 									</div>
 								)}
 								<DataCells
-									ends={ends}
+									ends={segmentEnds}
 									activeTab={activeTab}
 									getRaw={(seg) => seg.Offset}
 									suffix="m"
@@ -213,14 +209,14 @@ export const NodeControllerPanel = () => {
 									onCommit={(segIdx, val) => triggerSetOffset(segIdx, val)}
 								/>
 								<DataCells
-									ends={ends}
+									ends={segmentEnds}
 									activeTab={activeTab}
 									getRaw={(seg) => seg.Shift}
 									suffix="m"
-									decimals={1}								allValue={ends.length > 0 ? ends[0].Shift : undefined}									onCommit={(segIdx, val) => triggerSetShift(segIdx, val)}
+									decimals={1}								allValue={segmentEnds.length > 0 ? segmentEnds[0].Shift : undefined}									onCommit={(segIdx, val) => triggerSetShift(segIdx, val)}
 								/>
 								<DataCells
-									ends={ends}
+									ends={segmentEnds}
 									activeTab={activeTab}
 									getRaw={(seg) => seg.Rotate}
 									suffix={"\u00B0"}
@@ -228,16 +224,17 @@ export const NodeControllerPanel = () => {
 									onCommit={(segIdx, val) => triggerSetRotate(segIdx, val)}
 								/>
 								<DataCells
-									ends={ends}
+									ends={segmentEnds}
 									activeTab={activeTab}
 									getRaw={(seg) => seg.Stretch * 100}
 									suffix="%"
 									decimals={0}
 									defaultValue={100}								isInt									onCommit={(segIdx, val) => triggerSetStretch(segIdx, val / 100)}
 								/>
+
 								{hasRoad && (
 									<CrosswalkCells
-										ends={ends}
+										ends={segmentEnds}
 										activeTab={activeTab}
 									/>
 								)}

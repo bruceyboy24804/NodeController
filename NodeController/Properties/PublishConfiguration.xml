@@ -8,7 +8,33 @@
 	<!--Long description of the mod. Single line or multi line. Supports minimal markdown subset-->
 	<!--LongDescription Value="This is a long description" /-->
 	<LongDescription>
-Node controller (open beta)
+**Node Controller** gives you precise, per-node control over how roads meet at intersections. Select any node and independently adjust each road end's position, rotation, stretch, and crosswalk behaviour — without affecting the rest of the road.
+
+## Features
+- Edit each segment end individually or all at once via the panel
+- Flat, Slope, and FreeForm node modes per node
+- Toggle underground editing to work on tunnels
+- Reset individual segment ends or the whole node back to vanilla defaults
+- Crosswalk overrides: force on, force off, or leave as auto per segment end
+- Translations: English, Spanish, Polish, Simplified Chinese
+
+## Tool Modes
+
+**Select** — Hover over nodes in the world and click to select one for editing. The panel appears once a node is selected.
+
+**Edit** — The main editing hub. Handles appear at each segment end and corner. Click and drag a handle to enter a sub-mode, or use the panel to enter numeric values directly.
+
+**Drag End** — Drag a segment end forward or backward along the road direction to set its offset. In FreeForm mode, modifier keys allow free translation.
+
+**Drag Corner** — Drag an individual left or right corner of a segment end to reposition it in FreeForm mode. Gives independent control over each edge.
+
+**Rotate End** — Drag around a segment end center to rotate the road end. Free rotation by default; hold Shift for 10° snapping or Ctrl for 1° snapping. Arrow keys nudge by 1° (or 10° with Shift).
+
+**Rotate Corner** — Drag around an individual corner to rotate just that corner's direction independently. FreeForm mode only. Same snap behaviour as Rotate End.
+
+**Align** *(Shift+click in Edit mode)* — Click one side (left or right edge) of a segment end, then click a side of another segment end to snap their road edges flush with each other at the node.
+
+**Change Main** *(Alt+click in Edit mode)* — Reassign which two segment ends define the primary slope direction through the node. Click to grab one main end, then drag and release over any other end to set the new main pair.
 	</LongDescription>
 	<!--Thumbnail-->
 	<Thumbnail Value="Properties/Frame.jpg" />
@@ -27,10 +53,9 @@ Node controller (open beta)
 	<!--Required DLC, can be set multiple times. Supported values are "Landmark Buildings", "San Fransisco Set", "Beach Properties", "Urban Promenades", "Modern Architecture"-->
 	<RequiredDLC Value="" />
 	<!--Change log for new version. Single line or multi line. Supports minimal markdown subset-->
-	<ChangeLog>Version 1.2.1
-- Fixed: underground should let users edit nodes that are underground.
-- Added translations for Spanish, Polish, Simplified Chinese.
-- Fixed UI warnings		
+	<ChangeLog>Version 1.2.2
+- Fixed issue where ui would dissapear if no input was set in settings 
+- Fhift-scroll offsets, where user can't click the nodes until you back out of the node and re-enter it		
 	</ChangeLog>
 	<!--External link, can be set multiple times. supported types are "discord", "github", "youtube", "twitch", "x", "paypal", "patreon", "buymeacoffee", "kofi", "crowdin", "gitlab", "gofundme"-->
 	<ExternalLink Type="" Url="" />

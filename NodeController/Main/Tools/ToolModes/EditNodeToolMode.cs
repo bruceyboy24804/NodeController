@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace NodeController.Main.Tools.ToolModes {
 	using Game.Input;
@@ -12,18 +12,10 @@ namespace NodeController.Main.Tools.ToolModes {
 	using NodeController.Main.Rendering;
 	using Mode = NodeController.Domain.Common.Mode;
 
-	/// <summary>
-	/// Edit mode: the main hub when a node is selected.
-	/// Spawns ECS handle entities per segment end interaction zone (NT pattern).
-	/// GetClosestHandleFromRay drives hover detection.
-	/// Mouse down transitions to drag/rotate sub-modes.
-	/// </summary>
 	public class EditNodeToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.Edit;
 
-		// Hover state derived from the closest handle entity each frame.
-		// Sub-modes read these in Reset() to know which segment end was active.
 		public SegmentEndData HoverSegmentCenter { get; private set; }
 		public SegmentEndData HoverSegmentCircle { get; private set; }
 		public SegmentEndData HoverCornerCenter { get; private set; }
@@ -45,9 +37,6 @@ namespace NodeController.Main.Tools.ToolModes {
 
 		public override void Deactivate()
 		{
-			// Only destroy ECS handle entities — do NOT clear hover data.
-			// Sub-modes read HoverSegmentCenter/etc in Reset(prevMode)
-			// which runs after Deactivate().
 			if (m_HoveredHandle != Entity.Null)
 				Tool.RemoveHighlight(m_HoveredHandle);
 			m_HoveredHandle = Entity.Null;
@@ -66,9 +55,6 @@ namespace NodeController.Main.Tools.ToolModes {
 			HoverCornerCircle = null;
 		}
 
-		// =============================================================
-		// Handle Spawning (NT pattern: one entity per interaction zone)
-		// =============================================================
 
 		private void SpawnHandles()
 		{
@@ -89,7 +75,6 @@ namespace NodeController.Main.Tools.ToolModes {
 				var edge = segEnd.SegmentEntity;
 				var idx = segEnd.Index;
 
-				// Segment end center handle (drag offset) — sphere hit
 				if (segEnd.IsOffsetChangeable)
 				{
 					Tool.CreatePositionHandle(
@@ -99,17 +84,14 @@ namespace NodeController.Main.Tools.ToolModes {
 						radius: SegmentEndData.CenterRadius);
 				}
 
-				// Segment end circle handle (rotate) — ring hit
 				if (!segEnd.IsNarrow && segEnd.IsRotateChangeable)
 				{
 					Tool.CreateRotationHandle(
 						node, edge, idx,
 						segEnd.Position,
-						SegmentEndData.CircleRadius,
 						HandleTypeFlags.SegmentEnd | HandleTypeFlags.Rotation);
 				}
 
-				// Left corner center handle — sphere hit
 				if (segEnd.IsOffsetChangeable)
 				{
 					Tool.CreatePositionHandle(
@@ -119,7 +101,6 @@ namespace NodeController.Main.Tools.ToolModes {
 						radius: SegmentEndData.CornerCenterRadius);
 				}
 
-				// Right corner center handle — sphere hit
 				if (segEnd.IsOffsetChangeable)
 				{
 					Tool.CreatePositionHandle(
@@ -129,40 +110,29 @@ namespace NodeController.Main.Tools.ToolModes {
 						radius: SegmentEndData.CornerCenterRadius);
 				}
 
-				// Left corner circle handle (FreeForm only) — ring hit
 				if (segEnd.Mode == Mode.FreeForm && segEnd.IsRotateChangeable)
 				{
 					Tool.CreateRotationHandle(
 						node, edge, EncodeCornerKey(idx, SideType.Left),
 						segEnd.LeftCornerPos,
-						SegmentEndData.CornerCircleRadius,
 						HandleTypeFlags.Corner | HandleTypeFlags.LeftSide | HandleTypeFlags.Rotation);
 				}
 
-				// Right corner circle handle (FreeForm only) — ring hit
 				if (segEnd.Mode == Mode.FreeForm && segEnd.IsRotateChangeable)
 				{
 					Tool.CreateRotationHandle(
 						node, edge, EncodeCornerKey(idx, SideType.Right),
 						segEnd.RightCornerPos,
-						SegmentEndData.CornerCircleRadius,
 						HandleTypeFlags.Corner | HandleTypeFlags.RightSide | HandleTypeFlags.Rotation);
 				}
 			}
 		}
 
-		/// <summary>
-		/// Encodes segment end index + side type into a single int key
-		/// for NC_HandleLink.Key. Upper 16 bits = index, lower 16 = side.
-		/// </summary>
 		private static int EncodeCornerKey(int index, SideType side)
 		{
 			return (index << 16) | (int)side;
 		}
 
-		// =============================================================
-		// Handle Position Sync (each frame, push domain positions → ECS)
-		// =============================================================
 
 		private void RefreshOverlayData()
 		{
@@ -174,14 +144,12 @@ namespace NodeController.Main.Tools.ToolModes {
 			var segEnds = Manager.GetSegmentEnds(selectedNode);
 			if (segEnds == null) return;
 
-			// Update overlay positions first so LeftCornerPos/RightCornerPos are fresh
 			foreach (var segEnd in segEnds)
 				segEnd.UpdateOverlayPositions(EntityManager);
+
+			Tool.SyncHandlePositions(segEnds);
 		}
 
-		// =============================================================
-		// Hover Detection via Handles
-		// =============================================================
 
 		public override void OnToolUpdate()
 		{
@@ -189,7 +157,6 @@ namespace NodeController.Main.Tools.ToolModes {
 			if (selectedNode == Entity.Null)
 				return;
 
-			// --- Node-level keybinds ---
 			if (Mod.m_ResetNodeAction?.WasPerformedThisFrame() == true)
 			{
 				Tool.ResetToDefault();
@@ -203,18 +170,12 @@ namespace NodeController.Main.Tools.ToolModes {
 
 			RefreshOverlayData();
 
-			// NT pattern: GetClosestHandleFromRay replaces manual ray-test loop
 			var closest = Tool.GetClosestHandleFromRay();
 			DeriveHoverFromHandle(closest);
 		}
 
-		/// <summary>
-		/// Reads the closest handle entity's NC_Handle flags and NC_HandleLink
-		/// to derive the hover state (segment end + hover type + side).
-		/// </summary>
 		private void DeriveHoverFromHandle(Entity handle)
 		{
-			// Update NC_Highlighted on the hovered handle
 			if (handle != m_HoveredHandle)
 			{
 				if (m_HoveredHandle != Entity.Null)
@@ -259,7 +220,6 @@ namespace NodeController.Main.Tools.ToolModes {
 			}
 		}
 
-		/// <summary>Clears hover data without touching NC_Highlighted.</summary>
 		private void ClearHoverData()
 		{
 			HoverSegmentCenter = null;
@@ -268,9 +228,6 @@ namespace NodeController.Main.Tools.ToolModes {
 			HoverCornerCircle = null;
 		}
 
-		// =============================================================
-		// Tool Info / Hints
-		// =============================================================
 
 		public override string GetToolInfo()
 		{
@@ -311,16 +268,11 @@ namespace NodeController.Main.Tools.ToolModes {
 			return actions.Count > 0 ? actions.ToArray() : null;
 		}
 
-		// =============================================================
-		// Input (mouse down transitions to sub-modes)
-		// =============================================================
 
 		public override void OnMouseDown()
 		{
-			// Shift is reserved for Align mode (entered on mouseUp/applyClick)
 			if (ShiftHeld) return;
 
-			// Alt is reserved for ChangeMain mode (entered on mouseUp/applyClick)
 			if (AltHeld) return;
 
 			if (IsHoverSegmentCenter)
@@ -340,9 +292,6 @@ namespace NodeController.Main.Tools.ToolModes {
 			Tool.SetMode(ToolModeType.Select);
 		}
 
-		// =============================================================
-		// Rendering (unchanged — uses hover state for colors)
-		// =============================================================
 
 		public override void RenderOverlay(NCOverlayRenderSystem renderer)
 		{
@@ -360,21 +309,18 @@ namespace NodeController.Main.Tools.ToolModes {
 
 				var segColor = (Color)Colors.GetOverlayColor(i);
 
-				// Contour — green outline via SegmentEndData.RenderContour
 				var contourData = new OverlayData
 				{
 					Color = (Color)Colors.Green,
 					Width = 0.3f
 				};
 
-				// Rotation ring — yellow (or hover)
 				var isHoverRing = segEnd == HoverSegmentCircle;
 				var circleData = new OverlayData
 				{
 					Color = isHoverRing ? (Color)Colors.Hover : (Color)Colors.Yellow
 				};
 
-				// Center — segment color (or hover)
 				var isHoverCenter = segEnd == HoverSegmentCenter;
 				var centerData = new OverlayData
 				{
@@ -383,7 +329,6 @@ namespace NodeController.Main.Tools.ToolModes {
 
 				segEnd.Render(renderer, contourData, circleData, centerData);
 
-				// Corner handles — filled circles at EdgeGeometry positions
 				if(segEnd.Mode == Mode.FreeForm )
 				{
 					var leftCornerColor = segEnd == HoverCornerCenter
@@ -402,7 +347,6 @@ namespace NodeController.Main.Tools.ToolModes {
 				}
 				
 
-				// Corner rotation rings (FreeForm only)
 				if (segEnd.Mode == Mode.FreeForm)
 				{
 					var leftRingColor = segEnd == HoverCornerCircle

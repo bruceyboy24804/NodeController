@@ -1,4 +1,4 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using System.Collections.Generic;
 	using System.Linq;
 	using System;
@@ -6,11 +6,6 @@ namespace NodeController.Domain.Common {
 	using Unity.Mathematics;
 	using UnityEngine;
 
-	/// <summary>
-	/// Full port of NC30's ModsCommon.Utilities.Intersection struct.
-	/// Handles trajectory-vs-trajectory intersection using recursive
-	/// subdivision in XZ plane.
-	/// </summary>
 	public readonly struct Intersection
 	{
 		public static float DeltaAngle = 5f;
@@ -66,9 +61,6 @@ namespace NodeController.Domain.Common {
 			new Intersection(isIntersect, secondT, firstT,
 				second, first, inverted: !inverted);
 
-		// =============================================================
-		// Public API
-		// =============================================================
 
 		public static Intersection CalculateSingle(
 			ITrajectory firstTrajectory, ITrajectory secondTrajectory)
@@ -150,9 +142,6 @@ namespace NodeController.Domain.Common {
 				.Where(i => !onlyIntersect || i.isIntersect)
 				.ToList();
 
-		// =============================================================
-		// Straight - Straight
-		// =============================================================
 
 		public static void IntersectStraightWithStraight(
 			List<Intersection> results,
@@ -190,9 +179,6 @@ namespace NodeController.Domain.Common {
 				return NotIntersect;
 		}
 
-		// =============================================================
-		// ITrajectory - ITrajectory
-		// =============================================================
 
 		private static IntersectResult IntersectITrajectoryWithITrajectory(
 			List<Intersection> results,
@@ -341,9 +327,6 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		// =============================================================
-		// ITrajectory - Straight
-		// =============================================================
 
 		private static void IntersectITrajectoryWithStraight(
 			List<Intersection> results, in StraightTrajectory line,
@@ -394,9 +377,6 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		// =============================================================
-		// Helpers
-		// =============================================================
 
 		private static TrajectoryPoint[] CalcTrajectoryParts(
 			ITrajectory trajectory, SplitData data, out int parts)
@@ -457,9 +437,6 @@ namespace NodeController.Domain.Common {
 			return result;
 		}
 
-		// =============================================================
-		// CanIntersect
-		// =============================================================
 
 		public static bool CanIntersect(
 			Rect limits, in StraightTrajectory line, out Side side)
@@ -539,9 +516,6 @@ namespace NodeController.Domain.Common {
 			direction.z * toCheck.x - direction.x * toCheck.z >= 0
 				? Side.Right : Side.Left;
 
-		// =============================================================
-		// Operators + ToString
-		// =============================================================
 
 		public override string ToString() =>
 			isIntersect
@@ -560,9 +534,6 @@ namespace NodeController.Domain.Common {
 		public override int GetHashCode() =>
 			firstT.GetHashCode() ^ secondT.GetHashCode();
 
-		// =============================================================
-		// Nested types
-		// =============================================================
 
 		public enum Side { Left, Right }
 

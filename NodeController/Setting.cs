@@ -1,4 +1,4 @@
-namespace NodeController {
+﻿namespace NodeController {
 	using Game.Input;
 	using Game.Modding;
 	using Game.Settings;
@@ -27,12 +27,10 @@ namespace NodeController {
         {
         }
 
-        // --- General settings ---
 
         [SettingsUISection(kSection, kGeneralGroup)]
         public bool EnableMouseRotation { get; set; }
 
-        // --- Key bindings ---
 
         [SettingsUIKeyboardBinding(BindingKeyboard.N, Mod.kToggleToolActionName, ctrl: true)]
         [SettingsUISection(kSection, kKeybindingGroup)]

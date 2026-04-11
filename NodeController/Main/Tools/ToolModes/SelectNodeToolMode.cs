@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools.ToolModes {
+﻿namespace NodeController.Main.Tools.ToolModes {
 	using Game.Common;
 	using Game.Input;
 	using Game.Net;
@@ -10,9 +10,6 @@ namespace NodeController.Main.Tools.ToolModes {
 	using NodeController.Extensions;
 	using NodeController.Main.Rendering;
 
-	/// <summary>
-	/// Select mode: hover over nodes and click to select a node for editing.
-	/// </summary>
 	public class SelectNodeToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.Select;

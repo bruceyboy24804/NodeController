@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools.ToolModes {
+﻿namespace NodeController.Main.Tools.ToolModes {
 	using Game.Input;
 	using Game.Net;
 	using Game.Rendering;
@@ -10,11 +10,6 @@ namespace NodeController.Main.Tools.ToolModes {
 	using NodeController.Main.Rendering;
 	using Mode = NodeController.Domain.Common.Mode;
 
-	/// <summary>
-	/// Drag a corner of a segment end in FreeForm mode.
-	/// NT pattern: translates endpoint + control point directly,
-	/// using the corner position as drag origin for natural UX.
-	/// </summary>
 	public class DragCornerToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.DragCorner;
@@ -22,7 +17,6 @@ namespace NodeController.Main.Tools.ToolModes {
 		public SegmentEndData SegmentEnd { get; private set; }
 		public SideType Corner { get; private set; }
 
-		// Cached bezier state at drag start
 		private float3 cachedEndpoint;
 		private float3 cachedControlPoint;
 		private float3 cachedDragOrigin;
@@ -87,7 +81,6 @@ namespace NodeController.Main.Tools.ToolModes {
 		{
 			if (SegmentEnd == null) return;
 
-			// NT pattern: translate endpoint + control point directly.
 			float3 delta;
 			if (OnlyShiftHeld)
 			{
@@ -114,7 +107,6 @@ namespace NodeController.Main.Tools.ToolModes {
 				delta.y = 0f;
 			}
 
-			// Axis locking in segment-local space
 			if (OnlyCtrlHeld || OnlyAltHeld)
 			{
 				var tangent = math.normalizesafe(
@@ -129,7 +121,6 @@ namespace NodeController.Main.Tools.ToolModes {
 					delta = tangent * math.dot(delta, tangent);
 			}
 
-			// Snap delta to 0.1m grid
 			delta = SnapDelta(delta, 0.1f);
 
 			var newEndpoint = cachedEndpoint + delta;
@@ -187,7 +178,6 @@ namespace NodeController.Main.Tools.ToolModes {
 			};
 			SegmentEnd.RenderContour(renderer, contourData);
 
-			// Corner handle at EdgeGeometry position
 			var cornerPos = Corner == SideType.Left
 				? SegmentEnd.LeftCornerPos
 				: SegmentEnd.RightCornerPos;

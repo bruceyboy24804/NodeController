@@ -1,4 +1,4 @@
-namespace NodeController.Main.Systems {
+﻿namespace NodeController.Main.Systems {
 	using System.Collections.Generic;
 	using Game.Input;
 	using Game.Tools;
@@ -8,19 +8,12 @@ namespace NodeController.Main.Systems {
 	using NodeController.Extensions;
 	using NodeController.Main.Tools;
 
-	/// <summary>
-	/// Tooltip system that shows context-sensitive hint tooltips
-	/// based on the current tool mode. Uses InputHintTooltip for
-	/// registered ProxyActions returned by GetHintActions(), and
-	/// StringTooltip for dynamic context text from GetToolInfo().
-	/// </summary>
 	public partial class NCTooltipSystem : TooltipSystemBase
 	{
 		private PrefixedLogger m_Log;
 		private ToolSystem toolSystem;
 		private NodeControllerTool ncTool;
 
-		// Cached InputHintTooltip instances keyed by ProxyAction
 		private readonly Dictionary<ProxyAction, InputHintTooltip>
 			hintCache = new Dictionary<ProxyAction, InputHintTooltip>();
 
@@ -31,7 +24,6 @@ namespace NodeController.Main.Systems {
 			toolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
 			ncTool = World.GetOrCreateSystemManaged<NodeControllerTool>();
 
-			// Only run when our tool is active
 			toolSystem.EventToolChanged += OnToolChanged;
 			Enabled = false;
 		}
@@ -65,7 +57,6 @@ namespace NodeController.Main.Systems {
 			if (mode == null)
 				return;
 
-			// Extra info from the mode (e.g. grade %, rotation °)
 			if (mode.GetExtraInfo(
 				out var extraText, out Color extraColor,
 				out float extraSize, out float3 extraPos,
@@ -80,7 +71,6 @@ namespace NodeController.Main.Systems {
 				}
 			}
 
-			// String tooltips from mode's GetToolInfo()
 			var text = mode.GetToolInfo();
 			if (!string.IsNullOrEmpty(text))
 			{
@@ -97,7 +87,6 @@ namespace NodeController.Main.Systems {
 				}
 			}
 
-			// InputHintTooltips from mode's GetHintActions()
 			var scheme = InputManager.instance.activeControlScheme;
 			var isKbm = scheme == InputManager.ControlScheme
 				.KeyboardAndMouse;
@@ -108,6 +97,7 @@ namespace NodeController.Main.Systems {
 			{
 				foreach (var action in actions)
 				{
+					if (action == null || !action.isSet) continue;
 					var hint = GetOrCreateHint(action);
 					if (hint == null) continue;
 					hint.Refresh(InputManager.DeviceType.Keyboard);
@@ -115,7 +105,6 @@ namespace NodeController.Main.Systems {
 				}
 			}
 
-			// Modifier key hints (non-bindable, Platter-style fake bindings)
 			var modHints = mode.GetModifierHints();
 			if (modHints != null)
 			{

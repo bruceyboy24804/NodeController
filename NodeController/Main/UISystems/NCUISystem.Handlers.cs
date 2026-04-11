@@ -1,19 +1,11 @@
-namespace NodeController.Main.UISystems {
+﻿namespace NodeController.Main.UISystems {
 	using Game.Net;
 	using Unity.Entities;
 	using Unity.Mathematics;
 	using NodeController.Domain.Common;
 
-	/// <summary>
-	/// Partial class: trigger/action handler methods (UI → C#).
-	/// Handles segment-level and node-level modification commands
-	/// dispatched from the React frontend via TriggerBindings.
-	/// </summary>
 	public partial class NCUISystem
 	{
-		// =================================================================
-		// Segment-end action helpers
-		// =================================================================
 
 		private SegmentEndData GetSegEndByIndex(int index)
 		{
@@ -29,7 +21,6 @@ namespace NodeController.Main.UISystems {
 		{
 			if (segIndex == -1)
 			{
-				// "All" mode: apply to every connected segment end
 				if (tool.SelectedNode == Entity.Null) return;
 				var segEnds = tool.Manager
 					.GetSegmentEnds(tool.SelectedNode);
@@ -61,9 +52,6 @@ namespace NodeController.Main.UISystems {
 			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
 		}
 
-		// =================================================================
-		// Crosswalk handlers
-		// =================================================================
 
 		private void SetCrosswalk(int segIndex, int mode)
 		{
@@ -93,9 +81,6 @@ namespace NodeController.Main.UISystems {
 			}
 		}
 
-		// =================================================================
-		// Node-level handlers
-		// =================================================================
 
 		private void SetNodeShift(float value)
 		{
@@ -124,7 +109,6 @@ namespace NodeController.Main.UISystems {
 				return;
 			}
 
-			// FreeForm: just set the mode flag, do not touch geometry
 			var nodeData = tool.Manager
 				.GetOrCreateNodeData(tool.SelectedNode);
 			nodeData.Mode = newMode;
@@ -138,12 +122,6 @@ namespace NodeController.Main.UISystems {
 			}
 		}
 
-		/// <summary>
-		/// Auto-computes best linear slope through the node.
-		/// Target node Y = weighted average of neighbor heights
-		/// (by inverse XZ edge length). Endpoint and control point
-		/// Y are linearly interpolated along each edge.
-		/// </summary>
 		private void SlopeNode()
 		{
 			var node = tool.SelectedNode;
@@ -153,7 +131,6 @@ namespace NodeController.Main.UISystems {
 			var segEnds = tool.Manager.GetSegmentEnds(node);
 			if (segEnds == null || segEnds.Count == 0) return;
 
-			// Gather neighbor positions and compute target Y
 			float weightedSum = 0f;
 			float totalInvLen = 0f;
 
@@ -183,7 +160,6 @@ namespace NodeController.Main.UISystems {
 				? weightedSum / totalInvLen
 				: nodeData.Position.y;
 
-			// Write bezier Y for each edge
 			for (int i = 0; i < segEnds.Count; i++)
 			{
 				var seg = segEnds[i];
@@ -205,7 +181,6 @@ namespace NodeController.Main.UISystems {
 				var neighborPos = tool.GetNeighborNodePosition(
 					segEntity, node);
 
-				// Control point ratio (NT-style)
 				var edgeLenXZ = math.distance(
 					nearEnd.xz, farEnd.xz);
 				var ctrlDistXZ = math.distance(
@@ -214,7 +189,6 @@ namespace NodeController.Main.UISystems {
 					? math.clamp(ctrlDistXZ / edgeLenXZ, 0f, 1f)
 					: 1f / 3f;
 
-				// Set Y values
 				if (isStart)
 				{
 					bezier.a.y = targetY;
@@ -238,11 +212,6 @@ namespace NodeController.Main.UISystems {
 			tool.MarkEdgeAndNodeUpdated(node);
 		}
 
-		/// <summary>
-		/// Flattens the node: sets endpoint Y and control point Y
-		/// at the node side to the current node height for all
-		/// connected edges, producing a level intersection.
-		/// </summary>
 		private void FlattenNode()
 		{
 			var node = tool.SelectedNode;
@@ -280,7 +249,6 @@ namespace NodeController.Main.UISystems {
 				curve.m_Bezier = bezier;
 				EntityManager.SetComponentData(segEntity, curve);
 
-				// Store in domain data
 				segEnd.Endpoint = segEnd.IsStartNode
 					? bezier.a : bezier.d;
 				segEnd.ControlPoint = segEnd.IsStartNode
@@ -290,14 +258,7 @@ namespace NodeController.Main.UISystems {
 			tool.MarkEdgeAndNodeUpdated(node);
 		}
 
-		// =================================================================
-		// CS1-style setters: Offset/Shift/Rotate/Stretch → bezier deltas
-		// =================================================================
 
-		/// <summary>
-		/// Gets the tangent and perpendicular directions for a segment end.
-		/// Tangent points away from the node along the segment.
-		/// </summary>
 		private void GetSegmentDirs(
 			SegmentEndData seg, out float3 tangent, out float3 perp)
 		{
@@ -337,33 +298,23 @@ namespace NodeController.Main.UISystems {
 				tangent.z * currentOffset + perp.z * value);
 			seg.Endpoint = seg.OriginalEndpoint + newDelta;
 
-			// Shift control point by the same lateral delta
-			// so the entire bezier translates sideways
 			float3 lateralDelta = perp * value;
 			seg.ControlPoint = seg.OriginalControlPoint + lateralDelta;
 
 			WriteCurveAndMark(seg);
 		}
 
-		/// <summary>
-		/// Applies shift to all segment ends using a single consistent
-		/// world-space lateral direction, so opposite segments move the
-		/// same way instead of mirroring each other.
-		/// </summary>
 		private void SetShiftAll(float value)
 		{
 			if (tool.SelectedNode == Entity.Null) return;
 			var segEnds = tool.Manager.GetSegmentEnds(tool.SelectedNode);
 			if (segEnds == null || segEnds.Count == 0) return;
 
-			// Use the first segment's perp as the canonical lateral direction.
 			GetSegmentDirs(segEnds[0], out _, out var canonicalPerp);
 
 			foreach (var seg in segEnds)
 			{
 				GetSegmentDirs(seg, out var tangent, out var perp);
-				// If this segment's perp is in the opposite hemisphere to the
-				// canonical direction, flip the value so all ends shift the same way.
 				float dot = math.dot(perp, canonicalPerp);
 				float effectiveValue = dot >= 0f ? value : -value;
 
@@ -383,7 +334,6 @@ namespace NodeController.Main.UISystems {
 		{
 			if (!EntityManager.HasComponent<Curve>(seg.SegmentEntity)) return;
 
-			// Get original (unmodified) handle vector
 			float3 origEndpoint = seg.OriginalEndpoint;
 			float3 origHandle = seg.OriginalControlPoint;
 
@@ -391,7 +341,6 @@ namespace NodeController.Main.UISystems {
 			float dist = math.length(baseVec);
 			float3 baseTan = math.normalizesafe(baseVec);
 
-			// Rotate the tangent by the given angle (XZ plane)
 			float rad = math.radians(degrees);
 			float cosR = math.cos(rad);
 			float sinR = math.sin(rad);
@@ -400,8 +349,6 @@ namespace NodeController.Main.UISystems {
 				baseTan.y,
 				baseTan.x * sinR + baseTan.z * cosR);
 
-			// Also rotate the endpoint's existing offset/shift delta
-			// so the entire bezier pivots, not just the handle
 			float3 endDelta = seg.Endpoint - origEndpoint;
 			float3 rotatedDelta = new float3(
 				endDelta.x * cosR - endDelta.z * sinR,
@@ -409,7 +356,6 @@ namespace NodeController.Main.UISystems {
 				endDelta.x * sinR + endDelta.z * cosR);
 			seg.Endpoint = origEndpoint + rotatedDelta;
 
-			// Control point follows the rotated endpoint
 			seg.ControlPoint = seg.Endpoint + rotated * dist;
 			WriteCurveAndMark(seg);
 		}
@@ -420,10 +366,6 @@ namespace NodeController.Main.UISystems {
 			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
 		}
 
-		/// <summary>
-		/// Writes the segment end's modified points to the Curve, persists
-		/// to ECS, and triggers geometry recalculation.
-		/// </summary>
 		private void WriteCurveAndMark(SegmentEndData seg)
 		{
 			tool.WriteCurveAndMark(seg);

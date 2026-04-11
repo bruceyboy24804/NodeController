@@ -1,4 +1,4 @@
-namespace NodeController.Domain.Common {
+﻿namespace NodeController.Domain.Common {
 	using System;
 	using Game.Rendering;
 	using Unity.Mathematics;
@@ -6,11 +6,6 @@ namespace NodeController.Domain.Common {
 	using NodeController.Extensions;
 	using NodeController.Main.Rendering;
 
-	/// <summary>
-	/// Represents one side (left or right) of a segment end at a node.
-	/// Manages trajectory data, position/direction adjustments, and rendering.
-	/// Ported from CS1 NodeController's SegmentSide to CS2 types.
-	/// </summary>
 	public class SegmentSide
 	{
 		private struct DataStruct
@@ -135,7 +130,6 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		// --- Configuration ---
 
 		public float AdditionalLength =>
 			math.max(SegmentData.HalfWidth / math.cos(math.radians(75f)), 16f);
@@ -147,18 +141,12 @@ namespace NodeController.Domain.Common {
 		public Vector3 DirDelta { get; set; }
 		public bool FlatEnd { get; set; }
 
-		/// <summary>
-		/// When true, RecalculateNode will not overwrite RawT with MainT.
-		/// Set by tool modes that explicitly position the corner along the trajectory.
-		/// </summary>
 		public bool HasCustomRawT { get; set; }
 
-		// --- State ---
 
 		private DataStruct final;
 		private DataStruct temp;
 
-		// --- Accessors ---
 
 		public CombinedTrajectory RawTrajectory => temp.rawTrajectory;
 		public ITrajectory MainTrajectory => temp.rawTrajectory[1];
@@ -248,7 +236,6 @@ namespace NodeController.Domain.Common {
 		public bool IsMaxBorderT => temp.IsMaxBorderT;
 		public bool IsShort => temp.IsShort;
 
-		// --- Constructor ---
 
 		public SegmentSide(SegmentEndData segmentData, SideType type)
 		{
@@ -259,14 +246,12 @@ namespace NodeController.Domain.Common {
 			final = new DataStruct(this);
 		}
 
-		// --- Trajectory ---
 
 		public void SetTrajectory(ITrajectory trajectory)
 		{
 			temp.Set(trajectory);
 		}
 
-		// --- Calculation ---
 
 		public void CalculateMain()
 		{
@@ -307,17 +292,6 @@ namespace NodeController.Domain.Common {
 						temp.dirRotation = quaternion.AxisAngle(
 							math.normalizesafe(axis),
 							math.radians(SegmentData.SlopeAngle));
-					}
-
-					if (nodeData.Style.SupportTwist != SupportOption.None)
-					{
-						var ratio = math.sin(
-							math.radians(SegmentData.TwistAngle));
-						if (nodeData.Style.SupportStretch != SupportOption.None)
-							ratio *= SegmentData.Stretch;
-
-						temp.deltaPos.y += (Type == SideType.Left ? -1f : 1f)
-							* SegmentData.HalfWidth * ratio;
 					}
 
 					if (nodeData.IsEndNode)
@@ -401,13 +375,7 @@ namespace NodeController.Domain.Common {
 						out var closestPos, out var closestDir, out var closestT);
 
 					var normal = closestDir.MakeFlat().Turn90(true);
-					var twist = math.lerp(
-						-(nodeData.FirstMainSegmentEnd?.TwistAngle ?? 0f),
-						nodeData.SecondMainSegmentEnd?.TwistAngle ?? 0f,
-						closestT);
-					normal.y = math.length(normal) * math.sin(math.radians(twist));
 
-					// Plane intersection to project position onto the slope surface
 					var planeNormal = math.normalizesafe(
 						math.cross(closestDir, normal));
 					var planeDist = math.dot(planeNormal, closestPos);
@@ -463,14 +431,12 @@ namespace NodeController.Domain.Common {
 			final = temp;
 		}
 
-		// --- T conversions ---
 
 		public float FromMainT(float t) => temp.rawTrajectory.FromPartT(1, t);
 		public float FromAdditionalT(float t) => temp.rawTrajectory.FromPartT(0, t);
 		public float ToMainT(float t) => temp.rawTrajectory.ToPartT(1, t);
 		public float ToAdditionalT(float t) => temp.rawTrajectory.ToPartT(0, t);
 
-		// --- Delta position conversions ---
 
 		public float3 FromAbsoluteDeltaPos(float3 deltaPos)
 		{
@@ -484,7 +450,6 @@ namespace NodeController.Domain.Common {
 			return math.mul(quaternion.RotateY(-angle), deltaPos);
 		}
 
-		// --- Static helpers ---
 
 		public static void FixMiddle(SegmentSide first, SegmentSide second)
 		{
@@ -556,7 +521,6 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		// --- Rendering ---
 
 		public void RenderGuides(
 			NCOverlayRenderSystem renderer,

@@ -1,6 +1,4 @@
-using Game.Net;
-
-namespace NodeController {
+﻿namespace NodeController {
 	using System.Reflection;
 	using Game.Input;
 	using Game.Modding;
@@ -30,17 +28,14 @@ namespace NodeController {
 
         public static Setting m_Setting;
 
-        // Input action: toggle the NodeController tool on/off
         public const string kToggleToolActionName = "ToggleTool";
         public static ProxyAction m_ToggleToolAction;
 
-        // Input actions: rotate left/right nudge
         public const string kRotateLeftActionName = "RotateLeft";
         public static ProxyAction m_RotateLeftAction;
         public const string kRotateRightActionName = "RotateRight";
         public static ProxyAction m_RotateRightAction;
 
-        // Input actions: node-level operations
         public const string kResetNodeActionName = "ResetNode";
         public static ProxyAction m_ResetNodeAction;
         public const string kStraightenActionName = "StraightenNode";
@@ -77,7 +72,6 @@ namespace NodeController {
             AssetDatabase.global.LoadSettings(nameof(NodeController),
                 m_Setting, new Setting(this));
 
-            // Register systems (InputSystem first — processes input before Tool manages preview lifecycle)
             updateSystem.UpdateAt<NodeControllerInputSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<NodeControllerTool>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<NCUISystem>(SystemUpdatePhase.UIUpdate);
@@ -89,7 +83,6 @@ namespace NodeController {
         {
             log.Info(nameof(OnDispose));
 
-            // Disable all ProxyActions (NetworkTools lifecycle pattern)
             if (m_ToggleToolAction != null) m_ToggleToolAction.shouldBeEnabled = false;
             if (m_RotateLeftAction != null) m_RotateLeftAction.shouldBeEnabled = false;
             if (m_RotateRightAction != null) m_RotateRightAction.shouldBeEnabled = false;

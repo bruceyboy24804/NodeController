@@ -1,11 +1,6 @@
-namespace NodeController.Extensions {
+﻿namespace NodeController.Extensions {
 	using Colossal.Logging;
 
-	/// <summary>
-	/// Structured logging wrapper that prefixes all messages with a system/class name.
-	/// Pattern from NetworkTools — avoids raw string concatenation at call sites
-	/// and provides consistent log formatting across all systems.
-	/// </summary>
 	internal class PrefixedLogger
 	{
 		private readonly ILog m_Log;

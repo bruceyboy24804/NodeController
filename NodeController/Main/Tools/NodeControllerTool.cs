@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools {
+﻿namespace NodeController.Main.Tools {
 	using System.Collections.Generic;
 	using Game.Areas;
 	using Game.Audio;
@@ -15,18 +15,10 @@ namespace NodeController.Main.Tools {
 	using NodeController.Main.Helpers;
 	using NodeController.Main.Tools.ToolModes;
 
-	/// <summary>
-	/// The main NodeController tool. Manages a state machine of tool modes
-	/// (Select, Edit, DragEnd, DragCorner, RotateEnd, RotateCorner, etc.).
-	/// Ported from CS1's NodeControllerTool pattern.
-	/// </summary>
 	public partial class NodeControllerTool : ToolBaseSystem
 	{
 		public override string toolID => "NodeController";
 
-		private PrefixedLogger m_Log;
-
-		// --- Dependencies (exposed to modes) ---
 		private OverlayRenderSystem overlayRenderSystem;
 		private RenderingSystem renderingSystem;
 		private ToolOutputBarrier toolOutputBarrier;
@@ -37,33 +29,27 @@ namespace NodeController.Main.Tools {
 		private AudioManager audioManager;
 		private EntityQuery soundQuery;
 		private ToolSystem toolSystem;
-		// --- Text overlay rendering ---
 		private OverlayTextRenderer textRenderer;
 		public OverlayTextRenderer TextRenderer => textRenderer;
 
-		// --- Manager (transient, like NetworkTools) ---
 		private NodeControllerManager manager;
 		public NodeControllerManager Manager => manager;
 		public new EntityManager EntityManager => base.EntityManager;
 
-		// --- EdgeIterator lookups (updated each frame, used to filter middle connections) ---
 		private BufferLookup<ConnectedEdge> m_ConnectedEdgeLookup;
 		private ComponentLookup<Edge> m_EdgeComponentLookup;
 		private ComponentLookup<Temp> m_TempLookup;
 		private ComponentLookup<Hidden> m_HiddenLookup;
 
-		// --- Mode system ---
 		private Dictionary<ToolModeType, NodeControllerToolMode> modes;
 		private NodeControllerToolMode currentMode;
 
 		public ToolModeType CurrentModeType => currentMode?.Type ?? ToolModeType.Select;
 		public NodeControllerToolMode CurrentMode => currentMode;
 
-		// --- Node selection state ---
 		private Entity selectedNode;
 		public Entity SelectedNode => selectedNode;
 
-		// --- Underground mode ---
 		private bool underground;
 		public bool Underground
 		{
@@ -75,12 +61,10 @@ namespace NodeController.Main.Tools {
 			}
 		}
 
-		// --- Lifecycle ---
 
 		protected override void OnCreate()
 		{
 			base.OnCreate();
-			m_Log = new PrefixedLogger(nameof(NodeControllerTool));
 			overlayRenderSystem = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
 			renderingSystem = World.GetOrCreateSystemManaged<RenderingSystem>();
 			toolOutputBarrier = World.GetOrCreateSystemManaged<ToolOutputBarrier>();
@@ -122,10 +106,6 @@ namespace NodeController.Main.Tools {
 			return inputDeps;
 		}
 
-		/// <summary>
-		/// Creates an EdgeIterator for the given node, filtering middle connections
-		/// and honouring Temp/Hidden edge states.
-		/// </summary>
 		public EdgeIterator CreateEdgeIterator(Entity nodeEntity) =>
 			new EdgeIterator(
 				Entity.Null, nodeEntity,
@@ -177,12 +157,6 @@ protected override void OnStartRunning()
 				: CollisionMask.OnGround | CollisionMask.Overground;
 		}
 			
-
-
-
-
-
-		
 
 	}
 }

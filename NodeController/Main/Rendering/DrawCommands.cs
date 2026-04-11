@@ -1,13 +1,9 @@
-namespace NodeController.Main.Rendering {
+﻿namespace NodeController.Main.Rendering {
 	using Game.Rendering;
 	using Colossal.Mathematics;
 	using Unity.Mathematics;
 	using UnityEngine;
 
-	/// <summary>
-	/// Unmanaged draw command for overlay curves.
-	/// Maps to OverlayRenderSystem.Buffer.DrawCurve.
-	/// </summary>
 	public struct CurveDrawCommand
 	{
 		public Bezier4x3 Curve;
@@ -19,10 +15,6 @@ namespace NodeController.Main.Rendering {
 		public float2 Roundness;
 	}
 
-	/// <summary>
-	/// Unmanaged draw command for overlay circles.
-	/// Maps to OverlayRenderSystem.Buffer.DrawCircle.
-	/// </summary>
 	public struct CircleDrawCommand
 	{
 		public float3 Position;
@@ -34,10 +26,6 @@ namespace NodeController.Main.Rendering {
 		public float Diameter;
 	}
 
-	/// <summary>
-	/// Unmanaged draw command for overlay lines.
-	/// Maps to OverlayRenderSystem.Buffer.DrawLine.
-	/// </summary>
 	public struct LineDrawCommand
 	{
 		public Line3.Segment Line;
@@ -49,10 +37,6 @@ namespace NodeController.Main.Rendering {
 		public float2 Roundness;
 	}
 
-	/// <summary>
-	/// Unmanaged draw command for dashed overlay curves.
-	/// NetworkTools pattern: separate command for dash parameters.
-	/// </summary>
 	public struct DashedCurveDrawCommand
 	{
 		public Bezier4x3 Curve;
@@ -65,10 +49,6 @@ namespace NodeController.Main.Rendering {
 		public float GapLength;
 	}
 
-	/// <summary>
-	/// Unmanaged draw command for dashed overlay lines.
-	/// NetworkTools pattern: separate command for dash parameters.
-	/// </summary>
 	public struct DashedLineDrawCommand
 	{
 		public Line3.Segment Line;

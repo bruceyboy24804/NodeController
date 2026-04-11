@@ -1,4 +1,4 @@
-namespace NodeController.Main.Tools.ToolModes {
+﻿namespace NodeController.Main.Tools.ToolModes {
 	using System.Collections.Generic;
 	using Game.Net;
 	using Game.Rendering;
@@ -9,30 +9,19 @@ namespace NodeController.Main.Tools.ToolModes {
 	using NodeController.Extensions;
 	using NodeController.Main.Rendering;
 
-	/// <summary>
-	/// Align mode: click a side (left or right edge) of a segment end,
-	/// then click the opposite side of another segment end to align
-	/// the shift so road edges line up at the node.
-	/// Based on NC30's AlignSegmentEnds approach.
-	/// Entry: Shift+click in Edit mode.
-	/// </summary>
 	public class AlignSegmentEndsToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.Align;
 		public override bool ShowPanel => false;
 
-		// A selectable (segment end side) reference.
-		// Same-node refs carry SegEnd; far-node (cross-segment) refs set SegEnd = null.
 		private readonly struct SideRef
 		{
-			// Non-null for same-node refs; null for cross-node far-node refs.
 			public readonly SegmentEndData SegEnd;
 			public readonly SideType Side;
 			public readonly float3 MarkerPosition;
 			public readonly float Shift;
 			public readonly float HalfWidth;
 
-			/// <summary>Same-node constructor — derives position/shift/halfwidth from SegEnd.</summary>
 			public SideRef(SegmentEndData segEnd, SideType side)
 			{
 				SegEnd = segEnd;
@@ -42,7 +31,6 @@ namespace NodeController.Main.Tools.ToolModes {
 				HalfWidth = segEnd.HalfWidth;
 			}
 
-			/// <summary>Far-node constructor — explicit position, shift and halfwidth.</summary>
 			public SideRef(float3 markerPos, SideType side, float shift, float halfWidth)
 			{
 				SegEnd = null;
@@ -136,23 +124,7 @@ namespace NodeController.Main.Tools.ToolModes {
 			}
 		}
 
-		// ============================================================
-		// NC30-style shift alignment
-		// ============================================================
 
-		/// <summary>
-		/// Computes and applies the shift value that aligns the
-		/// selected side's road edge flush with the hovered side's road edge.
-		///
-		/// Rather than mixing local-frame shift values (which are in different
-		/// coordinate directions for non-parallel roads), this uses a purely
-		/// geometric approach:
-		///   1. Find the source road's lateral direction from its corner positions.
-		///   2. Project (targetEdgeWorldPos - sourceEdgeWorldPos) onto that direction.
-		///   3. Add the result directly to the source shift.
-		/// This guarantees the source edge moves exactly to the target edge's lateral
-		/// position regardless of the angle between the two roads.
-		/// </summary>
 		private void ApplyAlign()
 		{
 			if (!m_selected.HasValue || !m_hovered.HasValue) return;
@@ -163,8 +135,6 @@ namespace NodeController.Main.Tools.ToolModes {
 			var segEntity = src.SegEnd.SegmentEntity;
 			if (!EntityManager.HasComponent<Game.Net.Curve>(segEntity)) return;
 
-			// Get the road's tangent and perp at this end — identical to
-			// NCUISystem.Handlers.GetSegmentDirs, which is what SetShift uses.
 			var bezier = EntityManager.GetComponentData<Game.Net.Curve>(segEntity).m_Bezier;
 			var tangent = src.SegEnd.IsStartNode
 				? math.normalizesafe(bezier.b - bezier.a)
@@ -172,37 +142,25 @@ namespace NodeController.Main.Tools.ToolModes {
 			tangent = math.normalizesafe(new float3(tangent.x, 0f, tangent.z));
 			var perp = new float3(-tangent.z, 0f, tangent.x);
 
-			// Current longitudinal offset (kept intact) and lateral shift.
 			var endpointDelta = src.SegEnd.EndpointDelta;
 			var currentOffset = math.dot(endpointDelta, tangent);
 			var currentShift  = math.dot(endpointDelta, perp);
 
-			// How far is the target edge from the source edge, along our perp axis?
 			var gapAlongPerp = math.dot(tgt.MarkerPosition - src.MarkerPosition, perp);
 			var newShift = math.clamp(
 				currentShift + gapAlongPerp,
 				NodeData.MinShift, NodeData.MaxShift);
 
-			// Apply exactly as NCUISystem.Handlers.SetShift does:
-			// keep the longitudinal component, replace the lateral component.
 			src.SegEnd.Endpoint = src.SegEnd.OriginalEndpoint
 				+ tangent * currentOffset + perp * newShift;
 			src.SegEnd.ControlPoint = src.SegEnd.OriginalControlPoint
 				+ perp * newShift;
-			src.SegEnd.Shift = newShift; // update display value for the panel
+			src.SegEnd.Shift = newShift;
 
 			Tool.WriteCurveAndMark(src.SegEnd);
 			Tool.PlayDragStartSound();
 		}
 
-		/// <summary>
-		/// Populates <see cref="m_targets"/> with selectable sides.
-		/// Phase 1 (no source): both sides of every segment end.
-		/// Phase 2 (source selected): the opposite side type of every
-		/// other segment end (left source → right targets, and vice
-		/// versa), plus the opposite-side corner at the far node of the
-		/// source segment (CS1 Individually parity).
-		/// </summary>
 		private void SelectTargets()
 		{
 			m_targets.Clear();
@@ -229,17 +187,10 @@ namespace NodeController.Main.Tools.ToolModes {
 				}
 			}
 
-			// CS1 parity: add far-node opposite-side corner of the source segment.
-			// If source is Left, the far-node target is the opposite spatial side
-			// (because left/right conventions flip at the other end of the segment).
 			if (IsSelected)
 				TryAddFarNodeTarget(m_selected.Value);
 		}
 
-		/// <summary>
-		/// If the source segment's far node has tracked EdgeGeometry, adds a
-		/// cross-node SideRef for it (opposite side of the source's side).
-		/// </summary>
 		private void TryAddFarNodeTarget(SideRef src)
 		{
 			var segEntity = src.SegEnd.SegmentEntity;
@@ -251,27 +202,20 @@ namespace NodeController.Main.Tools.ToolModes {
 
 			bool srcIsStart = src.SegEnd.NodeEntity == edge.m_Start;
 
-			// CS1 convention: the far-node target is the opposite side type.
 			var farSide = src.Side == SideType.Left ? SideType.Right : SideType.Left;
 
-			// Compute the far corner position using UpdateOverlayPositions' convention:
-			// - At a start node: LeftCorner = m_Start.m_Left.a, RightCorner = m_Start.m_Right.a
-			// - At an end node:  LeftCorner = m_End.m_Right.d,  RightCorner = m_End.m_Left.d
 			float3 farMarkerPos;
 			if (srcIsStart)
 			{
-				// Far node is the end node.
 				var farHalf = edgeGeo.m_End;
 				farMarkerPos = farSide == SideType.Left ? farHalf.m_Right.d : farHalf.m_Left.d;
 			}
 			else
 			{
-				// Far node is the start node.
 				var farHalf = edgeGeo.m_Start;
 				farMarkerPos = farSide == SideType.Left ? farHalf.m_Left.a : farHalf.m_Right.a;
 			}
 
-			// Use the far SegmentEndData's shift if that node is already tracked.
 			float farShift = 0f;
 			var farSegEnd = Manager.GetOpposingSegmentEnd(src.SegEnd);
 			if (farSegEnd != null) farShift = farSegEnd.Shift;
@@ -299,7 +243,6 @@ namespace NodeController.Main.Tools.ToolModes {
 
 			var width = SegmentEndData.CenterRadius * 2f;
 
-			// Segment contours
 			for (int i = 0; i < segEnds.Count; i++)
 			{
 				var edgeColor = Colors.GetOverlayColor(i);
@@ -307,7 +250,6 @@ namespace NodeController.Main.Tools.ToolModes {
 					new OverlayData { Color = (Color)edgeColor });
 			}
 
-			// Target side circles: green
 			var green = new Color(0.2f, 1f, 0.2f, 0.9f);
 			foreach (var target in m_targets)
 			{
@@ -316,7 +258,6 @@ namespace NodeController.Main.Tools.ToolModes {
 					new float2(0f, 1f), target.MarkerPosition, width);
 			}
 
-			// Hovered side: cyan + preview line from source
 			if (IsHovered)
 			{
 				var cyan = new Color(0f, 0.9f, 1f, 1f);
@@ -335,7 +276,6 @@ namespace NodeController.Main.Tools.ToolModes {
 				}
 			}
 
-			// Selected side: purple
 			if (IsSelected)
 			{
 				var purple = (Color)Colors.Purple;

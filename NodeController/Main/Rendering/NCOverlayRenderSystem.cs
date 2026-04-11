@@ -1,4 +1,4 @@
-namespace NodeController.Main.Rendering {
+﻿namespace NodeController.Main.Rendering {
 	using Game.Rendering;
 	using Game.Tools;
 	using Game;
@@ -12,20 +12,14 @@ namespace NodeController.Main.Rendering {
 	using NodeController.Domain.Common;
 	using NodeController.Extensions;
 	using NodeController.Main.Tools;
-
-	/// <summary>
-	/// Centralized overlay rendering system (NT pattern).
-	/// Tool modes enqueue draw commands via convenience methods;
-	/// Burst jobs flush them to the game's OverlayRenderSystem.Buffer.
-	/// </summary>
+	
 	public partial class NCOverlayRenderSystem : GameSystemBase
 	{
 		private OverlayRenderSystem m_OverlayRenderSystem;
 		private NodeControllerTool m_Tool;
 		private ToolSystem m_ToolSystem;
 
-		// Command queues (written by tool modes on main thread,
-		// read by Burst jobs)
+		
 		public NativeList<CurveDrawCommand> CurveCommands;
 		public NativeList<CircleDrawCommand> CircleCommands;
 		public NativeList<LineDrawCommand> LineCommands;
@@ -57,7 +51,6 @@ namespace NodeController.Main.Rendering {
 			DashedLineCommands = new NativeList<DashedLineDrawCommand>(
 				16, Allocator.Persistent);
 
-			// Only run when our tool is active
 			m_ToolSystem.EventToolChanged += OnToolChanged;
 			Enabled = false;
 
@@ -71,6 +64,7 @@ namespace NodeController.Main.Rendering {
 
 		protected override void OnDestroy()
 		{
+			CompleteDependency();
 			if (m_ToolSystem != null)
 				m_ToolSystem.EventToolChanged -= OnToolChanged;
 			if (CurveCommands.IsCreated) CurveCommands.Dispose();
@@ -83,10 +77,14 @@ namespace NodeController.Main.Rendering {
 
 		protected override void OnUpdate()
 		{
-			// Let the active tool mode enqueue its draw commands
+			CurveCommands.Clear();
+			CircleCommands.Clear();
+			LineCommands.Clear();
+			DashedCurveCommands.Clear();
+			DashedLineCommands.Clear();
+
 			m_Tool.EnqueueOverlays(this);
 
-			// Nothing to draw
 			if (CurveCommands.Length == 0
 				&& CircleCommands.Length == 0
 				&& LineCommands.Length == 0
@@ -94,39 +92,40 @@ namespace NodeController.Main.Rendering {
 				&& DashedLineCommands.Length == 0)
 				return;
 
-			// Get the game's overlay buffer; combine its dependency with the
-			// system's incoming Dependency so we don't race with prior writers.
-			// NT pattern: never call .Complete() here — chain handles instead.
+			
 			var buffer = m_OverlayRenderSystem.GetBuffer(out var bufferDep);
 			var startDep = JobHandle.CombineDependencies(Dependency, bufferDep);
 
-			// Schedule Burst jobs to flush commands.
-			// Sequential chain because the buffer is not thread-safe for
-			// parallel writes. Use ScheduleByRef to avoid boxing the job struct.
+			var curveArray        = CurveCommands.ToArray(Allocator.TempJob);
+			var circleArray       = CircleCommands.ToArray(Allocator.TempJob);
+			var lineArray         = LineCommands.ToArray(Allocator.TempJob);
+			var dashedCurveArray  = DashedCurveCommands.ToArray(Allocator.TempJob);
+			var dashedLineArray   = DashedLineCommands.ToArray(Allocator.TempJob);
+
 			var curveJob = new FlushCurvesJob
 			{
 				Buffer = buffer,
-				Commands = CurveCommands.AsArray()
+				Commands = curveArray
 			};
 			var circleJob = new FlushCirclesJob
 			{
 				Buffer = buffer,
-				Commands = CircleCommands.AsArray()
+				Commands = circleArray
 			};
 			var lineJob = new FlushLinesJob
 			{
 				Buffer = buffer,
-				Commands = LineCommands.AsArray()
+				Commands = lineArray
 			};
 			var dashedCurveJob = new FlushDashedCurvesJob
 			{
 				Buffer = buffer,
-				Commands = DashedCurveCommands.AsArray()
+				Commands = dashedCurveArray
 			};
 			var dashedLineJob = new FlushDashedLinesJob
 			{
 				Buffer = buffer,
-				Commands = DashedLineCommands.AsArray()
+				Commands = dashedLineArray
 			};
 
 			var h1 = curveJob.ScheduleByRef(startDep);
@@ -135,24 +134,17 @@ namespace NodeController.Main.Rendering {
 			var h4 = dashedCurveJob.ScheduleByRef(h3);
 			var h5 = dashedLineJob.ScheduleByRef(h4);
 
+			curveArray.Dispose(h5);
+			circleArray.Dispose(h5);
+			lineArray.Dispose(h5);
+			dashedCurveArray.Dispose(h5);
+			dashedLineArray.Dispose(h5);
+
 			m_OverlayRenderSystem.AddBufferWriter(h5);
 			Dependency = h5;
-
-			// Clear for next frame
-			CurveCommands.Clear();
-			CircleCommands.Clear();
-			LineCommands.Clear();
-			DashedCurveCommands.Clear();
-			DashedLineCommands.Clear();
 		}
 
-		// =============================================================
-		// Convenience methods — match OverlayRenderSystem.Buffer API
-		// =============================================================
-
-		/// <summary>
-		/// Full DrawCurve matching the native buffer signature.
-		/// </summary>
+		
 		public void DrawCurve(
 			Color outlineColor, Color fillColor,
 			float outlineWidth, OverlayRenderSystem.StyleFlags style,
@@ -170,18 +162,14 @@ namespace NodeController.Main.Rendering {
 			});
 		}
 
-		/// <summary>
-		/// Simplified DrawCurve (solid color, no fill).
-		/// </summary>
+		
 		public void DrawCurve(
 			Color color, Bezier4x3 curve, float width, float2 roundness)
 		{
 			DrawCurve(color, color, 0f, 0, curve, width, roundness);
 		}
 
-		/// <summary>
-		/// Full DrawCircle matching the native buffer signature.
-		/// </summary>
+		
 		public void DrawCircle(
 			Color outlineColor, Color fillColor,
 			float outlineWidth, OverlayRenderSystem.StyleFlags style,
@@ -199,9 +187,7 @@ namespace NodeController.Main.Rendering {
 			});
 		}
 
-		/// <summary>
-		/// Simplified DrawCircle (solid filled).
-		/// </summary>
+		
 		public void DrawCircle(
 			Color color, float3 position, float diameter)
 		{
@@ -209,9 +195,7 @@ namespace NodeController.Main.Rendering {
 				new float2(0f, 1f), position, diameter);
 		}
 
-		/// <summary>
-		/// Full DrawLine matching the native buffer signature.
-		/// </summary>
+		
 		public void DrawLine(
 			Color outlineColor, Color fillColor,
 			float outlineWidth, OverlayRenderSystem.StyleFlags style,
@@ -229,18 +213,14 @@ namespace NodeController.Main.Rendering {
 			});
 		}
 
-		/// <summary>
-		/// Simplified DrawLine (solid color).
-		/// </summary>
+		
 		public void DrawLine(
 			Color color, Line3.Segment line, float width)
 		{
 			DrawLine(color, color, 0f, 0, line, width, 1f);
 		}
 
-		/// <summary>
-		/// Draw a dashed curve overlay (NT pattern).
-		/// </summary>
+		
 		public void DrawDashedCurve(
 			Color outlineColor, Color fillColor,
 			float outlineWidth, OverlayRenderSystem.StyleFlags style,
@@ -260,9 +240,7 @@ namespace NodeController.Main.Rendering {
 			});
 		}
 
-		/// <summary>
-		/// Simplified dashed curve (solid color, default dash).
-		/// </summary>
+		
 		public void DrawDashedCurve(
 			Color color, Bezier4x3 curve, float width,
 			float dashLength = 1f, float gapLength = 0.5f)
@@ -271,9 +249,7 @@ namespace NodeController.Main.Rendering {
 				curve, width, dashLength, gapLength);
 		}
 
-		/// <summary>
-		/// Draw a dashed line overlay (NT pattern).
-		/// </summary>
+		
 		public void DrawDashedLine(
 			Color outlineColor, Color fillColor,
 			float outlineWidth, OverlayRenderSystem.StyleFlags style,
@@ -293,9 +269,7 @@ namespace NodeController.Main.Rendering {
 			});
 		}
 
-		/// <summary>
-		/// Simplified dashed line (solid color, default dash).
-		/// </summary>
+		
 		public void DrawDashedLine(
 			Color color, Line3.Segment line, float width,
 			float dashLength = 1f, float gapLength = 0.5f)
@@ -304,34 +278,24 @@ namespace NodeController.Main.Rendering {
 				line, width, dashLength, gapLength);
 		}
 
-		// =============================================================
-		// Higher-level convenience (matching RenderExtension)
-		// =============================================================
-
+		
 		private static readonly float DefaultWidth = 0.2f;
 
-		/// <summary>
-		/// RenderBezier — matches RenderExtension.RenderBezier.
-		/// </summary>
+		
 		public void RenderBezier(
 			Bezier4x3 bezier, Extensions.OverlayData data)
 		{
 			var color = data.Color ?? (Color)Colors.White;
 			var width = data.Width ?? DefaultWidth;
 
-			var cutValue = width / 2f;
-			var startCut = data.CutStart == true ? cutValue : 0f;
-			var endCut = data.CutEnd == true ? cutValue : 0f;
 			var roundness = new float2(
-				startCut > 0f ? 1f : 0f,
-				endCut > 0f ? 1f : 0f);
+				data.CutStart == true ? 1f : 0f,
+				data.CutEnd == true ? 1f : 0f);
 
 			DrawCurve(color, bezier, width, roundness);
 		}
 
-		/// <summary>
-		/// RenderCircle — matches RenderExtension.RenderCircle.
-		/// </summary>
+		
 		public void RenderCircle(
 			float3 position, Extensions.OverlayData data)
 		{
@@ -340,9 +304,7 @@ namespace NodeController.Main.Rendering {
 			DrawCircle(color, position, diameter);
 		}
 
-		/// <summary>
-		/// RenderCircle with inner/outer — matches RenderExtension.
-		/// </summary>
+		
 		public void RenderCircle(
 			float3 position, Extensions.OverlayData data,
 			float from, float to)
@@ -359,10 +321,7 @@ namespace NodeController.Main.Rendering {
 			while (data.Width > to);
 		}
 
-		// =============================================================
-		// Burst jobs
-		// =============================================================
-
+		
 		[BurstCompile]
 		private struct FlushCurvesJob : IJob
 		{
