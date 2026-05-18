@@ -1,5 +1,8 @@
-﻿namespace NodeController.Domain.Common {
+﻿using Colossal.Mathematics;
+
+namespace NodeController.Domain.Common {
 	using System;
+	using System.Linq;
 	using Game.Rendering;
 	using Unity.Mathematics;
 	using UnityEngine;
@@ -80,7 +83,7 @@
 			public DataStruct(SegmentSide segmentSide)
 			{
 				this.segmentSide = segmentSide;
-				rawTrajectory = new CombinedTrajectory(
+					rawTrajectory = new CombinedTrajectory(
 					new StraightTrajectory(float3.zero, float3.zero));
 
 				minT = 0f;
@@ -146,7 +149,6 @@
 
 		private DataStruct final;
 		private DataStruct temp;
-
 
 		public CombinedTrajectory RawTrajectory => temp.rawTrajectory;
 		public ITrajectory MainTrajectory => temp.rawTrajectory[1];
@@ -251,7 +253,6 @@
 		{
 			temp.Set(trajectory);
 		}
-
 
 		public void CalculateMain()
 		{
@@ -526,40 +527,60 @@
 			NCOverlayRenderSystem renderer,
 			OverlayData dataAllow, OverlayData dataForbidden, OverlayData dataDefault)
 		{
-			var deltaT = final.rawTrajectory.Length > 0f
-				? 0.2f / final.rawTrajectory.Length
-				: 0f;
+			// Always use the live trajectory so the guide aligns with the current contour crossbar.
+			var traj  = final.rawTrajectory;
+			var mainT = final.mainT;
+			var minT  = final.minT;
+			var defT  = final.defaultT;
 
-			if (final.minT == 0f)
+			if (traj.IsZero) return;
+
+			// Guide extends backward from the node corner into the extension region,
+			// showing how far the offset has pulled the node back from the road.
+			var offsetValue = SegmentData.OffsetValue;
+			var rawT = traj.Travel(0f, Mathf.Max(0f, AdditionalLength - offsetValue));
+
+			// rawT is in the extension (< mainT). Render from rawT toward the node corner.
+			var endT = mainT;
+			if (endT <= rawT) return;
+
+			var deltaT = traj.Length > 0f ? 0.2f / traj.Length : 0f;
+
+			if (minT <= rawT)
 			{
-				if (final.rawT >= deltaT)
-				{
-					var cut = final.rawTrajectory.Cut(0f, final.rawT);
-					renderer.RenderBezier(cut.ToBezier(), dataAllow);
-				}
+				// No forbidden zone in range — all allowed.
+				if (endT - rawT >= deltaT)
+					RenderTrajectory(renderer, traj.Cut(rawT, endT), dataAllow);
 			}
 			else
 			{
 				dataForbidden.CutEnd = true;
 				dataAllow.CutStart = true;
 
-				var t = Math.Min(final.rawT, final.minT);
-				if (t >= final.DeltaT)
-				{
-					var cutForbidden = final.rawTrajectory.Cut(0f, t);
-					renderer.RenderBezier(cutForbidden.ToBezier(), dataForbidden);
-				}
+				var t = Math.Min(endT, minT);
+				if (t - rawT >= deltaT)
+					RenderTrajectory(renderer, traj.Cut(rawT, t), dataForbidden);
 
-				if (final.rawT - final.minT >= deltaT)
-				{
-					var cutAllow = final.rawTrajectory.Cut(final.minT, final.rawT);
-					renderer.RenderBezier(cutAllow.ToBezier(), dataAllow);
-				}
+				if (endT - minT >= deltaT)
+					RenderTrajectory(renderer, traj.Cut(minT, endT), dataAllow);
 			}
 
 			dataDefault.Color ??= (UnityEngine.Color)Colors.Purple;
-			renderer.RenderCircle(
-				final.rawTrajectory.Position(final.defaultT), dataDefault);
+			renderer.RenderCircle(traj.Position(defT), dataDefault);
+		}
+
+		private static void RenderTrajectory(
+			NCOverlayRenderSystem renderer, ITrajectory trajectory, OverlayData data)
+		{
+			if (trajectory is CombinedTrajectory combined)
+			{
+				for (var i = 0; i < combined.Count; i++)
+					renderer.RenderBezier(combined[i].ToBezier(), data);
+			}
+			else
+			{
+				renderer.RenderBezier(trajectory.ToBezier(), data);
+			}
 		}
 
 		public void Render(

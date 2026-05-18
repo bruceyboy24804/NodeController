@@ -8,6 +8,16 @@
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.EnableMouseRotation]": "Enable Mouse Rotation",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.EnableMouseRotation]": "When off, rotation rings can only be adjusted with arrow keys",
 
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.StraightenMode]": "Straighten Mode",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.StraightenMode]": "How the target angle is interpreted when straightening segment ends",
+	"Options.NodeController.NodeController.Mod.STRAIGHTENMODE[RoadDirection]": "Road Direction",
+	"Options.NodeController.NodeController.Mod.STRAIGHTENMODE[NodeAngle]": "Node Angle",
+	
+	
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.StraightenAngle]": "Straighten Angle",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.StraightenAngle]": "Target rotation offset in degrees applied when straightening (0 = perpendicular cut)",
+
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.ToggleToolBinding]": "Toggle Node Controller Tool",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ToggleToolBinding]": "Activates or deactivates the Node Controller tool",
 
@@ -25,6 +35,9 @@
 
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset Key Bindings",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset all key bindings to defaults",
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "Remove All Saved Data",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "Removes all NodeController-saved modifications from the current save. Use this to reset the city to vanilla geometry.",
+	"Options.WARNING[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "This will permanently remove all Node Controller modifications from the current save. This cannot be undone.",
 
 	"Options.INPUT_MAP[NodeController.NodeController.Mod]": "Node Controller",
 
@@ -82,9 +95,11 @@
 
 	"Tooltip.LABEL[NodeController.Panel.Underground]": "Toggle underground view",
 	"Tooltip.LABEL[NodeController.Panel.Reset]": "Reset node to vanilla defaults",
+	"Tooltip.LABEL[NodeController.Panel.KeepDefault]": "Reset offset to default positions",
 	"Tooltip.LABEL[NodeController.Panel.MakeStraight]": "Make the ends of each road straight",
 	"Tooltip.LABEL[NodeController.Panel.CrosswalkToggleAll]": "Toggle all crosswalks off / auto",
 	"Tooltip.LABEL[NodeController.Panel.CrosswalkCycle]": "Click to cycle: Auto → On → Off",
+	
 	
 	"NodeController.TYPE[NodeController.Middle]": "Middle",
 	"NodeController.TYPE[NodeController.Bend]": "Bend",
@@ -105,8 +120,11 @@
 	"NodeController.Parameters[NodeController.Offset]": "Offset",
 	"NodeController.Parameters[NodeController.Shift]": "Shift",
 	"NodeController.Parameters[NodeController.Rotate]": "Rotate",
+	"NodeController.Parameters[NodeController.Height]": "Height",
 	"NodeController.Parameters[NodeController.Stretch]": "Stretch",
 	"NodeController.Parameters[NodeController.Crosswalk]": "Crosswalk",
 	
-	"NodeController.Column[NodeController.All]": "All"
+	"NodeController.Column[NodeController.All]": "All",
+	"NodeController.Row[NodeController.Type]": "Type",
+	"NodeController.Row[NodeController.Mode]": "Mode"
 }

@@ -83,9 +83,12 @@ namespace NodeController.Main.Helpers {
 			return originalEcsSnapshots[nodeEntity];
 		}
 
+		public bool HasNodeInMemory(Entity nodeEntity) => nodeDataMap.ContainsKey(nodeEntity);
+
 		public bool IsModified(Entity nodeEntity)
 		{
-			return nodeDataMap.ContainsKey(nodeEntity);
+			return nodeDataMap.ContainsKey(nodeEntity)
+			    || entityManager.HasComponent<NC_NodeData>(nodeEntity);
 		}
 
 		public List<SegmentEndData> GetSegmentEnds(Entity nodeEntity)
@@ -151,6 +154,7 @@ namespace NodeController.Main.Helpers {
 			nodeData.IsTwoRoads = edgeCount == 2 && hasRoad;
 			nodeData.IsJunction = edgeCount >= 3;
 			nodeData.HasRoad = hasRoad;
+			nodeData.HasCrosswalk = hasCrosswalk;
 			nodeData.AllowSetMainRoad = edgeCount >= 3;
 
 			bool isBend = false;
@@ -160,8 +164,8 @@ namespace NodeController.Main.Helpers {
 			}
 			nodeData.IsBendNode = isBend;
 
-			nodeData.StyleType = DetectNodeStyleType(
-				edgeCount, isRoundabout, hasRoad, isBend, hasCrosswalk);
+			nodeData.SetStyleTypeDirect(DetectNodeStyleType(
+				edgeCount, isRoundabout, hasRoad, isBend, hasCrosswalk));
 
 			return nodeData;
 		}
@@ -313,23 +317,34 @@ namespace NodeController.Main.Helpers {
 
 			if (!segEnd.HasBaseline)
 			{
-				float3 ecsEndpoint, ecsControlPoint;
-				if (isStartEnd)
+				// Current (possibly modified) ECS values
+				float3 ecsEndpoint     = isStartEnd ? curve.a : curve.d;
+				float3 ecsControlPoint = isStartEnd ? curve.b : curve.c;
+
+				// Use the original snapshot bezier for the baseline so that
+				// re-selecting a previously-modified node still reports the
+				// correct offset/shift/rotate in the UI instead of showing 0.
+				float3 origEndpoint     = ecsEndpoint;
+				float3 origControlPoint = ecsControlPoint;
+				if (originalEcsSnapshots.TryGetValue(segEnd.NodeEntity, out var snapshot))
 				{
-					ecsEndpoint = curve.a;
-					ecsControlPoint = curve.b;
-				}
-				else
-				{
-					ecsEndpoint = curve.d;
-					ecsControlPoint = curve.c;
+					foreach (var edgeSnap in snapshot.Edges)
+					{
+						if (edgeSnap.EdgeEntity == segEnd.SegmentEntity)
+						{
+							var snapBezier = edgeSnap.Curve.m_Bezier;
+							origEndpoint     = isStartEnd ? snapBezier.a : snapBezier.d;
+							origControlPoint = isStartEnd ? snapBezier.b : snapBezier.c;
+							break;
+						}
+					}
 				}
 
-				segEnd.OriginalEndpoint = ecsEndpoint;
-				segEnd.OriginalControlPoint = ecsControlPoint;
-				segEnd.Endpoint = ecsEndpoint;
+				segEnd.OriginalEndpoint     = origEndpoint;
+				segEnd.OriginalControlPoint = origControlPoint;
+				segEnd.Endpoint     = ecsEndpoint;
 				segEnd.ControlPoint = ecsControlPoint;
-				segEnd.HasBaseline = true;
+				segEnd.HasBaseline  = true;
 			}
 
 			if (entityManager.HasComponent<EdgeGeometry>(segEnd.SegmentEntity))
@@ -349,6 +364,21 @@ namespace NodeController.Main.Helpers {
 				{
 					leftCurve = MathUtils.Invert(half.m_Right);
 					rightCurve = MathUtils.Invert(half.m_Left);
+				}
+
+				// If OriginalEndpoint differs from the ECS endpoint (e.g. after
+				// save/load where ECS already reflects prior NC modifications),
+				// shift the near-end control points of the side beziers back to the
+				// vanilla baseline so CalculateSegmentLimit computes the correct
+				// min-offset from scratch rather than treating the saved offset as 0.
+				var ecsEndpoint = (float3)(isStartEnd ? curve.a : curve.d);
+				var nearShift = segEnd.OriginalEndpoint - ecsEndpoint;
+				if (math.lengthsq(nearShift) > 0.0001f)
+				{
+					leftCurve.a  += nearShift;
+					leftCurve.b  += nearShift;
+					rightCurve.a += nearShift;
+					rightCurve.b += nearShift;
 				}
 
 				segEnd.LeftSide.SetTrajectory(new BezierTrajectory(leftCurve));
@@ -509,6 +539,217 @@ namespace NodeController.Main.Helpers {
 				var opposingEnd = GetOpposingSegmentEnd(segEnd);
 				if (opposingEnd != null)
 					SegmentEndData.AfterCalculateStatic(segEnd, opposingEnd);
+			}
+		}
+
+		// ─────────────────────────────────────────────────────────────────────
+		//  ECS persistence helpers
+		// ─────────────────────────────────────────────────────────────────────
+
+		/// <summary>
+		/// Writes the current in-memory node + segment-end state into
+		/// <see cref="NC_NodeData"/> / <see cref="NC_SegmentEndData"/> components
+		/// on <paramref name="nodeEntity"/> so they survive save/load.
+		/// Call on deselect and tool-stop.
+		/// </summary>
+		public void PersistNodeToECS(Entity nodeEntity)
+		{
+			if (nodeEntity == Entity.Null) return;
+			if (!entityManager.Exists(nodeEntity)) return;
+
+			var nodeData = GetOrCreateNodeData(nodeEntity);
+			var segEnds  = GetSegmentEnds(nodeEntity);
+
+			// ── NC_NodeData ──────────────────────────────────────────────────
+			var nd = new NC_NodeData
+			{
+				StyleType         = (int)nodeData.StyleType,
+				Shift             = nodeData.Shift,
+				HideNodeMarkings  = nodeData.HideNodeMarkings ? 1 : 0,
+				FirstMainSegment  = nodeData.FirstMainSegmentEnd?.SegmentEntity ?? Entity.Null,
+				SecondMainSegment = nodeData.SecondMainSegmentEnd?.SegmentEntity ?? Entity.Null,
+			};
+
+			if (entityManager.HasComponent<NC_NodeData>(nodeEntity))
+				entityManager.SetComponentData(nodeEntity, nd);
+			else
+				entityManager.AddComponentData(nodeEntity, nd);
+
+			// ── NC_SegmentEndData buffer ─────────────────────────────────────
+			DynamicBuffer<NC_SegmentEndData> buffer;
+			if (entityManager.HasBuffer<NC_SegmentEndData>(nodeEntity))
+			{
+				buffer = entityManager.GetBuffer<NC_SegmentEndData>(nodeEntity);
+				buffer.Clear();
+			}
+			else
+			{
+				buffer = entityManager.AddBuffer<NC_SegmentEndData>(nodeEntity);
+			}
+
+			if (segEnds != null)
+			{
+				foreach (var seg in segEnds)
+				{
+					var left  = seg.LeftSide;
+					var right = seg.RightSide;
+					buffer.Add(new NC_SegmentEndData
+					{
+						SegmentEntity    = seg.SegmentEntity,
+						Mode             = (int)seg.Mode,
+						CrosswalkMode    = (int)seg.CrosswalkMode,
+						Offset           = seg.RawOffsetValue,
+						Rotate           = seg.RawRotateValue,
+						Slope            = seg.RawSlopeValue,
+						Twist            = seg.RawTwistValue,
+						Shift            = seg.RawShiftValue,
+						Stretch          = seg.RawStretchValue,
+						DeltaHeight      = seg.DeltaHeight,
+						NoMarkings       = NC_SegmentEndData.Encode(seg.NoMarkings),
+						Collision        = NC_SegmentEndData.Encode(seg.CollisionRaw),
+						FollowSlope      = NC_SegmentEndData.Encode(seg.FollowSlopeRaw),
+						ForceNodeLess    = seg.ForceNodeLess ? 1 : 0,
+						KeepDefaults     = seg.KeepDefaults ? 1 : 0,
+						FlushMedian      = seg.FlushMedian ? 1 : 0,
+						ForceStraightEnd = seg.ForceStraightEnd ? 1 : 0,
+						LeftPosDelta     = left?.PosDelta ?? UnityEngine.Vector3.zero,
+						RightPosDelta    = right?.PosDelta ?? UnityEngine.Vector3.zero,
+						LeftDirDelta     = left?.DirDelta ?? UnityEngine.Vector3.zero,
+						RightDirDelta    = right?.DirDelta ?? UnityEngine.Vector3.zero,
+						LeftFlatEnd          = (left?.FlatEnd == true) ? 1 : 0,
+						RightFlatEnd         = (right?.FlatEnd == true) ? 1 : 0,
+						OriginalEndpoint     = seg.OriginalEndpoint,
+						OriginalControlPoint = seg.OriginalControlPoint,
+					});
+				}
+			}
+		}
+
+		/// <summary>
+		/// Reads <see cref="NC_NodeData"/> / <see cref="NC_SegmentEndData"/> from
+		/// <paramref name="nodeEntity"/> and applies the stored values to the
+		/// in-memory <see cref="NodeData"/> and <see cref="SegmentEndData"/> objects.
+		/// Call AFTER <c>InitializeSegmentEnd</c> (baselines must be set first)
+		/// and BEFORE <c>RecalculateNode</c>.
+		/// </summary>
+		public void TryLoadNodeFromECS(Entity nodeEntity)
+		{
+			if (nodeEntity == Entity.Null) return;
+			if (!entityManager.Exists(nodeEntity)) return;
+
+			// ── NC_NodeData ──────────────────────────────────────────────────
+			if (entityManager.HasComponent<NC_NodeData>(nodeEntity))
+			{
+				var nd       = entityManager.GetComponentData<NC_NodeData>(nodeEntity);
+				var nodeData = GetOrCreateNodeData(nodeEntity);
+
+				nodeData.SetStyleTypeDirect((NodeStyleType)nd.StyleType);
+				nodeData.Shift            = nd.Shift;
+				nodeData.HideNodeMarkings = nd.HideNodeMarkings != 0;
+			}
+
+			// ── NC_SegmentEndData buffer ─────────────────────────────────────
+			if (!entityManager.HasBuffer<NC_SegmentEndData>(nodeEntity)) return;
+			var segEnds = GetSegmentEnds(nodeEntity);
+			if (segEnds == null) return;
+
+			var buffer = entityManager.GetBuffer<NC_SegmentEndData>(nodeEntity, isReadOnly: true);
+			for (int i = 0; i < buffer.Length; i++)
+			{
+				var stored = buffer[i];
+				SegmentEndData seg = null;
+				foreach (var s in segEnds)
+				{
+					if (s.SegmentEntity == stored.SegmentEntity) { seg = s; break; }
+				}
+				if (seg == null) continue;
+
+				seg.Mode             = (Domain.Common.Mode)stored.Mode;
+				seg.CrosswalkMode    = (Domain.Common.CrosswalkMode)stored.CrosswalkMode;
+				seg.RawOffsetValue   = stored.Offset;
+				seg.RawRotateValue   = stored.Rotate;
+				seg.RawSlopeValue    = stored.Slope;
+				seg.RawTwistValue    = stored.Twist;
+				seg.RawShiftValue    = stored.Shift;
+				seg.RawStretchValue  = stored.Stretch;
+				seg.NoMarkings       = NC_SegmentEndData.DecodeBool(stored.NoMarkings);
+				seg.CollisionRaw     = NC_SegmentEndData.DecodeBool(stored.Collision);
+				seg.FollowSlopeRaw   = NC_SegmentEndData.DecodeBool(stored.FollowSlope);
+				seg.ForceNodeLess    = stored.ForceNodeLess != 0;
+				seg.KeepDefaults     = stored.KeepDefaults != 0;
+				seg.FlushMedian      = stored.FlushMedian != 0;
+				seg.ForceStraightEnd = stored.ForceStraightEnd != 0;
+
+				// Restore original baseline endpoints so RecalculateNode computes
+				// correct limits even when the ECS curve reflects prior modifications.
+				if (math.lengthsq(stored.OriginalEndpoint) > 0f)
+				{
+					seg.OriginalEndpoint     = stored.OriginalEndpoint;
+					seg.OriginalControlPoint = stored.OriginalControlPoint;
+
+					// Recompute RawSegmentBezier so OffsetT calculations use the
+					// correct original-endpoint baseline (not the post-modification one).
+					var curve = GetSegmentCurve(seg.SegmentEntity);
+					bool isStart = IsStartEnd(seg.SegmentEntity, seg.NodeEntity);
+					Colossal.Mathematics.Bezier4x3 rawBezier = isStart ? curve : MathUtils.Invert(curve);
+					rawBezier.a = seg.OriginalEndpoint;
+					rawBezier.b = seg.OriginalControlPoint;
+					seg.RawSegmentBezier = new Domain.Common.BezierTrajectory(rawBezier);
+
+					// Mark baseline as set so that InitializeSegmentEnd in RecalculateNode
+					// does NOT overwrite OriginalEndpoint with the (wrong) snapshot value.
+					// Also populate Endpoint/ControlPoint from ECS (the current modified state).
+					seg.Endpoint     = isStart ? curve.a : curve.d;
+					seg.ControlPoint = isStart ? curve.b : curve.c;
+					seg.HasBaseline  = true;
+
+					// Patch originalEcsSnapshots so that "reset to vanilla" restores
+					// the true pre-NC curve, not the already-modified one captured by
+					// CaptureOriginalEcs (which ran before TryLoadNodeFromECS).
+					if (originalEcsSnapshots.TryGetValue(nodeEntity, out var origSnapshot))
+					{
+						var edges = origSnapshot.Edges;
+						for (int j = 0; j < edges.Count; j++)
+						{
+							if (edges[j].EdgeEntity != seg.SegmentEntity) continue;
+							var edgeSnap = edges[j];
+							if (isStart)
+							{
+								edgeSnap.Curve.m_Bezier.a = seg.OriginalEndpoint;
+								edgeSnap.Curve.m_Bezier.b = seg.OriginalControlPoint;
+							}
+							else
+							{
+								edgeSnap.Curve.m_Bezier.d = seg.OriginalEndpoint;
+								edgeSnap.Curve.m_Bezier.c = seg.OriginalControlPoint;
+							}
+							edges[j] = edgeSnap;
+							break;
+						}
+					}
+				}
+
+				if (seg.LeftSide != null)
+				{
+					seg.LeftSide.PosDelta  = stored.LeftPosDelta;
+					seg.LeftSide.DirDelta  = stored.LeftDirDelta;
+					seg.LeftSide.FlatEnd   = stored.LeftFlatEnd != 0;
+				}
+				if (seg.RightSide != null)
+				{
+					seg.RightSide.PosDelta = stored.RightPosDelta;
+					seg.RightSide.DirDelta = stored.RightDirDelta;
+					seg.RightSide.FlatEnd  = stored.RightFlatEnd != 0;
+				}
+
+				// Restore main-road assignment if this segment matches either stored entity
+				if (!entityManager.HasComponent<NC_NodeData>(nodeEntity)) continue;
+				var nd       = entityManager.GetComponentData<NC_NodeData>(nodeEntity);
+				var nodeData = GetOrCreateNodeData(nodeEntity);
+				if (seg.SegmentEntity == nd.FirstMainSegment)
+					nodeData.FirstMainSegmentEnd = seg;
+				else if (seg.SegmentEntity == nd.SecondMainSegment)
+					nodeData.SecondMainSegmentEnd = seg;
 			}
 		}
 	}

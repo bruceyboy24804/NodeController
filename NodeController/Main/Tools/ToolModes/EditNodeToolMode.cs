@@ -55,6 +55,19 @@ namespace NodeController.Main.Tools.ToolModes {
 			HoverCornerCircle = null;
 		}
 
+		private static UnityEngine.Color HueCycleColor(float time, float speed = 1f)
+		{
+			float hue = UnityEngine.Mathf.Repeat(time * speed, 1f);
+			return UnityEngine.Color.HSVToRGB(hue, 1f, 1f);
+		}
+
+		private static UnityEngine.Color HoverOverlayColor()
+		{
+			var now = System.DateTime.Now;
+			var t = System.Math.Abs((now.Second % 2) * 1000 + now.Millisecond - 1000) / 1000f;
+			return UnityEngine.Color.Lerp((Color)Colors.Green, (Color)Colors.Orange, t);
+		}
+
 
 		private void SpawnHandles()
 		{
@@ -309,9 +322,14 @@ namespace NodeController.Main.Tools.ToolModes {
 
 				var segColor = (Color)Colors.GetOverlayColor(i);
 
+				var hovIdx = Tool.HoveredSegmentIndex;
+				var isHoverContour = hovIdx == -1 || hovIdx == i; // -1=all rows, i=this segment
+				var contourColor = isHoverContour && hovIdx != -2
+					? HoverOverlayColor()
+					: (Color)Colors.Green;
 				var contourData = new OverlayData
 				{
-					Color = (Color)Colors.Green,
+					Color = contourColor,
 					Width = 0.3f
 				};
 
@@ -334,14 +352,14 @@ namespace NodeController.Main.Tools.ToolModes {
 					var leftCornerColor = segEnd == HoverCornerCenter
 					                      && HoverCorner == SideType.Left
 						? (Color)Colors.Hover : (Color)Colors.Yellow;
-					renderer.DrawCircle(leftCornerColor, leftCornerColor, 0f, 0,
+					renderer.DrawLateCircle(leftCornerColor, leftCornerColor, 0f, 0,
 						new float2(0f, 1f), segEnd.LeftCornerPos,
 						SegmentEndData.CornerCenterRadius * 2f);
 					
 					var rightCornerColor = segEnd == HoverCornerCenter
 					                       && HoverCorner == SideType.Right
 						? (Color)Colors.Hover : (Color)Colors.Yellow;
-					renderer.DrawCircle(rightCornerColor, rightCornerColor, 0f, 0,
+					renderer.DrawLateCircle(rightCornerColor, rightCornerColor, 0f, 0,
 						new float2(0f, 1f), segEnd.RightCornerPos,
 						SegmentEndData.CornerCenterRadius * 2f);
 				}
@@ -353,7 +371,7 @@ namespace NodeController.Main.Tools.ToolModes {
 						&& HoverCorner == SideType.Left
 						? (Color)Colors.Hover : (Color)Colors.Yellow;
 					var transparent = new Color(0f, 0f, 0f, 0f);
-					renderer.DrawCircle(leftRingColor, transparent,
+					renderer.DrawLateCircle(leftRingColor, transparent,
 						SegmentEndData.CornerCircleRadius * 0.3f, 0,
 						new float2(0f, 1f), segEnd.LeftCornerPos,
 						SegmentEndData.CornerCircleRadius * 2f);
@@ -361,7 +379,7 @@ namespace NodeController.Main.Tools.ToolModes {
 					var rightRingColor = segEnd == HoverCornerCircle
 						&& HoverCorner == SideType.Right
 						? (Color)Colors.Hover : (Color)Colors.Yellow;
-					renderer.DrawCircle(rightRingColor, transparent,
+					renderer.DrawLateCircle(rightRingColor, transparent,
 						SegmentEndData.CornerCircleRadius * 0.3f, 0,
 						new float2(0f, 1f), segEnd.RightCornerPos,
 						SegmentEndData.CornerCircleRadius * 2f);

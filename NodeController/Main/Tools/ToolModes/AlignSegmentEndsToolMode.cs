@@ -247,14 +247,14 @@
 			{
 				var edgeColor = Colors.GetOverlayColor(i);
 				segEnds[i].RenderContour(renderer,
-					new OverlayData { Color = (Color)edgeColor });
+					new OverlayData { Color = (Color)edgeColor }, fullCrossbar: true);
 			}
 
 			var green = new Color(0.2f, 1f, 0.2f, 0.9f);
 			foreach (var target in m_targets)
 			{
 				if (IsHovered && m_hovered.Value.SameAs(target)) continue;
-				renderer.DrawCircle(green, green, 0f, 0,
+				renderer.DrawLateCircle(green, green, 0f, 0,
 					new float2(0f, 1f), target.MarkerPosition, width);
 			}
 
@@ -262,7 +262,7 @@
 			{
 				var cyan = new Color(0f, 0.9f, 1f, 1f);
 				var hoverPos = m_hovered.Value.MarkerPosition;
-				renderer.DrawCircle(cyan, cyan, 0f, 0,
+				renderer.DrawLateCircle(cyan, cyan, 0f, 0,
 					new float2(0f, 1f), hoverPos, width * 1.3f);
 
 				if (IsSelected)

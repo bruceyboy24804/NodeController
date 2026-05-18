@@ -4,6 +4,7 @@
 	using Unity.Entities;
 	using Unity.Mathematics;
 	using NodeController.Domain.Common;
+	using NodeController.Domain.Components;
 	using NodeController.Main.Tools.ToolModes;
 
 	public partial class NodeControllerTool
@@ -27,6 +28,8 @@
 
 		public void Disable()
 		{
+			if (selectedNode != Entity.Null)
+				RemoveHighlight(selectedNode);
 			selectedNode = Entity.Null;
 			currentMode?.Deactivate();
 			currentMode = null;
@@ -101,13 +104,31 @@
 				segEnd.CrosswalkMode = ReadCrosswalkFromECS(segEnd);
 			}
 
+			// Restore any previously persisted user settings BEFORE RecalculateNode
+			// so that offset/rotate/etc. are applied during CalculateOffset.
+			manager.TryLoadNodeFromECS(nodeEntity);
+
 			manager.RecalculateNode(nodeEntity);
+
+			// Write NC_NodeData / NC_SegmentEndData immediately so they exist on
+			// the entity during editing (not only after deselect).
+			manager.PersistNodeToECS(nodeEntity);
+
+			// Mark the node as actively selected for rendering systems.
+			if (!EntityManager.HasComponent<NC_Highlighted>(nodeEntity))
+				EntityManager.AddComponentData(nodeEntity, NC_Highlighted.Default);
 		}
 
 		public void DeselectNode()
 		{
 			if (selectedNode != Entity.Null)
 			{
+				if (!m_SuppressPersist)
+					manager.PersistNodeToECS(selectedNode);
+				m_SuppressPersist = false;
+
+				RemoveHighlight(selectedNode);
+
 				var segEnds = manager.GetSegmentEnds(selectedNode);
 				if (segEnds != null)
 				{

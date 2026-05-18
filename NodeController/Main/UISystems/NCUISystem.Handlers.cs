@@ -92,6 +92,16 @@
 			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
 		}
 
+		private void SetNodeStyleType(string typeName)
+		{
+			if (tool.SelectedNode == Entity.Null) return;
+			if (!System.Enum.TryParse<NodeStyleType>(typeName, out var styleType)) return;
+			var nodeData = tool.Manager.GetOrCreateNodeData(tool.SelectedNode);
+			if (!nodeData.IsPossibleType(styleType)) return;
+			nodeData.StyleType = styleType;
+			tool.Manager.RecalculateNode(tool.SelectedNode);
+		}
+
 		private void SetNodeMode(int modeValue)
 		{
 			if (tool.SelectedNode == Entity.Null) return;
@@ -285,6 +295,8 @@
 				0,
 				tangent.z * value + perp.z * currentShift);
 			seg.Endpoint = seg.OriginalEndpoint + newDelta;
+			seg.RawOffsetValue = value;
+			seg.KeepDefaults = false;
 			WriteCurveAndMark(seg);
 		}
 
@@ -301,6 +313,8 @@
 			float3 lateralDelta = perp * value;
 			seg.ControlPoint = seg.OriginalControlPoint + lateralDelta;
 
+			seg.RawShiftValue = value;
+			seg.KeepDefaults = false;
 			WriteCurveAndMark(seg);
 		}
 
@@ -326,6 +340,8 @@
 				seg.Endpoint = seg.OriginalEndpoint + newDelta;
 				seg.ControlPoint = seg.OriginalControlPoint + perp * effectiveValue;
 
+				seg.RawShiftValue = effectiveValue;
+				seg.KeepDefaults = false;
 				WriteCurveAndMark(seg);
 			}
 		}
@@ -333,6 +349,7 @@
 		private void SetRotate(SegmentEndData seg, float degrees)
 		{
 			if (!EntityManager.HasComponent<Curve>(seg.SegmentEntity)) return;
+			seg.RawRotateValue = degrees;
 
 			float3 origEndpoint = seg.OriginalEndpoint;
 			float3 origHandle = seg.OriginalControlPoint;
@@ -344,7 +361,7 @@
 			float rad = math.radians(degrees);
 			float cosR = math.cos(rad);
 			float sinR = math.sin(rad);
-			float3 rotated = new float3(
+			float3 rotatedDir = new float3(
 				baseTan.x * cosR - baseTan.z * sinR,
 				baseTan.y,
 				baseTan.x * sinR + baseTan.z * cosR);
@@ -356,13 +373,40 @@
 				endDelta.x * sinR + endDelta.z * cosR);
 			seg.Endpoint = origEndpoint + rotatedDelta;
 
-			seg.ControlPoint = seg.Endpoint + rotated * dist;
+			seg.ControlPoint = seg.Endpoint + rotatedDir * dist;
 			WriteCurveAndMark(seg);
 		}
 
 		private void SetStretch(SegmentEndData seg, float value)
 		{
 			seg.Stretch = math.clamp(value, 0.01f, 5f);
+			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+		}
+
+		private void SetTwist(SegmentEndData seg, float value)
+		{
+			seg.Twist = math.clamp(value, -60f, 60f);
+			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+		}
+
+		private void SetSlope(SegmentEndData seg, float value)
+		{
+			seg.SlopeAngle = math.clamp(value, -60f, 60f);
+			tool.Manager.RecalculateNode(tool.SelectedNode);
+			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+		}
+
+		private void SetFollowSlope(SegmentEndData seg, bool value)
+		{
+			seg.FollowSlope = value;
+			tool.Manager.RecalculateNode(tool.SelectedNode);
+			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+		}
+
+		private void SetDeltaHeight(SegmentEndData seg, float value)
+		{
+			seg.DeltaHeight = math.clamp(value, -10f, 10f);
+			tool.Manager.RecalculateNode(tool.SelectedNode);
 			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
 		}
 

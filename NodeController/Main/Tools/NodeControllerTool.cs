@@ -50,6 +50,12 @@
 		private Entity selectedNode;
 		public Entity SelectedNode => selectedNode;
 
+		// Set to true after ResetToDefault so DeselectNode doesn't re-persist defaults
+		private bool m_SuppressPersist;
+
+		// -1 = all, -2 = none, 0+ = specific segment index (set by UI hover)
+		public int HoveredSegmentIndex { get; set; } = -2;
+
 		private bool underground;
 		public bool Underground
 		{
@@ -123,6 +129,9 @@ protected override void OnStartRunning()
 		protected override void OnStopRunning()
 		{
 			base.OnStopRunning();
+			if (selectedNode != Entity.Null && !m_SuppressPersist)
+				manager.PersistNodeToECS(selectedNode);
+			m_SuppressPersist = false;
 			currentMode?.Deactivate();
 			currentMode = null;
 			selectedNode = Entity.Null;

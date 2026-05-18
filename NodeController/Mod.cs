@@ -1,4 +1,8 @@
-﻿namespace NodeController {
+﻿using Game.Net;
+using Game.Rendering;
+using Game.Simulation;
+
+namespace NodeController {
 	using System.Reflection;
 	using Game.Input;
 	using Game.Modding;
@@ -71,12 +75,16 @@
 
             AssetDatabase.global.LoadSettings(nameof(NodeController),
                 m_Setting, new Setting(this));
-
+            updateSystem.World.GetOrCreateSystemManaged<GeometrySystem>().Enabled = false;
+            updateSystem.UpdateBefore<NCGeometrySystem, GeometrySystem>(SystemUpdatePhase.Modification4);
             updateSystem.UpdateAt<NodeControllerInputSystem>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<NodeControllerTool>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<NCUISystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<NCTooltipSystem>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAt<NCOverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAfter<NCBankingSystem, BatchDataSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAfter<NCStretchSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
+            updateSystem.UpdateAfter<NCStretchSystem, SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
         }
 
         public void OnDispose()

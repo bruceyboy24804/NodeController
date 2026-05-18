@@ -4,9 +4,9 @@ import { NodeControllerPanel } from "mods/nodeControllerPanel/nodeControllerPane
 import { initializeVanillaComponents } from "utils/vanillaComponents";
 
 const register: ModRegistrar = (moduleRegistry) => {
-	initializeVanillaComponents(moduleRegistry);
-	moduleRegistry.append('GameTopLeft', NodeControllerToggle);
-	moduleRegistry.append('Game', NodeControllerPanel);
-}
+  initializeVanillaComponents(moduleRegistry);
+  moduleRegistry.append("UniversalModMenu", NodeControllerToggle);
+  moduleRegistry.append("Game", NodeControllerPanel);
+};
 
 export default register;

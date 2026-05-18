@@ -16,8 +16,17 @@
 		public NodeStyleType StyleType
 		{
 			get => Style?.Type ?? NodeStyleType.Custom;
-			set => Style = NodeStyle.Create(value, this);
+			set
+			{
+				if (IsPossibleType(value))
+					Style = NodeStyle.Create(value, this);
+			}
 		}
+
+		/// <summary>Forces the style type without IsPossibleType validation. Used by the
+		/// manager's auto-detection which has already determined the correct type.</summary>
+		internal void SetStyleTypeDirect(NodeStyleType value) =>
+			Style = NodeStyle.Create(value, this);
 
 		public bool IsEndNode { get; set; }
 		public bool IsMiddleNode { get; set; }
@@ -26,6 +35,42 @@
 		public bool IsJunction { get; set; }
 		public bool HasRoad { get; set; }
 		public bool AllowSetMainRoad { get; set; }
+
+		// True when the node's geometry has a pedestrian crossing (detected from PathwayComposition).
+		public bool HasCrosswalk { get; set; }
+
+		/// <summary>Returns true when <paramref name="type"/> is a valid choice for this node's
+		/// current geometry. Mirrors the CS1 NodeData.IsPossibleType logic.</summary>
+		public bool IsPossibleType(NodeStyleType type)
+		{
+			// The current style is always a valid choice (keeps it selectable as default).
+			if (type == (Style?.Type ?? NodeStyleType.Custom))
+				return true;
+
+			return type switch
+			{
+				// End nodes can only use the End style.
+				NodeStyleType.End      => IsEndNode,
+
+				// Middle and Stretch require 2 straight (non-bend) roads.
+				NodeStyleType.Middle   => IsTwoRoads && !IsBendNode,
+				NodeStyleType.Stretch  => IsTwoRoads && !IsBendNode,
+
+				// Bend requires any 2-road node.
+				NodeStyleType.Bend     => IsTwoRoads,
+
+				// UTurn requires 2 roads.
+				NodeStyleType.UTurn    => IsTwoRoads,
+
+				// Crossing requires 2 straight roads with a pedestrian crossing present.
+				NodeStyleType.Crossing => IsTwoRoads && !IsBendNode && HasCrosswalk,
+
+				// Custom is available to any multi-segment node.
+				NodeStyleType.Custom   => !IsEndNode,
+
+				_ => false,
+			};
+		}
 
 		public float Shift { get; set; }
 

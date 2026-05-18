@@ -120,11 +120,6 @@
 
 				Manager.RecalculateNode(Tool.SelectedNode);
 
-			
-				var segEnds = Manager.GetSegmentEnds(Tool.SelectedNode);
-				if (segEnds != null && segEnds.Any(s => !s.KeepDefaults))
-					Tool.SyncAllSegmentEndsToECS(Tool.SelectedNode);
-
 				Tool.PlaySelectSound();
 			}
 

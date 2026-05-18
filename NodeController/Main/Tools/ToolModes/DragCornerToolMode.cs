@@ -167,10 +167,20 @@
 				return;
 
 			SegmentEnd.UpdateOverlayPositions(EntityManager);
+			var selectedNode = Tool.SelectedNode;
+			if (selectedNode == Entity.Null) return;
 
+			var segEnds = Manager.GetSegmentEnds(selectedNode);
+			if (segEnds == null) return;
 			var segColor = (Color)Colors.GetOverlayColor(0);
 			var yellowColor = (Color)Colors.Yellow;
 
+			for (int i = 0; i < segEnds.Count; i++)
+			{
+				var edgeColor = Colors.GetOverlayColor(i);
+				segEnds[i].RenderContour(renderer,
+					new OverlayData { Color = (Color)edgeColor }, fullCrossbar: true);
+			}
 			var contourData = new OverlayData
 			{
 				Color = segColor,

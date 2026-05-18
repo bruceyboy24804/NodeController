@@ -22,14 +22,14 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 @keyframes slideIn {
-	from {
-		transform: translateY(10rem);
-		opacity: 0;
-	}
-	to {
-		transform: translateY(0);
-		opacity: 1;
-	}
+  from {
+    transform: translateY(10rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
 }
 
 // =====================================================================
@@ -37,18 +37,19 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .panel {
-	background-color: $panelBg;
-	backdrop-filter: var(--panelBlur);
-	border-radius: 12rem;
-	display: flex;
-	flex-direction: column;
-	pointer-events: auto;
-	color: $textPrimary;
-	position: absolute;
-	top: 60rem;
-	left: 10rem;
-	width: 430rem;
-	animation: slideIn 0.16s ease-out forwards;
+  background-color: $panelBg;
+  backdrop-filter: var(--panelBlur);
+  border-radius: 12rem;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  color: $textPrimary;
+  position: absolute;
+  top: 60rem;
+  left: 10rem;
+  width: max-content;
+  min-width: 430rem;
+  animation: slideIn 0.16s ease-out forwards;
 }
 
 // =====================================================================
@@ -56,17 +57,19 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .row {
-	display: flex;
-	flex-direction: row;
-	padding: 8rem 14rem;
-	align-items: center;
-	justify-content: space-between;
+  display: flex;
+  flex-direction: row;
+  padding: 8rem 14rem;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .col {
-	display: flex;
-	flex-direction: column;
-	padding: 10rem 16rem;
+  display: flex;
+  flex-direction: column;
+  padding: 10rem 16rem;
+  margin-top: 6rem;
+  margin-bottom: 6rem;
 }
 
 // =====================================================================
@@ -74,78 +77,85 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .headerRow {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 10rem 14rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10rem 14rem;
 }
 
 .headerTitle {
-	font-size: var(--fontSizeS);
-	font-weight: 700;
-	letter-spacing: 0.4rem;
-	color: $textPrimary;
+  font-size: var(--fontSizeS);
+  font-weight: 700;
+  letter-spacing: 0.4rem;
+  color: $textPrimary;
 }
 
-.headerActions {
-	display: flex;
-	> * {
-		margin-left: 5rem;
-		margin-right: 5rem;
-	}
+.headerActions  {
+  display: flex;
+}
+
+.headerBtn-base {
+  padding: 4rem 8rem;
+  font-size: var(--fontSizeS);
+  font-weight: 500;
+  border-radius: 3rem;
+  background-color: $surfaceRaised;
+  border: none;
+  color: $textSecondary;
+  opacity: 0.6;
+  transition: all 0.15s ease;
+  
+  &:hover {
+    background-color: $surfaceHover;
+    color: $textPrimary;
+    opacity: 1;
+  }
+
+  &.danger:hover {
+    background-color: rgba(165, 0, 0, 0.5);
+    color: $negative;
+  }
+
+  &.disabled {
+    opacity: 0.2;
+    pointer-events: none;
+  }
+
+  &.active {
+    background-color: rgba(0, 120, 191, 0.35);
+    color: var(--accentColorNormal);
+    opacity: 1;
+  }
 }
 
 .headerBtn {
-	padding: 4rem 8rem;
-	font-size: var(--fontSizeS);
-	font-weight: 500;
-	border-radius: 3rem;
-	background-color: $surfaceRaised;
-	border: none;
-	color: $textSecondary;
-	opacity: 0.6;
-	transition: all 0.15s ease;
-
-	&:hover {
-		background-color: $surfaceHover;
-		color: $textPrimary;
-		opacity: 1;
-	}
-
-	&.danger:hover {
-		background-color: rgba(165, 0, 0, 0.5);
-		color: $negative;
-	}
-
-	&.disabled {
-		opacity: 0.2;
-		pointer-events: none;
-	}
-
-	&.active {
-		background-color: rgba(0, 120, 191, 0.35);
-		color: var(--accentColorNormal);
-		opacity: 1;
-	}
+  @extend .headerBtn-base;
+  margin-left: 5rem;
+  margin-right: 5rem;
 }
 
+.headerBtn2 {
+  @extend .headerBtn-base;
+  margin-left: 5rem;
+  // margin-right is not defined, so it won't be applied
+}   
 // =====================================================================
 // Divider (NT pattern)
 // =====================================================================
 
 .divider {
-	height: 2rem;
-	width: 100%;
-	background-color: $divider;
+  height: 2rem;
+  width: 100%;
+  background-color: $divider;
 }
 
 .sectionLabel {
-	font-size: var(--fontSizeS);
-	font-weight: 600;
-	color: $textMuted;
-	text-transform: uppercase;
-	letter-spacing: 1rem;
-	margin-bottom: 4rem;
+  font-size: var(--fontSizeS);
+  font-weight: 600;
+  color: $textMuted;
+  text-transform: uppercase;
+  letter-spacing: 1rem;
+  margin-bottom: 4rem;
 }
 
 // =====================================================================
@@ -153,10 +163,10 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .helper {
-	font-size: var(--fontSizeS);
-	line-height: 1.25em;
-	color: $textSecondary;
-	padding: 6rem 0;
+  font-size: var(--fontSizeS);
+  line-height: 1.25em;
+  color: $textSecondary;
+  padding: 6rem 0;
 }
 
 // =====================================================================
@@ -164,10 +174,10 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .styleLabel {
-	font-size: var(--fontSizeS);
-	font-weight: 600;
-	color: $textPrimary;
-	text-transform: capitalize;
+  font-size: var(--fontSizeS);
+  font-weight: 600;
+  color: $textPrimary;
+  text-transform: capitalize;
 }
 
 // =====================================================================
@@ -175,21 +185,20 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .paramRow {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	padding: 4rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10rem 14rem;
 }
 
 .paramLabel {
-	font-size: var(--fontSizeS);
-	line-height: 1.25em;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	color: $textSecondary;
-	flex-shrink: 0;
+  font-size: var(--fontSizeS);
+  line-height: 1.25em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: $textSecondary;
+  flex-shrink: 0;
 }
 
 // =====================================================================
@@ -197,81 +206,71 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .styleToggle {
-	display: flex;
+  display: flex;
 }
 
 .styleBtn {
-	width: 80rem;
-	padding: 5rem 12rem;
-	font-size: var(--fontSizeS);
-	font-weight: 500;
-	border-radius: 3rem;
-	color: $textSecondary;
-	background-color: $surfaceRaised;
-	transition: all 0.15s ease;
-	opacity: 0.6;
-	text-align: center;
-	margin-left: 5rem;
-	margin-right: 5rem;
+  width: 92rem;
+  padding: 5rem 12rem;
+  font-size: var(--fontSizeS);
+  font-weight: 500;
+  border-radius: 3rem;
+  color: $textSecondary;
+  background-color: $surfaceRaised;
+  transition: all 0.15s ease;
+  opacity: 0.6;
+  text-align: center;
 
-	&:hover {
-		background-color: $surfaceHover;
-		color: $textPrimary;
-		opacity: 0.8;
-	}
+  &:hover {
+    background-color: var(--hoverColorBright);
+    color: $textPrimary;
+  }
 
-	&.active {
-		background-color: $surfaceRaised;
-		color: $textPrimary;
-		font-weight: 700;
-		opacity: 1;
-		border-width: 1rem;
-		border-style: solid;
-		border-top-color: white;
-		border-bottom-color: white;
-		border-left-color: white;
-		border-right-color: white;
-	}
+  &.active {
+    background-color: var(--activeColor);
+    color: var(--normalTextColor);
+    font-weight: 700;
+  }
 }
 // =====================================================================
 // Segment tabs — color-matched to overlay colors
 // =====================================================================
 
 .segmentTabs {
-	display: flex;
+  display: flex;
 }
 
 .segTab {
-	width: 60rem;
-	height: 22rem;
-	flex-shrink: 0;
-	margin-right: 5rem;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	padding: 0 6rem;
-	text-align: center;
-	font-size: var(--fontSizeS);
-	font-weight: 600;
-	border-radius: 3rem;
-	color: white;
-	cursor: pointer;
-	opacity: 0.5;
-	transition: all 0.15s ease;
-	coh-font-fit-mode: shrink;
+  width: 60rem;
+  height: 22rem;
+  flex-shrink: 0;
+  margin-right: 5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6rem;
+  text-align: center;
+  font-size: var(--fontSizeS);
+  font-weight: 600;
+  border-radius: 3rem;
+  color: white;
+  cursor: pointer;
+  opacity: 0.5;
+  transition: all 0.15s ease;
+  coh-font-fit-mode: shrink;
 
-	&:hover {
-		opacity: 0.75;
-	}
+  &:hover {
+    opacity: 0.75;
+  }
 
-	&.active {
-		opacity: 1;
-	}
+  &.active {
+    opacity: 1;
+  }
 
-	&.allTab {
-		background-color: rgb(77, 77, 77);
-		color: $textSecondary;
-	}
+  &.allTab {
+    background-color: rgb(77, 77, 77);
+    color: $textSecondary;
+  }
 }
 
 // =====================================================================
@@ -279,122 +278,168 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .dataGrid {
-	display: flex;
-	flex-direction: row;
-	padding: 10rem 16rem;
-	margin-top: 6rem;
-	margin-bottom: 6rem;
+  padding: 10rem 16rem;
+  margin-top: 6rem;
+  margin-bottom: 6rem;
 }
 
+.dataRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.typeAndModeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5rem;
+}
 .labelsCol {
-	display: flex;
-	flex-direction: column;
-	flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
 }
 
 .dataLabel {
-	font-size: var(--fontSizeS);
-	color: $textSecondary;
-	width: 70rem;
-	height: 22rem;
-	margin-top: 2rem;
-	margin-bottom: 2rem;
-	display: flex;
-	align-items: center;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+  font-size: var(--fontSizeS);
+  color: $textSecondary;
+  width: 110rem;
+  height: 34rem;
+  margin: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dataLabelSpacer {
+  height: 22rem;
+  margin: 0;
+  width: 110rem;
+  flex-shrink: 0;
 }
 
 .dataCellsScroll {
-	flex: 1;
-	min-width: 0;
+  flex: 1;
+  min-width: 0;
 }
 
 .cellsCol {
-	display: flex;
-	flex-direction: column;
-	min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
 }
 
 .dataCells {
-	display: flex;
-	margin-top: 2rem;
-	margin-bottom: 2rem;
+  display: flex;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
 }
 
 .dataCell {
-	width: 60rem;
-	height: 22rem;
-	flex-shrink: 0;
-	margin-right: 5rem;
-	text-align: center;
-	padding: 0 6rem;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 3rem;
-	background-color: $surfaceRaised;
-	font-size: var(--fontSizeS);
-	color: $textPrimary;
-	cursor: pointer;
-	opacity: 0.6;
-	transition: all 0.15s ease;
+  width: 60rem;
+  height: 22rem;
+  flex-shrink: 0;
+  margin-right: 5rem;
+  text-align: center;
+  padding: 0 6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3rem;
+  background-color: $surfaceRaised;
+  font-size: var(--fontSizeS);
+  color: $textPrimary;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: all 0.15s ease;
 
-	&:hover {
-		background-color: $surfaceHover;
-		opacity: 1;
-	}
+  &:hover {
+    background-color: $surfaceHover;
+    opacity: 1;
+  }
 
-	&.highlighted {
-		background-color: $accentSoft;
-		opacity: 1;
-	}
+  &.highlighted {
+    background-color: $accentSoft;
+    opacity: 1;
+  }
 
-	&.allCell {
-		background-color: rgba(0, 0, 0, 0.4);
-		font-weight: 600;
-		color: $textSecondary;
-	}
+  &.allCell {
+    background-color: rgba(0, 0, 0, 0.4);
+    font-weight: 600;
+    color: $textSecondary;
+  }
 
-	&.isModified {
-		background-color: $modifiedBg;
-		color: $modified;
-		font-weight: 600;
-		opacity: 1;
-	}
+  &.isModified {
+    background-color: $modifiedBg;
+    color: $modified;
+    font-weight: 600;
+    opacity: 1;
+  }
 
-	&.toggleOn {
-		background-color: rgba(80, 200, 120, 0.2);
-		color: $positive;
-		font-weight: 600;
-		opacity: 1;
-	}
+  &.toggleOn {
+    background-color: rgba(80, 200, 120, 0.2);
+    color: $positive;
+    font-weight: 600;
+    opacity: 1;
+  }
 
-	&.toggleOff {
-		background-color: rgba(240, 80, 80, 0.12);
-		color: $negative;
-		font-weight: 600;
-		opacity: 1;
-	}
+  &.toggleOff {
+    background-color: rgba(240, 80, 80, 0.12);
+    color: $negative;
+    font-weight: 600;
+    opacity: 1;
+  }
 }
 
 .dataCellInput {
-	border-width: 1rem;
-	border-style: solid;
-	border-bottom-color: rgb(77, 77, 77);
-	border-left-color: rgb(77, 77, 77);
-	border-right-color: rgb(77, 77, 77);
-	border-top-color: rgb(77, 77, 77);
-	background-color: rgba(0, 0, 0, 0.7);
-	color: white;
-	font-size: var(--fontSizeS);
-	text-align: center;
-	padding: 4rem 4rem;
-	width: 60rem;
-	height: 30rem;
-	border-radius: 3rem;
-	opacity: 1;
+  width: 60rem;
+  flex-shrink: 0;
+  margin-right: 5rem;
+  opacity: 1;
+}
+
+.nativeInputWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.spinButtons {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  right: 1rem;
+  top: 0;
+  bottom: 0;
+  justify-content: center;
+}
+
+.spinBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14rem;
+  height: 10rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: $textSecondary;
+  font-size: 10rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.5;
+  border-radius: 2rem;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    opacity: 1;
+  }
 }
 
 // =====================================================================
@@ -402,36 +447,36 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .actionBtn {
-	padding: 5rem 8rem;
-	font-size: var(--fontSizeS);
-	font-weight: 500;
-	border-radius: 3rem;
-	background-color: $surfaceRaised;
-	border: none;
-	color: $textSecondary;
-	opacity: 0.6;
-	transition: all 0.15s ease;
+  padding: 5rem 8rem;
+  font-size: var(--fontSizeS);
+  font-weight: 500;
+  border-radius: 3rem;
+  background-color: $surfaceRaised;
+  border: none;
+  color: $textSecondary;
+  opacity: 0.6;
+  transition: all 0.15s ease;
 
-	&:hover {
-		background-color: $surfaceHover;
-		color: $textPrimary;
-		opacity: 1;
-	}
+  &:hover {
+    background-color: $surfaceHover;
+    color: $textPrimary;
+    opacity: 1;
+  }
 
-	&.primary {
-		background-color: rgba(80, 160, 255, 0.15);
-		color: rgba(140, 200, 255, 0.9);
-		opacity: 1;
+  &.primary {
+    background-color: rgba(80, 160, 255, 0.15);
+    color: rgba(140, 200, 255, 0.9);
+    opacity: 1;
 
-		&:hover {
-			background-color: rgba(80, 160, 255, 0.25);
-		}
-	}
+    &:hover {
+      background-color: rgba(80, 160, 255, 0.25);
+    }
+  }
 
-	&.disabled {
-		opacity: 0.2;
-		pointer-events: none;
-	}
+  &.disabled {
+    opacity: 0.2;
+    pointer-events: none;
+  }
 }
 
 // =====================================================================
@@ -439,20 +484,20 @@ $negative: rgba(240, 80, 80, 0.85);
 // =====================================================================
 
 .sliderField {
-	width: 100%;
-	padding: 2rem 0;
+  width: 100%;
+  padding: 2rem 0;
 
-	input {
-		display: none;
-	}
+  input {
+    display: none;
+  }
 }
 
 .straightenActions {
-	display: flex;
+  display: flex;
 }
 
 .buttonRow {
-	display: flex;
-	flex-direction: row;
-	flex: 1;
+  display: flex;
+  flex-direction: row;
+  flex: 1;
 }

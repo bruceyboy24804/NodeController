@@ -23,6 +23,7 @@
 		public NativeList<CurveDrawCommand> CurveCommands;
 		public NativeList<CircleDrawCommand> CircleCommands;
 		public NativeList<LineDrawCommand> LineCommands;
+		public NativeList<CircleDrawCommand> LateCircleCommands;
 		public NativeList<DashedCurveDrawCommand> DashedCurveCommands;
 		public NativeList<DashedLineDrawCommand> DashedLineCommands;
 
@@ -46,6 +47,8 @@
 				64, Allocator.Persistent);
 			LineCommands = new NativeList<LineDrawCommand>(
 				32, Allocator.Persistent);
+			LateCircleCommands = new NativeList<CircleDrawCommand>(
+				16, Allocator.Persistent);
 			DashedCurveCommands = new NativeList<DashedCurveDrawCommand>(
 				16, Allocator.Persistent);
 			DashedLineCommands = new NativeList<DashedLineDrawCommand>(
@@ -70,6 +73,7 @@
 			if (CurveCommands.IsCreated) CurveCommands.Dispose();
 			if (CircleCommands.IsCreated) CircleCommands.Dispose();
 			if (LineCommands.IsCreated) LineCommands.Dispose();
+			if (LateCircleCommands.IsCreated) LateCircleCommands.Dispose();
 			if (DashedCurveCommands.IsCreated) DashedCurveCommands.Dispose();
 			if (DashedLineCommands.IsCreated) DashedLineCommands.Dispose();
 			base.OnDestroy();
@@ -80,6 +84,7 @@
 			CurveCommands.Clear();
 			CircleCommands.Clear();
 			LineCommands.Clear();
+			LateCircleCommands.Clear();
 			DashedCurveCommands.Clear();
 			DashedLineCommands.Clear();
 
@@ -88,6 +93,7 @@
 			if (CurveCommands.Length == 0
 				&& CircleCommands.Length == 0
 				&& LineCommands.Length == 0
+				&& LateCircleCommands.Length == 0
 				&& DashedCurveCommands.Length == 0
 				&& DashedLineCommands.Length == 0)
 				return;
@@ -99,6 +105,7 @@
 			var curveArray        = CurveCommands.ToArray(Allocator.TempJob);
 			var circleArray       = CircleCommands.ToArray(Allocator.TempJob);
 			var lineArray         = LineCommands.ToArray(Allocator.TempJob);
+			var lateCircleArray   = LateCircleCommands.ToArray(Allocator.TempJob);
 			var dashedCurveArray  = DashedCurveCommands.ToArray(Allocator.TempJob);
 			var dashedLineArray   = DashedLineCommands.ToArray(Allocator.TempJob);
 
@@ -117,6 +124,11 @@
 				Buffer = buffer,
 				Commands = lineArray
 			};
+			var lateCircleJob = new FlushCirclesJob
+			{
+				Buffer = buffer,
+				Commands = lateCircleArray
+			};
 			var dashedCurveJob = new FlushDashedCurvesJob
 			{
 				Buffer = buffer,
@@ -131,17 +143,19 @@
 			var h1 = curveJob.ScheduleByRef(startDep);
 			var h2 = circleJob.ScheduleByRef(h1);
 			var h3 = lineJob.ScheduleByRef(h2);
-			var h4 = dashedCurveJob.ScheduleByRef(h3);
-			var h5 = dashedLineJob.ScheduleByRef(h4);
+			var h4 = lateCircleJob.ScheduleByRef(h3);
+			var h5 = dashedCurveJob.ScheduleByRef(h4);
+			var h6 = dashedLineJob.ScheduleByRef(h5);
 
-			curveArray.Dispose(h5);
-			circleArray.Dispose(h5);
-			lineArray.Dispose(h5);
-			dashedCurveArray.Dispose(h5);
-			dashedLineArray.Dispose(h5);
+			curveArray.Dispose(h6);
+			circleArray.Dispose(h6);
+			lineArray.Dispose(h6);
+			lateCircleArray.Dispose(h6);
+			dashedCurveArray.Dispose(h6);
+			dashedLineArray.Dispose(h6);
 
-			m_OverlayRenderSystem.AddBufferWriter(h5);
-			Dependency = h5;
+			m_OverlayRenderSystem.AddBufferWriter(h6);
+			Dependency = h6;
 		}
 
 		
@@ -193,6 +207,24 @@
 		{
 			DrawCircle(color, color, 0f, 0,
 				new float2(0f, 1f), position, diameter);
+		}
+
+		
+		public void DrawLateCircle(
+			Color outlineColor, Color fillColor,
+			float outlineWidth, OverlayRenderSystem.StyleFlags style,
+			float2 dashLengths, float3 position, float diameter)
+		{
+			LateCircleCommands.Add(new CircleDrawCommand
+			{
+				Position = position,
+				OutlineColor = outlineColor,
+				FillColor = fillColor,
+				OutlineWidth = outlineWidth,
+				Style = style,
+				DashLengths = dashLengths,
+				Diameter = diameter
+			});
 		}
 
 		

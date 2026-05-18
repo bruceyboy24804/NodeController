@@ -8,7 +8,8 @@
     "build": "webpack",
     "dev": "webpack --watch",
     "update": "npx create-csii-ui-mod update",
-    "clean": "npx create-csii-ui-mod clean"
+    "clean": "npx create-csii-ui-mod clean",
+    "format": "prettier --write ."
   },
   "exclude": [
     "node_modules",
@@ -22,7 +23,7 @@
   "devDependencies": {
     "@types/react": "18.0.26",
     "@types/react-dom": "18.0.9",
-    "css-loader": "^1.69.5",
+    "css-loader": "6.7.2",
     "mini-css-extract-plugin": "2.7.0",
     "postcss": "^8.5.8",
     "postcss-color-converter": "^1.2.1",

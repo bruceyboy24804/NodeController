@@ -39,26 +39,32 @@
 	<!--Thumbnail-->
 	<Thumbnail Value="Properties/Frame.jpg" />
 	<!--Screenshot, can be set multiple times-->
-	<Screenshot Value="" />
+	<Screenshot Value="Properties/Screenshots/1.png" />
+	<Screenshot Value="Properties/Screenshots/2.png" />
+	<Screenshot Value="Properties/Screenshots/3.png" />
+	<Screenshot Value="Properties/Screenshots/4.png" />
+	<Screenshot Value="Properties/Screenshots/5.png" />
 	<!--Tag, can be set multiple times-->
 	<Tag Value="" />
 	<!--Link to the forum post where the mod can be discussed-->
-	<ForumLink Value="" />
+	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/node-controller.1916568/" />
 	<!--Version of the mod-->
-	<ModVersion Value="1.2.1" />
+	<ModVersion Value="1.4.0" />
 	<!--Recommended version of the base game to use the mod-->
-	<GameVersion Value="1.5.*" />
+	<GameVersion Value="1.5.8*" />
 	<!--Dependency for the mod, can be set multiple times-->
 	<Dependency Id="" />
 	<!--Required DLC, can be set multiple times. Supported values are "Landmark Buildings", "San Fransisco Set", "Beach Properties", "Urban Promenades", "Modern Architecture"-->
 	<RequiredDLC Value="" />
 	<!--Change log for new version. Single line or multi line. Supports minimal markdown subset-->
-	<ChangeLog>Version 1.2.2
-- Fixed issue where ui would dissapear if no input was set in settings 
-- Fhift-scroll offsets, where user can't click the nodes until you back out of the node and re-enter it		
+	<ChangeLog>Version 1.4.0
+- Fixed multiple issues with node data persistence across save/load cycles
+- Moved the Node controller button to the universal mod menu 		
 	</ChangeLog>
 	<!--External link, can be set multiple times. supported types are "discord", "github", "youtube", "twitch", "x", "paypal", "patreon", "buymeacoffee", "kofi", "crowdin", "gitlab", "gofundme"-->
-	<ExternalLink Type="" Url="" />
+	<ExternalLink Type="github" Url="https://github.com/bruceyboy24804/NodeController" />
+	<ExternalLink Type="discord" Url="https://discord.gg/HNjMnUmXn" />
+	<ExternalLink Type="crowdin" Url="https://crowdin.com/project/node-controller-cs2" />
 	<!--Supported values Public, Private, Unlisted-->
-	<AccessLevel Value="Unlisted" />
+	<AccessLevel Value="Public" />
 </Publish>

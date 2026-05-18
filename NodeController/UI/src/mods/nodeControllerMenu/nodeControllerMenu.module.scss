@@ -1,0 +1,50 @@
+$panelBg: rgba(24, 24, 37, 0.75);
+$surfaceRaised: rgba(0, 0, 0, 0.5);
+$surfaceHover: rgba(0, 0, 0, 0.7);
+$surfaceActive: rgba(255, 255, 255, 0.1);
+$accent: var(--accentColorNormal);
+$accentSoft: rgba(80, 160, 255, 0.18);
+$divider: rgba(255, 255, 255, 0.05);
+$textPrimary: white;
+$textSecondary: rgba(255, 255, 255, 0.75);
+$textMuted: rgba(255, 255, 255, 0.4);
+$modified: rgba(255, 180, 40, 0.85);
+$modifiedBg: rgba(255, 180, 40, 0.12);
+$positive: rgba(80, 200, 120, 0.85);
+$negative: rgba(240, 80, 80, 0.85);
+
+@keyframes slideIn {
+  from {
+    transform: translateY(10rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.panel {
+  background-color: $panelBg;
+  backdrop-filter: var(--panelBlur);
+  border-radius: 12rem;
+  color: $textPrimary;
+  position: absolute;
+  top: 430rem;
+  left: 10rem;
+  width: max-content;
+  height: max-content;
+  animation: slideIn 0.16s ease-out forwards;
+}
+.title {
+  font-size: 15rem;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  border-bottom-color: var(--dividerColor);
+  border-bottom-width: var(--stroke3);
+  border-bottom-style: solid;
+  border-bottom-left-radius: 5rem;
+  border-bottom-right-radius: 5rem;
+}

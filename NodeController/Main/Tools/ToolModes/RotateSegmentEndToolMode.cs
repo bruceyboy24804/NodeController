@@ -28,7 +28,8 @@
 		private float holdDir;
 		private float holdTimer;
 
-		private float3 beginDirection;
+		private float dragBaseAngle;
+		private float dragStartMouseAngle;
 		private float smoothedAngle;
 
 		private float3 startEndpoint;
@@ -41,17 +42,6 @@
 				if (ShiftHeld && !CtrlHeld && !AltHeld) return 10f;
 				if (CtrlHeld && !ShiftHeld && !AltHeld) return 1f;
 				return 0f;
-			}
-		}
-
-		private float3 CurrentDirection
-		{
-			get
-			{
-				var pos = SegmentEnd.Position;
-				var mousePos = GetRayPosition(pos.y);
-				return math.normalizesafe(
-					new float3(mousePos.x - pos.x, 0, mousePos.z - pos.z));
 			}
 		}
 
@@ -71,7 +61,8 @@
 			}
 
 			SegmentEnd.UpdateOverlayPositions(EntityManager);
-			beginDirection = CurrentDirection;
+			dragBaseAngle = 0f;
+			dragStartMouseAngle = GetCurrentMouseAngle();
 			smoothedAngle = 0f;
 			holdDir = 0f;
 			holdTimer = 0f;
@@ -137,8 +128,9 @@
 		private void ApplyNudge(float degrees)
 		{
 			smoothedAngle += degrees;
+			dragBaseAngle = smoothedAngle;
+			dragStartMouseAngle = GetCurrentMouseAngle();
 			ApplyRotation(smoothedAngle);
-			beginDirection = CurrentDirection;
 			Tool.PlaySelectSound();
 		}
 
@@ -177,16 +169,27 @@
 			var toMouse = mousePos - pos;
 
 			if (math.length(new float2(toMouse.x, toMouse.z)) < 1f)
-				return 0f;
+				return dragBaseAngle;
 
-			var curDir = math.normalizesafe(
-				new float3(toMouse.x, 0, toMouse.z));
+			var currentMouseAngle = math.degrees(math.atan2(toMouse.x, toMouse.z));
+			return dragBaseAngle
+				+ NormalizeAngleDegrees(currentMouseAngle - dragStartMouseAngle);
+		}
 
-			var q = Quaternion.FromToRotation(
-				new Vector3(beginDirection.x, 0, beginDirection.z),
-				new Vector3(curDir.x, 0, curDir.z));
-			var euler = q.eulerAngles.y;
-			return euler > 180f ? euler - 360f : euler;
+		private float GetCurrentMouseAngle()
+		{
+			var pos = SegmentEnd.Position;
+			var mousePos = GetRayPosition(pos.y);
+			var toMouse = mousePos - pos;
+			return math.degrees(math.atan2(toMouse.x, toMouse.z));
+		}
+
+		private static float NormalizeAngleDegrees(float angle)
+		{
+			angle %= 360f;
+			if (angle > 180f) return angle - 360f;
+			if (angle < -180f) return angle + 360f;
+			return angle;
 		}
 
 		public override void OnPrimaryMouseClicked() => ReturnToEdit();

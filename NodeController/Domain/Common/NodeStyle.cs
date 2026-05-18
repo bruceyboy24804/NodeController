@@ -2,7 +2,7 @@
 	public abstract class NodeStyle
 	{
 
-		public const float MinOffset = 0f;
+		public const float MinOffset = -50f;
 		public const float MaxOffset = 100f;
 		public const float MinRotate = -80f;
 		public const float MaxRotate = 80f;

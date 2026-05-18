@@ -74,6 +74,7 @@
 		private float slopeValue;
 		private float shiftValue;
 		private float stretchValue = 1f;
+		private float twistValue = 0f;
 		private bool? collisionValue;
 		private bool forceNodeLessValue;
 		private bool? followSlopeValue;
@@ -96,7 +97,7 @@
 		{
 			get
 			{
-				if (offsetValue == 0f) return 0f;
+				if (offsetValue <= 0f) return 0f;
 				var length = RawSegmentBezier.Length;
 				if (offsetValue >= length) return 1f;
 				return RawSegmentBezier.Travel(offsetValue);
@@ -122,7 +123,48 @@
 
 		private float MinRotate { get; set; }
 		private float MaxRotate { get; set; }
-		public float RawRotateValue => rotateValue;
+		public float RawRotateValue
+		{
+			get => rotateValue;
+			set => rotateValue = value;
+		}
+
+		/// <summary>Raw backing fields for persist/load — bypass side-effect setters.</summary>
+		public float RawOffsetValue
+		{
+			get => offsetValue;
+			set => offsetValue = value;
+		}
+		public float RawSlopeValue
+		{
+			get => slopeValue;
+			set => slopeValue = value;
+		}
+		public float RawTwistValue
+		{
+			get => twistValue;
+			set => twistValue = value;
+		}
+		public float RawShiftValue
+		{
+			get => shiftValue;
+			set => shiftValue = value;
+		}
+		public float RawStretchValue
+		{
+			get => stretchValue;
+			set => stretchValue = value;
+		}
+		public bool? CollisionRaw
+		{
+			get => collisionValue;
+			set => collisionValue = value;
+		}
+		public bool? FollowSlopeRaw
+		{
+			get => followSlopeValue;
+			set => followSlopeValue = value;
+		}
 		public float MinRotateAngle => Mode != Mode.FreeForm ? MinRotate : -180f;
 		public float MaxRotateAngle => Mode != Mode.FreeForm ? MaxRotate : 180f;
 
@@ -206,10 +248,7 @@
 
 		public float Stretch
 		{
-			get => Mode != Mode.FreeForm
-				? stretchValue
-				: MathExtensions.LengthXZ(
-					RightSide.StartPos - LeftSide.StartPos) / (HalfWidth * 2f);
+			get => stretchValue;
 			set
 			{
 				if (Mode != Mode.FreeForm)
@@ -238,6 +277,20 @@
 		{
 			get => Stretch * 100f;
 			set => Stretch = value * 0.01f;
+		}
+
+		/// <summary>
+		/// Banking/tilt of the road end in degrees. Positive = left side rises, right side falls.
+		/// Applied by NCStretchSystem after GeometrySystem.
+		/// </summary>
+		public float Twist
+		{
+			get => Mode != Mode.FreeForm ? twistValue : 0f;
+			set
+			{
+				if (Mode != Mode.FreeForm)
+					twistValue = value;
+			}
 		}
 
 		public bool? Collision
@@ -415,6 +468,10 @@
 
 		public Bezier4x3 RightCurve { get; set; }
 
+		public Bezier4x3 LeftFullCurve { get; set; }
+
+		public Bezier4x3 RightFullCurve { get; set; }
+
 		public Bezier4x3 CenterCurve { get; set; }
 
 		public bool HasOverlayData { get; set; }
@@ -451,6 +508,8 @@
 					RightCurve     = MathUtils.Cut(rightFull, clipRange);
 					LeftFarPos     = LeftCurve.d;
 					RightFarPos    = RightCurve.d;
+					LeftFullCurve  = leftFull;
+					RightFullCurve = rightFull;
 				}
 				else
 				{
@@ -462,6 +521,8 @@
 					RightCurve     = MathUtils.Cut(MathUtils.Invert(rightFull), clipRange);
 					LeftFarPos     = LeftCurve.d;
 					RightFarPos    = RightCurve.d;
+					LeftFullCurve  = MathUtils.Invert(leftFull);
+					RightFullCurve = MathUtils.Invert(rightFull);
 				}
 			}
 			else
@@ -498,6 +559,8 @@
 				RightCurve     = MathUtils.Cut(rightFull, clipRange);
 				LeftFarPos     = LeftCurve.d;
 				RightFarPos    = RightCurve.d;
+				LeftFullCurve  = leftFull;
+				RightFullCurve = rightFull;
 			}
 
 			HasOverlayData = true;
@@ -519,21 +582,45 @@
 		}
 
 		public void RenderContour(
-			NCOverlayRenderSystem renderer, OverlayData data)
+			NCOverlayRenderSystem renderer, OverlayData data, bool fullCrossbar = false)
 		{
 			if (!HasOverlayData) return;
 
 			var color = data.Color ?? (Color)Colors.White;
 			var width = data.Width ?? 0.2f;
 
-			renderer.DrawCurve(color, color, 0, 0, LeftCurve, width, 1);
-			renderer.DrawCurve(color, color, 0, 0, RightCurve, width, 1);
+			renderer.DrawCurve(color, color, 0, 0, LeftFullCurve,  width, 1);
+			renderer.DrawCurve(color, color, 0, 0, RightFullCurve, width, 1);
 
-			renderer.DrawLine(color, color, 0, 0,
-				new Line3.Segment(LeftCornerPos, RightCornerPos), width, 1);
+			// Draw the crossbar at the node end.
+			var lineLen = MathExtensions.LengthXZ(RightCornerPos - LeftCornerPos);
+			if (lineLen > 0f)
+			{
+				if (fullCrossbar)
+				{
+					renderer.DrawLine(color, color, 0, 0,
+						new Line3.Segment(LeftCornerPos, RightCornerPos), width, 1);
+				}
+				else
+				{
+					// Split to avoid the circle/ring.
+					var circleT     = CircleRadius / lineLen;
+					var leftEndT    = 0.5f - circleT;
+					var rightStartT = 0.5f + circleT;
+					if (leftEndT > 0f)
+						renderer.DrawLine(color, color, 0, 0,
+							new Line3.Segment(LeftCornerPos,
+								math.lerp(LeftCornerPos, RightCornerPos, leftEndT)), width, 1);
+					if (rightStartT < 1f)
+						renderer.DrawLine(color, color, 0, 0,
+							new Line3.Segment(math.lerp(LeftCornerPos, RightCornerPos, rightStartT),
+								RightCornerPos), width, 1);
+				}
+			}
 
+			// Draw the crossbar at the far (rear) end of the segment, away from the node.
 			renderer.DrawLine(color, color, 0, 0,
-				new Line3.Segment(LeftFarPos, RightFarPos), width, 1);
+				new Line3.Segment(LeftFullCurve.d, RightFullCurve.d), width, 1);
 		}
 
 		public void RenderCenter(
@@ -549,7 +636,7 @@
 		{
 			var color = data.Color ?? (Color)Colors.White;
 			var fill = new Color(0f, 0f, 0f, 0f);
-			renderer.DrawCircle(color, fill, CircleRadius * 0.4f, 0,
+			renderer.DrawCircle(color, fill, CircleRadius * 0.2f, 0,
 				new float2(0f, 1f), Position, CircleRadius * 2f);
 		}
 
@@ -833,7 +920,9 @@
 				RawSegmentBezier, endLimitLine, out var maxFirstT, out _)
 				? maxFirstT : 1f;
 
-			MinOffset = MinPossibleOffset;
+			MinOffset = Mathf.Max(
+				RawSegmentBezier.Distance(0f, segmentMinT),
+				MinPossibleOffset);
 			MaxOffset = Mathf.Min(
 				RawSegmentBezier.Distance(0f, segmentMaxT),
 				MaxPossibleOffset);
@@ -1539,25 +1628,42 @@
 			direction = side.StartDir;
 		}
 
-		public void MakeStraight()
+		public void MakeStraight(float targetAngle = 0f)
 		{
 			if (LeftSide == null || RightSide == null) return;
+			if (!KeepDefaults && rotateValue == targetAngle) return;
 
 			KeepDefaults = false;
 
-			CalculateMinMaxRotate();
-
-			if (MinRotate <= 0f && 0f <= MaxRotate)
+			if (MinRotate <= targetAngle && targetAngle <= MaxRotate)
 			{
-				SetRotate(0f);
+				SetRotate(targetAngle);
 			}
 			else
 			{
+				// Binary search for the minimum offset at which targetAngle becomes valid,
+				// rather than jumping straight to the corner positions.
 				var leftT  = GetStraightT(LeftSide);
 				var rightT = GetStraightT(RightSide);
-				var offset = RawSegmentBezier.Distance(0f, Mathf.Max(leftT, rightT));
-				SetOffset(offset);
-				SetRotate(0f, true);
+				float targetT = Mathf.Max(leftT, rightT);
+
+				float loT = OffsetT;
+				float hiT = targetT;
+
+				for (int i = 0; i < 16; i++)
+				{
+					float midT = (loT + hiT) * 0.5f;
+					SetOffset(RawSegmentBezier.Distance(0f, midT));
+					CalculateMinMaxRotate();
+					if (MinRotate <= targetAngle && targetAngle <= MaxRotate)
+						hiT = midT;
+					else
+						loT = midT;
+				}
+
+				// Apply the minimal valid offset and target rotation.
+				SetOffset(RawSegmentBezier.Distance(0f, hiT));
+				SetRotate(targetAngle, true);
 			}
 		}
 

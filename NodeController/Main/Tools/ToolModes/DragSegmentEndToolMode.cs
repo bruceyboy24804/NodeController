@@ -81,42 +81,74 @@
 			var ray = Tool.GetMouseRay();
 			SegmentEnd.RawSegmentBezier.GetHitPosition(ray, out _, out var rawT, out _);
 
-			var dist = SegmentEnd.RawSegmentBezier.Distance(0f, rawT);
-			var snappedDist = MathUtils.Snap(dist, RoundTo);
-
-			var maxAllowed = Manager.GetMaxAllowedOffset(SegmentEnd);
-			snappedDist = Mathf.Min(snappedDist, maxAllowed);
-
-			var snappedT = SegmentEnd.RawSegmentBezier.Travel(snappedDist);
-
-			var subBezier = SegmentEnd.RawSegmentBezier.Cut(snappedT, 1f);
-
+			// Compute distance along bezier; extrapolate negative when mouse crosses past t=0
+			float dist;
+			if (rawT < 0.01f)
 			{
-				var c = subBezier.Curve;
-				var bcy = math.lerp(c.a.y, c.d.y, new float2(1f / 3f, 2f / 3f));
-				c.b.y = bcy.x;
-				c.c.y = bcy.y;
-				subBezier = new BezierTrajectory(c);
-			}
-
-			Bezier4x3 writeBezier;
-			if (SegmentEnd.IsStartNode)
-			{
-				writeBezier = subBezier.Curve;
+				// Project mouse onto the line through the node along the start tangent.
+				// A negative projection means the mouse is on the "push past" side.
+				var nodePos    = (float3)SegmentEnd.RawSegmentBezier.Position(0f);
+				var startTan   = math.normalizesafe((float3)SegmentEnd.RawSegmentBezier.Tangent(0f));
+				startTan.y     = 0f;
+				startTan       = math.normalizesafe(startTan);
+				var mousePos   = GetRayPosition(nodePos.y);
+				var projected  = math.dot(mousePos - nodePos, startTan);
+				dist = projected < 0f ? projected : SegmentEnd.RawSegmentBezier.Distance(0f, rawT);
 			}
 			else
 			{
-				writeBezier = MathUtils.Invert(subBezier.Curve);
+				dist = SegmentEnd.RawSegmentBezier.Distance(0f, rawT);
+			}
+
+			var snappedDist = MathUtils.Snap(dist, RoundTo);
+
+			var maxAllowed = Manager.GetMaxAllowedOffset(SegmentEnd);
+			snappedDist = Mathf.Clamp(snappedDist, SegmentEnd.MinOffset, maxAllowed);
+
+			Bezier4x3 writeBezier;
+			if (snappedDist >= 0f)
+			{
+				var snappedT   = SegmentEnd.RawSegmentBezier.Travel(snappedDist);
+				var subBezier  = SegmentEnd.RawSegmentBezier.Cut(snappedT, 1f);
+
+				{
+					var c    = subBezier.Curve;
+					var bcy  = math.lerp(c.a.y, c.d.y, new float2(1f / 3f, 2f / 3f));
+					c.b.y    = bcy.x;
+					c.c.y    = bcy.y;
+					subBezier = new BezierTrajectory(c);
+				}
+
+				writeBezier = SegmentEnd.IsStartNode
+					? subBezier.Curve
+					: MathUtils.Invert(subBezier.Curve);
+			}
+			else
+			{
+				// Extrapolate the bezier past t=0 — push the endpoint through the node.
+				var curve      = SegmentEnd.RawSegmentBezier.Curve;
+				var startTan   = math.normalizesafe(curve.b - curve.a);
+				var armLen     = math.length(curve.b - curve.a);
+				var newA       = curve.a + startTan * snappedDist; // snappedDist < 0
+				var newB       = newA + startTan * armLen;
+
+				curve.a = newA;
+				curve.b = newB;
+
+				writeBezier = SegmentEnd.IsStartNode ? curve : MathUtils.Invert(curve);
 			}
 
 			SegmentEnd.OffsetValue = snappedDist;
 			SegmentEnd.SetRotate(CachedRotate, true);
 
-			SegmentEnd.Endpoint    = SegmentEnd.IsStartNode ? writeBezier.a : writeBezier.d;
+			SegmentEnd.Endpoint     = SegmentEnd.IsStartNode ? writeBezier.a : writeBezier.d;
 			SegmentEnd.ControlPoint = SegmentEnd.IsStartNode ? writeBezier.b : writeBezier.c;
 
 			Tool.WriteCurveAll(SegmentEnd, writeBezier);
 			Tool.MarkEdgeAndNodeUpdated(SegmentEnd.NodeEntity);
+
+			// Keep domain model in sync so visuals (contour) update during drag.
+			//Manager.RecalculateNode(SegmentEnd.NodeEntity);
 		}
 
 		private void DragFreeForm()
@@ -280,17 +312,31 @@
 
 			if (SegmentEnd.Mode != Mode.FreeForm)
 			{
-				var originalMarker = new OverlayData { Color = (Color)Colors.Purple };
-				SegmentEnd.RenderGuides(renderer, allow, forbidden, originalMarker);
-
 				var outlineColor = (Color)Colors.White;
 				var fillColor = new Color(1f, 1f, 1f, 0.15f);
 				var width = SegmentEndData.CenterRadius * 2f + 1f;
 				renderer.DrawCurve(outlineColor, fillColor, 0.15f, 0,
 					SegmentEnd.SegmentBezier.Curve, width, new float2(1f, 1f));
 
+				// Draw circles at the four bezier control points
+				var curve = SegmentEnd.SegmentBezier.Curve;
+				var dotDiameter = 1.5f;
+				var dotColor    = (Color)Colors.White;
+				renderer.DrawCircle(dotColor, curve.a, dotDiameter);
+				renderer.DrawCircle(dotColor, curve.b, dotDiameter);
+				renderer.DrawCircle(dotColor, curve.c, dotDiameter);
+				renderer.DrawCircle(dotColor, curve.d, dotDiameter);
+				// Draw lines connecting endpoint → control point on each end
+				renderer.DrawLine(dotColor, dotColor, 0f, 0,
+					new Line3.Segment(curve.a, curve.b), 0.1f, new float2(1f, 1f));
+				renderer.DrawLine(dotColor, dotColor, 0f, 0,
+					new Line3.Segment(curve.d, curve.c), 0.1f, new float2(1f, 1f));
+
 				SegmentEnd.Render(renderer, defaultData, defaultData,
 					new OverlayData { Color = yellowColor });
+
+				// Render guides after the contour so white/red lines appear on top.
+				SegmentEnd.RenderGuides(renderer, allow, forbidden, allow);
 			}
 			else
 			{

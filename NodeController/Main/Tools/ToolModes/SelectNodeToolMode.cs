@@ -77,15 +77,11 @@
 			if (!EntityManager.HasComponent<Node>(hoveredNode)) return;
 			if (!EntityManager.HasBuffer<ConnectedEdge>(hoveredNode)) return;
 
-			var color = (UnityEngine.Color)Colors.Yellow;
+			var color = Manager.IsModified(hoveredNode)
+				? (UnityEngine.Color)Colors.Green
+				: (UnityEngine.Color)Colors.Yellow;
 
 			RenderNodeIntersection(renderer, hoveredNode, color, 0.5f);
-
-			if (Manager.IsModified(hoveredNode))
-			{
-				var green = (UnityEngine.Color)Colors.Green;
-				RenderNodeIntersection(renderer, hoveredNode, green, 0.3f);
-			}
 		}
 
 		private void RenderNodeIntersection(

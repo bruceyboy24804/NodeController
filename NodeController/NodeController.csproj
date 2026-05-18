@@ -90,6 +90,7 @@
       <Folder Include="Main\Rendering\" />
       <Folder Include="Main\Systems\Helpers\" />
       <Folder Include="Main\Tools\" />
+      <Folder Include="Properties\Screenshots\" />
     </ItemGroup>
     <ItemGroup>
         <EmbeddedResource Include="Locale.json" />
