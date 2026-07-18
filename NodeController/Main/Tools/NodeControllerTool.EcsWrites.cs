@@ -21,7 +21,7 @@
 			EntityManager.SetComponentData(segEntity, curve);
 		}
 
-		internal void WriteCurve(SegmentEndData segEnd)
+		private void WriteCurve(SegmentEndData segEnd)
 		{
 			var segEntity = segEnd.SegmentEntity;
 			if (!EntityManager.HasComponent<Curve>(segEntity)) return;
@@ -38,8 +38,8 @@
 				bezier.d = segEnd.Endpoint;
 				bezier.c = segEnd.ControlPoint;
 			}
-			curve.m_Bezier = bezier;
-			EntityManager.SetComponentData(segEntity, curve);
+
+			WriteCurveAll(segEnd, bezier);
 		}
 
 		internal void WriteCurveAndMark(SegmentEndData segEnd)
@@ -95,9 +95,9 @@
 
 		public void ReapplyAllModifications()
 		{
-			if (selectedNode == Entity.Null) return;
+			if (_selectedNode == Entity.Null) return;
 
-			var segEnds = manager.GetSegmentEnds(selectedNode);
+			var segEnds = _manager.GetSegmentEnds(_selectedNode);
 			if (segEnds == null || segEnds.Count == 0) return;
 
 			foreach (var segEnd in segEnds)
@@ -134,8 +134,7 @@
 
 				if (needsWrite)
 				{
-					curve.m_Bezier = bezier;
-					EntityManager.SetComponentData(segEntity, curve);
+					WriteCurveAll(segEnd, bezier);
 				}
 			}
 		}
@@ -162,7 +161,7 @@
 			return segEnd.IsStartNode;
 		}
 
-		public CrosswalkMode ReadCrosswalkFromECS(SegmentEndData segEnd)
+		private CrosswalkMode ReadCrosswalkFromEcs(SegmentEndData segEnd)
 		{
 			var segEntity = segEnd.SegmentEntity;
 			if (!EntityManager.HasComponent<Upgraded>(segEntity))
@@ -181,7 +180,7 @@
 			return CrosswalkMode.Default;
 		}
 
-		public void ApplyCrosswalkToECS(SegmentEndData segEnd)
+		public void ApplyCrosswalkToEcs(SegmentEndData segEnd)
 		{
 			var segEntity = segEnd.SegmentEntity;
 			bool useLeft = GetCrosswalkSideIsLeft(segEnd);
@@ -189,7 +188,7 @@
 			var flags = EntityManager.HasComponent<Upgraded>(segEntity)
 				? EntityManager.GetComponentData<Upgraded>(segEntity)
 					.m_Flags
-				: default(CompositionFlags);
+				: default;
 
 			const CompositionFlags.Side crosswalkBits =
 				CompositionFlags.Side.AddCrosswalk
@@ -219,7 +218,7 @@
 					break;
 			}
 
-			if (flags == default(CompositionFlags))
+			if (flags == default)
 			{
 				if (EntityManager.HasComponent<Upgraded>(segEntity))
 					EntityManager.RemoveComponent<Upgraded>(segEntity);
@@ -238,7 +237,7 @@
 
 		/// <summary>
 		/// Writes the stretch and twist factors for this segment end into the edge's
-		/// <see cref="NC_Stretch"/> and <see cref="NC_Twist"/> components so that
+		/// <see cref="NcStretch"/> and <see cref="NcTwist"/> components so that
 		/// <c>NCStretchSystem</c> can post-process <c>EdgeGeometry</c> after <c>GeometrySystem</c> runs.
 		/// </summary>
 		internal void WriteStretch(SegmentEndData segEnd)
@@ -247,38 +246,38 @@
 			if (!EntityManager.Exists(segEntity)) return;
 
 			// ── NC_Stretch ──────────────────────────────────────────────────────
-			var stretchComp = EntityManager.HasComponent<NC_Stretch>(segEntity)
-				? EntityManager.GetComponentData<NC_Stretch>(segEntity)
-				: new NC_Stretch { m_StartStretch = 1f, m_EndStretch = 1f };
+			var stretchComp = EntityManager.HasComponent<NcStretch>(segEntity)
+				? EntityManager.GetComponentData<NcStretch>(segEntity)
+				: new NcStretch { MStartStretch = 1f, MEndStretch = 1f };
 
 			if (segEnd.IsStartNode)
-				stretchComp.m_StartStretch = segEnd.Stretch;
+				stretchComp.MStartStretch = segEnd.Stretch;
 			else
-				stretchComp.m_EndStretch = segEnd.Stretch;
+				stretchComp.MEndStretch = segEnd.Stretch;
 
-			if (EntityManager.HasComponent<NC_Stretch>(segEntity))
+			if (EntityManager.HasComponent<NcStretch>(segEntity))
 				EntityManager.SetComponentData(segEntity, stretchComp);
 			else
 				EntityManager.AddComponentData(segEntity, stretchComp);
 
 			// ── NC_Twist ─────────────────────────────────────────────────────────
-			var twistComp = EntityManager.HasComponent<NC_Twist>(segEntity)
-				? EntityManager.GetComponentData<NC_Twist>(segEntity)
-				: new NC_Twist();
+			var twistComp = EntityManager.HasComponent<NcTwist>(segEntity)
+				? EntityManager.GetComponentData<NcTwist>(segEntity)
+				: new NcTwist();
 
 			if (segEnd.IsStartNode)
-				twistComp.m_StartTwist = segEnd.Twist;
+				twistComp.MStartTwist = segEnd.Twist;
 			else
-				twistComp.m_EndTwist = segEnd.Twist;
+				twistComp.MEndTwist = segEnd.Twist;
 
-			if (EntityManager.HasComponent<NC_Twist>(segEntity))
+			if (EntityManager.HasComponent<NcTwist>(segEntity))
 				EntityManager.SetComponentData(segEntity, twistComp);
 			else
 				EntityManager.AddComponentData(segEntity, twistComp);
 		}
 
 		/// <summary>
-		/// Removes <see cref="NC_Stretch"/> and <see cref="NC_Twist"/> from all edges connected to
+		/// Removes <see cref="NcStretch"/> and <see cref="NcTwist"/> from all edges connected to
 		/// <paramref name="nodeEntity"/> so that geometry resets to vanilla.
 		/// Call before or after restoring the original ECS snapshot.
 		/// </summary>
@@ -286,36 +285,35 @@
 		{
 			if (nodeEntity == Entity.Null) return;
 			var edgeIter = CreateEdgeIterator(nodeEntity);
-			EdgeIteratorValue iterVal;
-			while (edgeIter.GetNext(out iterVal))
+			while (edgeIter.GetNext(out var iterVal))
 			{
 				var edgeEntity = iterVal.m_Edge;
 				if (!EntityManager.Exists(edgeEntity)) continue;
 
 				// Restore original compositions and destroy any clones before removing stretch data
-				if (EntityManager.HasComponent<NC_CompositionOverride>(edgeEntity))
+				if (EntityManager.HasComponent<NcCompositionOverride>(edgeEntity))
 				{
-					var over = EntityManager.GetComponentData<NC_CompositionOverride>(edgeEntity);
-					if (EntityManager.HasComponent<Game.Net.Composition>(edgeEntity))
+					var over = EntityManager.GetComponentData<NcCompositionOverride>(edgeEntity);
+					if (EntityManager.HasComponent<Composition>(edgeEntity))
 					{
-						var comp = EntityManager.GetComponentData<Game.Net.Composition>(edgeEntity);
-						if (over.m_OriginalStart != Unity.Entities.Entity.Null)
-							comp.m_StartNode = over.m_OriginalStart;
-						if (over.m_OriginalEnd != Unity.Entities.Entity.Null)
-							comp.m_EndNode = over.m_OriginalEnd;
+						var comp = EntityManager.GetComponentData<Composition>(edgeEntity);
+						if (over.MOriginalStart != Entity.Null)
+							comp.m_StartNode = over.MOriginalStart;
+						if (over.MOriginalEnd != Entity.Null)
+							comp.m_EndNode = over.MOriginalEnd;
 						EntityManager.SetComponentData(edgeEntity, comp);
 					}
-					if (over.m_CustomStart != Unity.Entities.Entity.Null && EntityManager.Exists(over.m_CustomStart))
-						EntityManager.DestroyEntity(over.m_CustomStart);
-					if (over.m_CustomEnd != Unity.Entities.Entity.Null && EntityManager.Exists(over.m_CustomEnd))
-						EntityManager.DestroyEntity(over.m_CustomEnd);
-					EntityManager.RemoveComponent<NC_CompositionOverride>(edgeEntity);
+					if (over.MCustomStart != Entity.Null && EntityManager.Exists(over.MCustomStart))
+						EntityManager.DestroyEntity(over.MCustomStart);
+					if (over.MCustomEnd != Entity.Null && EntityManager.Exists(over.MCustomEnd))
+						EntityManager.DestroyEntity(over.MCustomEnd);
+					EntityManager.RemoveComponent<NcCompositionOverride>(edgeEntity);
 				}
 
-				if (EntityManager.HasComponent<NC_Stretch>(edgeEntity))
-					EntityManager.RemoveComponent<NC_Stretch>(edgeEntity);
-				if (EntityManager.HasComponent<NC_Twist>(edgeEntity))
-					EntityManager.RemoveComponent<NC_Twist>(edgeEntity);
+				if (EntityManager.HasComponent<NcStretch>(edgeEntity))
+					EntityManager.RemoveComponent<NcStretch>(edgeEntity);
+				if (EntityManager.HasComponent<NcTwist>(edgeEntity))
+					EntityManager.RemoveComponent<NcTwist>(edgeEntity);
 			}
 		}
 	}

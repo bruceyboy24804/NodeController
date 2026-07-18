@@ -1,4 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using Game.UI.Tooltip;
+using UnityEngine.InputSystem;
 
 namespace NodeController.Main.Tools.ToolModes {
 	using Game.Input;
@@ -10,7 +13,6 @@ namespace NodeController.Main.Tools.ToolModes {
 	using NodeController.Domain.Components;
 	using NodeController.Extensions;
 	using NodeController.Main.Rendering;
-	using Mode = NodeController.Domain.Common.Mode;
 
 	public class EditNodeToolMode : NodeControllerToolMode
 	{
@@ -18,16 +20,18 @@ namespace NodeController.Main.Tools.ToolModes {
 
 		public SegmentEndData HoverSegmentCenter { get; private set; }
 		public SegmentEndData HoverSegmentCircle { get; private set; }
-		public SegmentEndData HoverCornerCenter { get; private set; }
-		public SegmentEndData HoverCornerCircle { get; private set; }
-		public SideType HoverCorner { get; private set; }
+		public SegmentEndData HoverCornerCenter  { get; private set; }
+		public SegmentEndData HoverCornerCircle  { get; private set; }
+		public SideType       HoverCorner        { get; private set; }
 
-		private Entity m_HoveredHandle;
+		private Entity _mHoveredHandle;
 
 		private bool IsHoverSegmentCenter => HoverSegmentCenter != null;
 		private bool IsHoverSegmentCircle => HoverSegmentCircle != null;
-		private bool IsHoverCornerCenter => HoverCornerCenter != null;
-		private bool IsHoverCornerCircle => HoverCornerCircle != null;
+		private bool IsHoverCornerCenter  => HoverCornerCenter  != null;
+		private bool IsHoverCornerCircle  => HoverCornerCircle  != null;
+		
+		
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
@@ -37,31 +41,26 @@ namespace NodeController.Main.Tools.ToolModes {
 
 		public override void Deactivate()
 		{
-			if (m_HoveredHandle != Entity.Null)
-				Tool.RemoveHighlight(m_HoveredHandle);
-			m_HoveredHandle = Entity.Null;
+			if (_mHoveredHandle != Entity.Null)
+				Tool.RemoveHighlight(_mHoveredHandle);
+			_mHoveredHandle = Entity.Null;
 			Tool.DestroyAllHandles();
 		}
 
 		private void ClearHover()
 		{
-			if (m_HoveredHandle != Entity.Null)
-				Tool.RemoveHighlight(m_HoveredHandle);
+			if (_mHoveredHandle != Entity.Null)
+				Tool.RemoveHighlight(_mHoveredHandle);
 
-			m_HoveredHandle = Entity.Null;
+			_mHoveredHandle = Entity.Null;
 			HoverSegmentCenter = null;
 			HoverSegmentCircle = null;
-			HoverCornerCenter = null;
-			HoverCornerCircle = null;
+			HoverCornerCircle  = null;
 		}
 
-		private static UnityEngine.Color HueCycleColor(float time, float speed = 1f)
-		{
-			float hue = UnityEngine.Mathf.Repeat(time * speed, 1f);
-			return UnityEngine.Color.HSVToRGB(hue, 1f, 1f);
-		}
+		
 
-		private static UnityEngine.Color HoverOverlayColor()
+		private static Color HoverOverlayColor()
 		{
 			var now = System.DateTime.Now;
 			var t = System.Math.Abs((now.Second % 2) * 1000 + now.Millisecond - 1000) / 1000f;
@@ -112,10 +111,7 @@ namespace NodeController.Main.Tools.ToolModes {
 						segEnd.LeftCornerPos,
 						HandleTypeFlags.Corner | HandleTypeFlags.LeftSide | HandleTypeFlags.Position,
 						radius: SegmentEndData.CornerCenterRadius);
-				}
 
-				if (segEnd.IsOffsetChangeable)
-				{
 					Tool.CreatePositionHandle(
 						node, edge, EncodeCornerKey(idx, SideType.Right),
 						segEnd.RightCornerPos,
@@ -123,20 +119,19 @@ namespace NodeController.Main.Tools.ToolModes {
 						radius: SegmentEndData.CornerCenterRadius);
 				}
 
-				if (segEnd.Mode == Mode.FreeForm && segEnd.IsRotateChangeable)
+				if (segEnd.Mode == Domain.Common.Mode.FreeForm && segEnd.IsRotateChangeable)
 				{
 					Tool.CreateRotationHandle(
 						node, edge, EncodeCornerKey(idx, SideType.Left),
 						segEnd.LeftCornerPos,
-						HandleTypeFlags.Corner | HandleTypeFlags.LeftSide | HandleTypeFlags.Rotation);
-				}
+						HandleTypeFlags.Corner | HandleTypeFlags.LeftSide | HandleTypeFlags.Rotation,
+						hitRadius: SegmentEndData.CornerCircleRadius);
 
-				if (segEnd.Mode == Mode.FreeForm && segEnd.IsRotateChangeable)
-				{
 					Tool.CreateRotationHandle(
 						node, edge, EncodeCornerKey(idx, SideType.Right),
 						segEnd.RightCornerPos,
-						HandleTypeFlags.Corner | HandleTypeFlags.RightSide | HandleTypeFlags.Rotation);
+						HandleTypeFlags.Corner | HandleTypeFlags.RightSide | HandleTypeFlags.Rotation,
+						hitRadius: SegmentEndData.CornerCircleRadius);
 				}
 			}
 		}
@@ -145,7 +140,6 @@ namespace NodeController.Main.Tools.ToolModes {
 		{
 			return (index << 16) | (int)side;
 		}
-
 
 		private void RefreshOverlayData()
 		{
@@ -169,18 +163,17 @@ namespace NodeController.Main.Tools.ToolModes {
 			var selectedNode = Tool.SelectedNode;
 			if (selectedNode == Entity.Null)
 				return;
-
-			if (Mod.m_ResetNodeAction?.WasPerformedThisFrame() == true)
+			
+			if (Tool.ResetNodeAction.WasPerformedThisFrame())
 			{
 				Tool.ResetToDefault();
 				return;
 			}
-			if (Mod.m_StraightenAction?.WasPerformedThisFrame() == true)
+			if (Tool.StraightenAction.WasPerformedThisFrame())
 			{
 				Tool.MakeStraightAll();
 				return;
 			}
-
 			RefreshOverlayData();
 
 			var closest = Tool.GetClosestHandleFromRay();
@@ -189,13 +182,13 @@ namespace NodeController.Main.Tools.ToolModes {
 
 		private void DeriveHoverFromHandle(Entity handle)
 		{
-			if (handle != m_HoveredHandle)
+			if (handle != _mHoveredHandle)
 			{
-				if (m_HoveredHandle != Entity.Null)
-					Tool.RemoveHighlight(m_HoveredHandle);
+				if (_mHoveredHandle != Entity.Null)
+					Tool.RemoveHighlight(_mHoveredHandle);
 				if (handle != Entity.Null)
-					Tool.AddHighlight(handle, NC_Highlighted.Default);
-				m_HoveredHandle = handle;
+					Tool.AddHighlight(handle, NcHighlighted.Default);
+				_mHoveredHandle = handle;
 			}
 
 			ClearHoverData();
@@ -203,17 +196,18 @@ namespace NodeController.Main.Tools.ToolModes {
 			if (handle == Entity.Null) return;
 			if (!EntityManager.Exists(handle)) return;
 
-			var data = EntityManager.GetComponentData<NC_Handle>(handle);
-			var link = EntityManager.GetComponentData<NC_HandleLink>(handle);
+			var data = EntityManager.GetComponentData<NcHandle>(handle);
+			var link = EntityManager.GetComponentData<NcHandleLink>(handle);
 
 			var segEnd = Manager.GetOrCreateSegmentEndData(
 				link.LinkedEdge, link.LinkedNode);
 			if (segEnd == null) return;
 
-			bool isSegEnd = data.HasAnyFlag(HandleTypeFlags.SegmentEnd);
-			bool isCorner = data.HasAnyFlag(HandleTypeFlags.Corner);
+			bool isSegEnd   = data.HasAnyFlag(HandleTypeFlags.SegmentEnd);
 			bool isPosition = data.HasAnyFlag(HandleTypeFlags.Position);
 			bool isRotation = data.HasAnyFlag(HandleTypeFlags.Rotation);
+			bool isCorner   = data.HasAnyFlag(HandleTypeFlags.Corner);
+			var  side       = data.HasAnyFlag(HandleTypeFlags.LeftSide) ? SideType.Left : SideType.Right;
 
 			if (isSegEnd && isPosition)
 				HoverSegmentCenter = segEnd;
@@ -222,14 +216,12 @@ namespace NodeController.Main.Tools.ToolModes {
 			else if (isCorner && isPosition)
 			{
 				HoverCornerCenter = segEnd;
-				HoverCorner = data.HasAnyFlag(HandleTypeFlags.LeftSide)
-					? SideType.Left : SideType.Right;
+				HoverCorner = side;
 			}
 			else if (isCorner && isRotation)
 			{
 				HoverCornerCircle = segEnd;
-				HoverCorner = data.HasAnyFlag(HandleTypeFlags.LeftSide)
-					? SideType.Left : SideType.Right;
+				HoverCorner = side;
 			}
 		}
 
@@ -237,65 +229,43 @@ namespace NodeController.Main.Tools.ToolModes {
 		{
 			HoverSegmentCenter = null;
 			HoverSegmentCircle = null;
-			HoverCornerCenter = null;
-			HoverCornerCircle = null;
+			HoverCornerCenter  = null;
+			HoverCornerCircle  = null;
 		}
 
+		
 
-		public override string GetToolInfo()
+		public override IReadOnlyList<ITooltipEntry> GetHintTooltips(ProxyAction leftMouse, ProxyAction rightMouse)
 		{
-			if (IsHoverSegmentCenter)
-				return LocaleHelper.GetTooltip("EditDragMoveSegEnd");
-			if (IsHoverSegmentCircle)
-				return LocaleHelper.GetTooltip("EditDragRotateSegEnd");
-			if (IsHoverCornerCircle)
-				return LocaleHelper.GetTooltip("EditDragRotateCorner");
+		    if (IsHoverSegmentCenter)
+			    return new List<ITooltipEntry>
+			    {
+				    new HintTooltipEntry("NodeController.HintTooltip.Edit.DragMoveSegEnd", leftMouse),
+				    
+			    };
 
-			return LocaleHelper.GetTooltip("RightClickGoBack");
+		    if (IsHoverSegmentCircle)
+		        return new List<HintTooltipEntry> { new ("NodeController.HintTooltip.Edit.DragRotateSegEnd", leftMouse) };
+
+		    
+		    return new ITooltipEntry[]
+		    {
+			    new HintTooltipEntry("NodeController.HintTooltip.Edit.ShiftAlignSegEnds", Tool.AlignSegmentEndsAction),
+			    new HintTooltipEntry("NodeController.HintTooltip.Edit.AltMainRoad", Tool.ChangeMainSlopeAction),
+			    new HintTooltipEntry("NodeController.HintTooltip.Common.GoBack", rightMouse) 
+		    };
 		}
-
-		public override string[] GetModifierHints()
+		public override ProxyAction[] GetActions()
 		{
-			if (IsHoverSegmentCenter || IsHoverSegmentCircle
-				|| IsHoverCornerCenter || IsHoverCornerCircle)
-				return null;
-
-			return new[]
-			{
-				LocaleHelper.GetTooltip("EditShiftAlign"),
-				LocaleHelper.GetTooltip("EditAltMainRoad"),
-			};
+			if(IsHoverSegmentCenter || IsHoverSegmentCircle) return Array.Empty<ProxyAction>();
+			return new[] { Tool.ResetNodeAction, Tool.StraightenAction };
 		}
-
-		public override ProxyAction[] GetHintActions()
-		{
-			if (IsHoverSegmentCenter || IsHoverSegmentCircle
-				|| IsHoverCornerCenter || IsHoverCornerCircle)
-				return null;
-
-			var actions = new List<ProxyAction>();
-			if (Mod.m_ResetNodeAction != null)
-				actions.Add(Mod.m_ResetNodeAction);
-			if (Mod.m_StraightenAction != null)
-				actions.Add(Mod.m_StraightenAction);
-			return actions.Count > 0 ? actions.ToArray() : null;
-		}
-
-
 		public override void OnMouseDown()
 		{
-			if (ShiftHeld) return;
-
-			if (AltHeld) return;
-
-			if (IsHoverSegmentCenter)
-				Tool.SetMode(ToolModeType.DragEnd);
-			else if (IsHoverSegmentCircle)
-				Tool.SetMode(ToolModeType.RotateEnd);
-			else if (IsHoverCornerCenter)
-				Tool.SetMode(ToolModeType.DragCorner);
-			else if (IsHoverCornerCircle)
-				Tool.SetMode(ToolModeType.RotateCorner);
+			if (IsHoverSegmentCenter) Tool.SetMode(ToolModeType.DragEnd);
+			else if (IsHoverSegmentCircle) Tool.SetMode(ToolModeType.RotateEnd);
+			else if (IsHoverCornerCenter) Tool.SetMode(ToolModeType.DragCorner);
+			else if (IsHoverCornerCircle) Tool.SetMode(ToolModeType.RotateCorner);
 		}
 
 		public override void OnSecondaryMouseClicked()
@@ -306,7 +276,7 @@ namespace NodeController.Main.Tools.ToolModes {
 		}
 
 
-		public override void RenderOverlay(NCOverlayRenderSystem renderer)
+		public override void RenderOverlay(NcOverlayRenderSystem renderer)
 		{
 			var selectedNode = Tool.SelectedNode;
 			if (selectedNode == Entity.Null) return;
@@ -347,43 +317,35 @@ namespace NodeController.Main.Tools.ToolModes {
 
 				segEnd.Render(renderer, contourData, circleData, centerData);
 
-				if(segEnd.Mode == Mode.FreeForm )
+				// Corner drag dots — shown for all IsOffsetChangeable
+				/*if (segEnd.IsOffsetChangeable)
 				{
-					var leftCornerColor = segEnd == HoverCornerCenter
-					                      && HoverCorner == SideType.Left
-						? (Color)Colors.Hover : (Color)Colors.Yellow;
-					renderer.DrawLateCircle(leftCornerColor, leftCornerColor, 0f, 0,
-						new float2(0f, 1f), segEnd.LeftCornerPos,
-						SegmentEndData.CornerCenterRadius * 2f);
-					
-					var rightCornerColor = segEnd == HoverCornerCenter
-					                       && HoverCorner == SideType.Right
-						? (Color)Colors.Hover : (Color)Colors.Yellow;
-					renderer.DrawLateCircle(rightCornerColor, rightCornerColor, 0f, 0,
-						new float2(0f, 1f), segEnd.RightCornerPos,
-						SegmentEndData.CornerCenterRadius * 2f);
+					foreach (var cornerSide in new[] { SideType.Left, SideType.Right })
+					{
+						var cornerPos   = cornerSide == SideType.Left ? segEnd.LeftCornerPos : segEnd.RightCornerPos;
+						var isHoverDrag = segEnd == HoverCornerCenter && HoverCorner == cornerSide;
+						var dotColor    = isHoverDrag ? (Color)Colors.Hover : (Color)Colors.Yellow;
+						renderer.DrawLateCircle(dotColor, dotColor, 0f, 0,
+							new Unity.Mathematics.float2(0f, 1f), cornerPos,
+							SegmentEndData.CornerCenterRadius * 2f);
+					}
 				}
-				
 
-				if (segEnd.Mode == Mode.FreeForm)
+				// Corner rotate rings — FreeForm only
+				if (segEnd.Mode == Domain.Common.Mode.FreeForm && segEnd.IsRotateChangeable)
 				{
-					var leftRingColor = segEnd == HoverCornerCircle
-						&& HoverCorner == SideType.Left
-						? (Color)Colors.Hover : (Color)Colors.Yellow;
 					var transparent = new Color(0f, 0f, 0f, 0f);
-					renderer.DrawLateCircle(leftRingColor, transparent,
-						SegmentEndData.CornerCircleRadius * 0.3f, 0,
-						new float2(0f, 1f), segEnd.LeftCornerPos,
-						SegmentEndData.CornerCircleRadius * 2f);
-
-					var rightRingColor = segEnd == HoverCornerCircle
-						&& HoverCorner == SideType.Right
-						? (Color)Colors.Hover : (Color)Colors.Yellow;
-					renderer.DrawLateCircle(rightRingColor, transparent,
-						SegmentEndData.CornerCircleRadius * 0.3f, 0,
-						new float2(0f, 1f), segEnd.RightCornerPos,
-						SegmentEndData.CornerCircleRadius * 2f);
-				}
+					foreach (var cornerSide in new[] { SideType.Left, SideType.Right })
+					{
+						var cornerPos     = cornerSide == SideType.Left ? segEnd.LeftCornerPos : segEnd.RightCornerPos;
+						var isHoverRotate = segEnd == HoverCornerCircle && HoverCorner == cornerSide;
+						var ringColor     = isHoverRotate ? (Color)Colors.Hover : (Color)Colors.Yellow;
+						renderer.DrawLateCircle(ringColor, transparent,
+							SegmentEndData.CornerCircleRadius * 0.3f, 0,
+							new Unity.Mathematics.float2(0f, 1f), cornerPos,
+							SegmentEndData.CornerCircleRadius * 2f);
+					}
+				}*/
 			}
 		}
 	}

@@ -2,7 +2,7 @@
 	using System;
 
 	[Flags]
-	public enum NC_RenderMode : byte
+	public enum NcRenderMode : byte
 	{
 		None = 0,
 

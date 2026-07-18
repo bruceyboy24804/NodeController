@@ -6,34 +6,43 @@
 	using NodeController.Domain.Common;
 	using NodeController.Domain.Components;
 	using NodeController.Main.Tools.ToolModes;
+	using HI = HardcodedInput;
 
 	public partial class NodeControllerTool
 	{
 
 		public void SetMode(ToolModeType type)
 		{
-			if (!modes.TryGetValue(type, out var newMode))
+			if (!_modes.TryGetValue(type, out var newMode))
 				return;
 
-			var prevMode = currentMode;
-			currentMode?.Deactivate();
-			currentMode = newMode;
-			currentMode.Activate(prevMode);
+			var prevMode = _currentMode;
+			_currentMode?.Deactivate();
+
+			// Enable edit-mode-only actions only while in Edit mode
+			var enteringEdit = type == ToolModeType.Edit;
+			if (ResetNodeAction != null) ResetNodeAction.shouldBeEnabled = enteringEdit;
+			if (StraightenAction != null) StraightenAction.shouldBeEnabled = enteringEdit;
+			if (AlignSegmentEndsAction != null) AlignSegmentEndsAction.shouldBeEnabled = enteringEdit;
+			if (ChangeMainSlopeAction != null) ChangeMainSlopeAction.shouldBeEnabled = enteringEdit;
+
+			_currentMode = newMode;
+			_currentMode.Activate(prevMode);
 		}
 
 		public void SetDefaultMode()
 		{
-			SetMode(selectedNode != Entity.Null ? ToolModeType.Edit : ToolModeType.Select);
+			SetMode(_selectedNode != Entity.Null ? ToolModeType.Edit : ToolModeType.Select);
 		}
 
 		public void Disable()
 		{
-			if (selectedNode != Entity.Null)
-				RemoveHighlight(selectedNode);
-			selectedNode = Entity.Null;
-			currentMode?.Deactivate();
-			currentMode = null;
-			toolSystem.activeTool = m_DefaultToolSystem;
+			if (_selectedNode != Entity.Null)
+				RemoveHighlight(_selectedNode);
+			_selectedNode = Entity.Null;
+			_currentMode?.Deactivate();
+			_currentMode = null;
+			_toolSystem.activeTool = m_DefaultToolSystem;
 		}
 
 
@@ -41,95 +50,89 @@
 			bool applyClick, bool cancelClick,
 			bool isMouseDown = false, bool isMouseUp = false,
 			bool isDragging = false, float3 mouseWorldPos = default,
-			bool shiftHeld = false, bool altHeld = false,
-			bool ctrlHeld = false, float scrollDelta = 0f)
+			float scrollDelta = 0f)
 		{
-			if (currentMode == null) return;
-
-			currentMode.ShiftHeld = shiftHeld;
-			currentMode.CtrlHeld = ctrlHeld;
-			currentMode.AltHeld = altHeld;
-
-			if (CurrentModeType == ToolModeType.Edit && selectedNode != Entity.Null)
+			if (_currentMode == null) return;
+			if (CurrentMode.Type == ToolModeType.Edit && !isDragging)
 			{
-				if (shiftHeld && applyClick)
+				if (AlignSegmentEndsAction != null && AlignSegmentEndsAction.WasPressedThisFrame())
 				{
 					SetMode(ToolModeType.Align);
 					return;
 				}
-				if (altHeld && applyClick)
+				if (ChangeMainSlopeAction != null && ChangeMainSlopeAction.WasPressedThisFrame())
 				{
 					SetMode(ToolModeType.ChangeMain);
 					return;
 				}
 			}
 
-			currentMode.OnToolUpdate();
+			_currentMode.OnToolUpdate();
 
 			if (math.abs(scrollDelta) > 0.001f)
-				currentMode.OnScroll(math.sign(scrollDelta));
+				_currentMode.OnScroll(math.sign(scrollDelta));
 
 			if (cancelClick)
 			{
-				currentMode.OnSecondaryMouseClicked();
+				_currentMode.OnSecondaryMouseClicked();
 				return;
 			}
 
 			if (isMouseDown)
-				currentMode.OnMouseDown();
+				_currentMode.OnMouseDown();
 
 			if (isDragging)
-				currentMode.OnMouseDrag(mouseWorldPos);
+				_currentMode.OnMouseDrag(mouseWorldPos);
 
 			if (isMouseUp)
-				currentMode.OnMouseUp();
+				_currentMode.OnMouseUp();
 
 			if (applyClick && !isDragging)
-				currentMode.OnPrimaryMouseClicked();
+				_currentMode.OnPrimaryMouseClicked();
 		}
 
 
 		public void SelectNode(Entity nodeEntity)
 		{
-			selectedNode = nodeEntity;
+			_selectedNode = nodeEntity;
 
-			manager.CaptureOriginalEcs(nodeEntity);
+			_manager.CaptureOriginalEcs(nodeEntity);
 
 			var edgeIter = CreateEdgeIterator(nodeEntity);
 			EdgeIteratorValue iterVal;
 			while (edgeIter.GetNext(out iterVal))
 			{
-				var segEnd = manager.GetOrCreateSegmentEndData(iterVal.m_Edge, nodeEntity);
-				manager.InitializeSegmentEnd(segEnd);
-				segEnd.CrosswalkMode = ReadCrosswalkFromECS(segEnd);
+				var segEnd = _manager.GetOrCreateSegmentEndData(iterVal.m_Edge, nodeEntity);
+				_manager.InitializeSegmentEnd(segEnd);
+				segEnd.CrosswalkMode = ReadCrosswalkFromEcs(segEnd);
 			}
 
 			// Restore any previously persisted user settings BEFORE RecalculateNode
 			// so that offset/rotate/etc. are applied during CalculateOffset.
-			manager.TryLoadNodeFromECS(nodeEntity);
+			_manager.TryLoadNodeFromEcs(nodeEntity);
 
-			manager.RecalculateNode(nodeEntity);
+			_manager.RecalculateNode(nodeEntity);
 
 			// Write NC_NodeData / NC_SegmentEndData immediately so they exist on
 			// the entity during editing (not only after deselect).
-			manager.PersistNodeToECS(nodeEntity);
+			_manager.PersistNodeToEcs(nodeEntity);
 
 			// Mark the node as actively selected for rendering systems.
-			if (!EntityManager.HasComponent<NC_Highlighted>(nodeEntity))
-				EntityManager.AddComponentData(nodeEntity, NC_Highlighted.Default);
+			if (!EntityManager.HasComponent<NcHighlighted>(nodeEntity))
+				EntityManager.AddComponentData(nodeEntity, NcHighlighted.Default);
 		}
 
 		public void DeselectNode()
 		{
-			if (selectedNode != Entity.Null)
+			if (_selectedNode != Entity.Null)
 			{
-				if (!m_SuppressPersist)
-					manager.PersistNodeToECS(selectedNode);
-				m_SuppressPersist = false;
+				if (!_mSuppressPersist)
+					_manager.PersistNodeToEcs(_selectedNode);
+				_mSuppressPersist = false;
 
-				RemoveHighlight(selectedNode);
+				RemoveHighlight(_selectedNode);
 
-				var segEnds = manager.GetSegmentEnds(selectedNode);
+				var segEnds = _manager.GetSegmentEnds(_selectedNode);
 				if (segEnds != null)
 				{
 					foreach (var segEnd in segEnds)
@@ -137,7 +140,7 @@
 				}
 			}
 
-			selectedNode = Entity.Null;
+			_selectedNode = Entity.Null;
 		}
 	}
 }

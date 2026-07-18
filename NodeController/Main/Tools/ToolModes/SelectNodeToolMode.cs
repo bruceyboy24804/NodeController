@@ -1,4 +1,8 @@
-﻿namespace NodeController.Main.Tools.ToolModes {
+﻿using System.Collections.Generic;
+using Game.UI.Tooltip;
+using UnityEngine;
+
+namespace NodeController.Main.Tools.ToolModes {
 	using Game.Common;
 	using Game.Input;
 	using Game.Net;
@@ -15,51 +19,61 @@
 		public override ToolModeType Type => ToolModeType.Select;
 		public override bool ShowPanel => false;
 
-		private Entity hoveredEntity;
-		private RaycastHit lastHit;
-		private Entity hoveredNode;
+		private Entity _hoveredEntity;
+		private RaycastHit _lastHit;
+		private Entity _hoveredNode;
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
-			hoveredEntity = Entity.Null;
-			lastHit = default;
-			hoveredNode = Entity.Null;
+			_hoveredEntity = Entity.Null;
+			_lastHit = default;
+			_hoveredNode = Entity.Null;
 		}
 
 		public override void OnToolUpdate()
 		{
-			hoveredEntity = TryGetRaycast(out lastHit);
-			hoveredNode = Entity.Null;
+			_hoveredEntity = TryGetRaycast(out _lastHit);
+			_hoveredNode = Entity.Null;
 
-			if (hoveredEntity == Entity.Null) return;
+			if (_hoveredEntity == Entity.Null) return;
 
-			if (EntityManager.HasComponent<Node>(hoveredEntity))
+			if (EntityManager.HasComponent<Node>(_hoveredEntity))
 			{
-				hoveredNode = hoveredEntity;
+				_hoveredNode = _hoveredEntity;
 				return;
 			}
 
-			if (EntityManager.HasComponent<Edge>(hoveredEntity))
-				hoveredNode = ResolveNodeFromHit(hoveredEntity, lastHit);
+			if (EntityManager.HasComponent<Edge>(_hoveredEntity))
+				_hoveredNode = ResolveNodeFromHit(_hoveredEntity, _lastHit);
 		}
 
-		public override string GetToolInfo()
+		
+
+		
+		
+		public override IReadOnlyList<ITooltipEntry> GetHintTooltips(ProxyAction leftMouse, ProxyAction rightMouse)
 		{
-			if (hoveredNode != Entity.Null)
+			if (_hoveredNode != Entity.Null)
+				return new ITooltipEntry[]
+				{
+					TooltipEntry.Raw(string.Format(LocaleHelper.GetTooltip("SelectNodeInfo"), _hoveredNode.Index)),
+					new HintTooltipEntry("NodeController.HintTooltip.Select.Click", leftMouse),
+					new HintTooltipEntry("NodeController.HintTooltip.Common.Exit", rightMouse),
+				};
+
+			return new ITooltipEntry[]
 			{
-				return string.Format(LocaleHelper.GetTooltip("SelectNodeInfo"),
-					hoveredNode.Index) + "\n" + LocaleHelper.GetTooltip("SelectClickEdit");
-			}
-			return LocaleHelper.GetTooltip("SelectHover")
-				+ "\n" + LocaleHelper.GetTooltip("RightClickExit");
+				TooltipEntry.FromLocale("NodeController.SelectHover"),
+				new HintTooltipEntry("NodeController.HintTooltip.Common.Exit", rightMouse),
+			};
 		}
 
 		public override void OnPrimaryMouseClicked()
 		{
-			if (hoveredNode != Entity.Null
-				&& EntityManager.HasComponent<Node>(hoveredNode))
+			if (_hoveredNode != Entity.Null
+				&& EntityManager.HasComponent<Node>(_hoveredNode))
 			{
-				Tool.SelectNode(hoveredNode);
+				Tool.SelectNode(_hoveredNode);
 				Tool.PlaySelectSound();
 				Tool.SetMode(ToolModeType.Edit);
 			}
@@ -71,21 +85,21 @@
 			Tool.Disable();
 		}
 
-		public override void RenderOverlay(NCOverlayRenderSystem renderer)
+		public override void RenderOverlay(NcOverlayRenderSystem renderer)
 		{
-			if (hoveredNode == Entity.Null) return;
-			if (!EntityManager.HasComponent<Node>(hoveredNode)) return;
-			if (!EntityManager.HasBuffer<ConnectedEdge>(hoveredNode)) return;
+			if (_hoveredNode == Entity.Null) return;
+			if (!EntityManager.HasComponent<Node>(_hoveredNode)) return;
+			if (!EntityManager.HasBuffer<ConnectedEdge>(_hoveredNode)) return;
 
-			var color = Manager.IsModified(hoveredNode)
+			var color = Manager.IsModified(_hoveredNode)
 				? (UnityEngine.Color)Colors.Green
 				: (UnityEngine.Color)Colors.Yellow;
 
-			RenderNodeIntersection(renderer, hoveredNode, color, 0.5f);
+			RenderNodeIntersection(renderer, _hoveredNode, color, 0.5f);
 		}
 
 		private void RenderNodeIntersection(
-			NCOverlayRenderSystem renderer,
+			NcOverlayRenderSystem renderer,
 			Entity nodeEntity,
 			UnityEngine.Color color,
 			float width)

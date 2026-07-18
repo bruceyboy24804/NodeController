@@ -63,17 +63,20 @@ export const ToolModeType = {
   Select: 0,
   Edit: 1,
   DragEnd: 2,
-  DragCorner: 3,
   RotateEnd: 4,
-  RotateCorner: 5,
   Align: 6,
   ChangeMain: 7,
 } as const;
 
+export enum PanelPosition{
+  TopLeft = 0,
+  UniversalModMenu = 1,
+}
+
 // =====================================================================
 // Read bindings (C# → UI) — OneWayBinding
 // =====================================================================
-
+export const panelPosition$ = new OneWayBinding<PanelPosition>("panelPosition", PanelPosition.UniversalModMenu);
 // --- Tool state ---
 export const isToolActive$ = new OneWayBinding<boolean>("isToolActive", false);
 export const currentModeType$ = new OneWayBinding<number>("currentModeType", 0);

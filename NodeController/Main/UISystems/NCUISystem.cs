@@ -2,53 +2,57 @@
 	using Game.Tools;
 	using Colossal.UI.Binding;
 	using Unity.Entities;
+	using UnityEngine.InputSystem;
 	using NodeController.Extensions;
 	using NodeController.Main.Tools;
 
 	public partial class NCUISystem : ExtendedUISystemBase
 	{
-		private PrefixedLogger m_Log;
-		private NodeControllerTool tool;
-		private ToolSystem toolSystem;
+		private PrefixedLogger _mLog;
+		private NodeControllerTool _tool;
+		private ToolSystem _toolSystem;
 
-		private ValueBindingHelper<bool>              isToolActive;
-		private ValueBindingHelper<int>               currentModeType;
-		private ValueBindingHelper<bool>              hasSelectedNode;
-		private ValueBindingHelper<int>               selectedNodeModeValue;
-		private ValueBindingHelper<float>             selectedNodeShift;
-		private ValueBindingHelper<SegmentEndUIData[]> segmentEndDatas;
+		private ValueBindingHelper<bool>              _isToolActive;
+		private ValueBindingHelper<int>               _currentModeType;
+		private ValueBindingHelper<bool>              _hasSelectedNode;
+		private ValueBindingHelper<int>               _selectedNodeModeValue;
+		private ValueBindingHelper<float>             _selectedNodeShift;
+		private ValueBindingHelper<SegmentEndUIData[]> _segmentEndDatas;
 
-		private ValueBindingHelper<string>   nodeStyleType;
-		private ValueBindingHelper<string[]>  availableStyleTypes;
-		private ValueBindingHelper<bool>      supportFreeForm;
-		private ValueBindingHelper<bool>   supportSlope;
-		private ValueBindingHelper<bool>   supportStretch;
-		private ValueBindingHelper<bool>   supportShift;
-		private ValueBindingHelper<bool>   supportDeltaHeight;
-		private ValueBindingHelper<bool>   supportFollowSlope;
-		private ValueBindingHelper<bool>   supportCornerFlatEnd;
-		private ValueBindingHelper<bool>   hasRoad;
-		private ValueBindingHelper<bool>   underground;
-		private ValueBindingHelper<bool>   isTwoRoads;
+		private ValueBindingHelper<string>   _nodeStyleType;
+		private ValueBindingHelper<string[]>  _availableStyleTypes;
+		private ValueBindingHelper<bool>      _supportFreeForm;
+		private ValueBindingHelper<bool>   _supportSlope;
+		private ValueBindingHelper<bool>   _supportStretch;
+		private ValueBindingHelper<bool>   _supportShift;
+		private ValueBindingHelper<bool>   _supportDeltaHeight;
+		private ValueBindingHelper<bool>   _supportFollowSlope;
+		private ValueBindingHelper<bool>   _supportCornerFlatEnd;
+		private ValueBindingHelper<bool>   _hasRoad;
+		private ValueBindingHelper<bool>   _underground;
+		private ValueBindingHelper<bool>   _isTwoRoads;
 
-		private bool   m_LastIsToolActive;
-		private int    m_LastCurrentModeType;
-		private bool   m_LastHasSelectedNode;
-		private int    m_LastSelectedNodeModeValue;
-		private float  m_LastSelectedNodeShift;
-		private string   m_LastNodeStyleType;
-		private string[] m_LastAvailableStyleTypes;
-		private bool     m_LastSupportFreeForm;
-		private bool   m_LastSupportSlope;
-		private bool   m_LastSupportStretch;
-		private bool   m_LastSupportShift;
-		private bool   m_LastSupportDeltaHeight;
-		private bool   m_LastSupportFollowSlope;
-		private bool   m_LastSupportCornerFlatEnd;
-		private bool   m_LastHasRoad;
-		private bool   m_LastUnderground;
-		private bool   m_LastIsTwoRoads;
-		private int    m_LastSegmentEndsHash;
+		private bool   _mLastIsToolActive;
+		private int    _mLastCurrentModeType;
+		private bool   _mLastHasSelectedNode;
+		private int    _mLastSelectedNodeModeValue;
+		private float  _mLastSelectedNodeShift;
+		private string   _mLastNodeStyleType;
+		private string[] _mLastAvailableStyleTypes;
+		private bool     _mLastSupportFreeForm;
+		private bool   _mLastSupportSlope;
+		private bool   _mLastSupportStretch;
+		private bool   _mLastSupportShift;
+		private bool   _mLastSupportDeltaHeight;
+		private bool   _mLastSupportFollowSlope;
+		private bool   _mLastSupportCornerFlatEnd;
+		private bool   _mLastHasRoad;
+		private bool   _mLastUnderground;
+		private bool   _mLastIsTwoRoads;
+		private int    _mLastSegmentEndsHash;
+		
+		private ValueBindingHelper<ButtonPosition> _panelPositionBinding;
+		private bool _toggleHotkeyHeld;
 		
 
 		protected override bool UseKeyPrefixes => true;
@@ -57,44 +61,44 @@
 		{
 			base.OnCreate();
 
-			m_Log = new PrefixedLogger(nameof(NCUISystem));
-			m_Log.Debug("OnCreate()");
+			_mLog = new PrefixedLogger(nameof(NCUISystem));
+			_mLog.Debug("OnCreate()");
 
-			tool = World.GetOrCreateSystemManaged<NodeControllerTool>();
-			toolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
+			_tool = World.GetOrCreateSystemManaged<NodeControllerTool>();
+			_toolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
 
-			isToolActive          = CreateBinding("isToolActive",          false);
-			currentModeType       = CreateBinding("currentModeType",       0);
-			hasSelectedNode       = CreateBinding("hasSelectedNode",       false);
-			selectedNodeModeValue = CreateBinding("selectedNodeMode",      0);
-			selectedNodeShift     = CreateBinding("selectedNodeShift",     0f);
-			segmentEndDatas       = CreateBinding("segmentEnds",           System.Array.Empty<SegmentEndUIData>());
+			_isToolActive          = CreateBinding("isToolActive",          false);
+			_currentModeType       = CreateBinding("currentModeType",       0);
+			_hasSelectedNode       = CreateBinding("hasSelectedNode",       false);
+			_selectedNodeModeValue = CreateBinding("selectedNodeMode",      0);
+			_selectedNodeShift     = CreateBinding("selectedNodeShift",     0f);
+			_segmentEndDatas       = CreateBinding("segmentEnds",           System.Array.Empty<SegmentEndUIData>());
 
-			nodeStyleType       = CreateBinding("nodeStyleType",       "");
-			availableStyleTypes = CreateBinding("availableStyleTypes", System.Array.Empty<string>());
-			supportFreeForm     = CreateBinding("supportFreeForm",     false);
-			supportSlope        = CreateBinding("supportSlope",        false);
-			supportStretch      = CreateBinding("supportStretch",      false);
-			supportShift        = CreateBinding("supportShift",        false);
-			supportDeltaHeight  = CreateBinding("supportDeltaHeight",  false);
-			supportFollowSlope  = CreateBinding("supportFollowSlope",  false);
-			supportCornerFlatEnd = CreateBinding("supportCornerFlatEnd", false);
-			hasRoad             = CreateBinding("hasRoad",             false);
-			underground      = CreateBinding("underground",      false);
-			isTwoRoads       = CreateBinding("isTwoRoads",       false);
+			_nodeStyleType       = CreateBinding("nodeStyleType",       "");
+			_availableStyleTypes = CreateBinding("availableStyleTypes", System.Array.Empty<string>());
+			_supportFreeForm     = CreateBinding("supportFreeForm",     false);
+			_supportSlope        = CreateBinding("supportSlope",        false);
+			_supportStretch      = CreateBinding("supportStretch",      false);
+			_supportShift        = CreateBinding("supportShift",        false);
+			_supportDeltaHeight  = CreateBinding("supportDeltaHeight",  false);
+			_supportFollowSlope  = CreateBinding("supportFollowSlope",  false);
+			_supportCornerFlatEnd = CreateBinding("supportCornerFlatEnd", false);
+			_hasRoad             = CreateBinding("hasRoad",             false);
+			_underground      = CreateBinding("underground",      false);
+			_isTwoRoads       = CreateBinding("isTwoRoads",       false);
 
 			CreateTrigger("selectTool", () =>
 			{
-				m_Log.Debug("HandleSelectTool()");
-				toolSystem.activeTool = tool;
+				_mLog.Debug("HandleSelectTool()");
+				_toolSystem.activeTool = _tool;
 			});
 
-			CreateTrigger("setKeepDefaults", () => tool.SetKeepDefaults());
-			CreateTrigger("resetToDefault", () => tool.ResetToDefault());
+			CreateTrigger("setKeepDefaults", () => _tool.SetKeepDefaults());
+			CreateTrigger("resetToDefault", () => _tool.ResetToDefault());
 			CreateTrigger("makeStraight", () =>
 			{
-				if (tool.SelectedNode == Entity.Null) return;
-				tool.MakeStraightAll();
+				if (_tool.SelectedNode == Entity.Null) return;
+				_tool.MakeStraightAll();
 			});
 			CreateTrigger<int>("resetSegmentEnd",
 				(segIndex) => ResetSegmentEndByIndex(segIndex));
@@ -130,10 +134,10 @@
 					(seg) => SetFollowSlope(seg, value)));
 			CreateTrigger<int, bool>("setLeftFlatEnd",
 				(segIndex, value) => SetSegEndValue(segIndex,
-					(seg) => { seg.LeftFlatEnd = value; tool.Manager.RecalculateNode(tool.SelectedNode); tool.SyncAllSegmentEndsToECS(tool.SelectedNode); }));
+					(seg) => { seg.LeftFlatEnd = value; _tool.Manager.RecalculateNode(_tool.SelectedNode); _tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode); }));
 			CreateTrigger<int, bool>("setRightFlatEnd",
 				(segIndex, value) => SetSegEndValue(segIndex,
-					(seg) => { seg.RightFlatEnd = value; tool.Manager.RecalculateNode(tool.SelectedNode); tool.SyncAllSegmentEndsToECS(tool.SelectedNode); }));
+					(seg) => { seg.RightFlatEnd = value; _tool.Manager.RecalculateNode(_tool.SelectedNode); _tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode); }));
 			CreateTrigger<int, float>("setDeltaHeight",
 				(segIndex, value) => SetSegEndValue(segIndex,
 					(seg) => SetDeltaHeight(seg, value)));
@@ -148,191 +152,205 @@
 			CreateTrigger<int>("setAllCrosswalks",
 				(mode) => SetAllCrosswalks(mode));
 
-			CreateTrigger<bool>("setUnderground", (val) => tool.Underground = val);
-			CreateTrigger<int>("setHoveredSegment", (segIndex) => tool.HoveredSegmentIndex = segIndex);
+			CreateTrigger<bool>("setUnderground", (val) => _tool.Underground = val);
+			CreateTrigger<int>("setHoveredSegment", (segIndex) => _tool.HoveredSegmentIndex = segIndex);
 
 			CreateTrigger<int, float, float, float>("setLeftPosDelta",
-				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.LeftPosDelta = new UnityEngine.Vector3(x, y, z); tool.Manager.RecalculateNode(tool.SelectedNode); tool.SyncAllSegmentEndsToECS(tool.SelectedNode); } });
+				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.LeftPosDelta = new UnityEngine.Vector3(x, y, z); _tool.Manager.RecalculateNode(_tool.SelectedNode); _tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode); } });
 			CreateTrigger<int, float, float, float>("setRightPosDelta",
-				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.RightPosDelta = new UnityEngine.Vector3(x, y, z); tool.Manager.RecalculateNode(tool.SelectedNode); tool.SyncAllSegmentEndsToECS(tool.SelectedNode); } });
+				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.RightPosDelta = new UnityEngine.Vector3(x, y, z); _tool.Manager.RecalculateNode(_tool.SelectedNode); _tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode); } });
 			CreateTrigger<int, float, float, float>("setLeftDirDelta",
-				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.LeftDirDelta = new UnityEngine.Vector3(x, y, z); tool.Manager.RecalculateNode(tool.SelectedNode); tool.SyncAllSegmentEndsToECS(tool.SelectedNode); } });
+				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.LeftDirDelta = new UnityEngine.Vector3(x, y, z); _tool.Manager.RecalculateNode(_tool.SelectedNode); _tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode); } });
 			CreateTrigger<int, float, float, float>("setRightDirDelta",
-				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.RightDirDelta = new UnityEngine.Vector3(x, y, z); tool.Manager.RecalculateNode(tool.SelectedNode); tool.SyncAllSegmentEndsToECS(tool.SelectedNode); } });
+				(segIndex, x, y, z) => { var seg = GetSegEndByIndex(segIndex); if (seg != null) { seg.RightDirDelta = new UnityEngine.Vector3(x, y, z); _tool.Manager.RecalculateNode(_tool.SelectedNode); _tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode); } });
 
-			CreateTrigger("calculateShiftByNearby",          () => tool.CalculateShiftByNearby());
-			CreateTrigger("calculateShiftByIntersections",   () => tool.CalculateShiftByIntersections());
-			CreateTrigger("setShiftBetweenIntersections",    () => tool.SetShiftBetweenIntersections());
-			CreateTrigger("calculateTwistByNearby",          () => tool.CalculateTwistByNearby());
-			CreateTrigger("calculateTwistByIntersections",   () => tool.CalculateTwistByIntersections());
-			CreateTrigger("setTwistBetweenIntersections",    () => tool.SetTwistBetweenIntersections());
+			CreateTrigger("calculateShiftByNearby",          () => _tool.CalculateShiftByNearby());
+			CreateTrigger("calculateShiftByIntersections",   () => _tool.CalculateShiftByIntersections());
+			CreateTrigger("setShiftBetweenIntersections",    () => _tool.SetShiftBetweenIntersections());
+			CreateTrigger("calculateTwistByNearby",          () => _tool.CalculateTwistByNearby());
+			CreateTrigger("calculateTwistByIntersections",   () => _tool.CalculateTwistByIntersections());
+			CreateTrigger("setTwistBetweenIntersections",    () => _tool.SetTwistBetweenIntersections());
 
-			CreateTrigger<string>("setHoveredCorridorButton", (name) => tool.HoveredCorridorButton = name);
+			CreateTrigger<string>("setHoveredCorridorButton", (name) => _tool.HoveredCorridorButton = name);
+			
+			_panelPositionBinding = CreateBinding("panelPosition",  Mod.MSetting.ButtonPosition);
 			
 		}
 
 		protected override void OnUpdate()
 		{
+			var keyboard = Keyboard.current;
+			var isPressed = keyboard != null && keyboard.nKey.isPressed && keyboard.ctrlKey.isPressed;
+			if (isPressed && !_toggleHotkeyHeld)
+			{
+				if (_toolSystem.activeTool == _tool)
+					_tool.Disable();
+				else
+					_toolSystem.activeTool = _tool;
+			}
+			_toggleHotkeyHeld = isPressed;
+
 			PushChangedBindings();
 			base.OnUpdate();
 		}
 
 		private void PushChangedBindings()
 		{
-			var toolActive = toolSystem.activeTool == tool;
-			if (toolActive != m_LastIsToolActive)
+			_panelPositionBinding.Value = Mod.MSetting.ButtonPosition;
+			var toolActive = _toolSystem.activeTool == _tool;
+			if (toolActive != _mLastIsToolActive)
 			{
-				m_LastIsToolActive = toolActive;
-				isToolActive.Value = toolActive;
+				_mLastIsToolActive = toolActive;
+				_isToolActive.Value = toolActive;
 			}
 
-			var modeType = (int)tool.CurrentModeType;
-			if (modeType != m_LastCurrentModeType)
+			var modeType = (int)_tool.CurrentModeType;
+			if (modeType != _mLastCurrentModeType)
 			{
-				m_LastCurrentModeType = modeType;
-				currentModeType.Value = modeType;
+				_mLastCurrentModeType = modeType;
+				_currentModeType.Value = modeType;
 			}
 
-			var hasNode = tool.SelectedNode != Entity.Null;
-			if (hasNode != m_LastHasSelectedNode)
+			var hasNode = _tool.SelectedNode != Entity.Null;
+			if (hasNode != _mLastHasSelectedNode)
 			{
-				m_LastHasSelectedNode = hasNode;
-				hasSelectedNode.Value = hasNode;
+				_mLastHasSelectedNode = hasNode;
+				_hasSelectedNode.Value = hasNode;
 			}
 
-			var ug = tool.Underground;
-			if (ug != m_LastUnderground)
+			var ug = _tool.Underground;
+			if (ug != _mLastUnderground)
 			{
-				m_LastUnderground  = ug;
-				underground.Value  = ug;
+				_mLastUnderground  = ug;
+				_underground.Value  = ug;
 			}
 
 			if (!hasNode)
 			{
-				if (m_LastSelectedNodeModeValue != 0)  { m_LastSelectedNodeModeValue  = 0;  selectedNodeModeValue.Value  = 0; }
-				if (m_LastSelectedNodeShift     != 0f) { m_LastSelectedNodeShift      = 0f; selectedNodeShift.Value      = 0f; }
-				if (m_LastNodeStyleType         != "") { m_LastNodeStyleType          = ""; nodeStyleType.Value          = ""; }
-				if (m_LastAvailableStyleTypes?.Length > 0) { m_LastAvailableStyleTypes = System.Array.Empty<string>(); availableStyleTypes.Value = System.Array.Empty<string>(); }
-				if (m_LastSupportFreeForm)   { m_LastSupportFreeForm   = false; supportFreeForm.Value   = false; }
-				if (m_LastSupportSlope)         { m_LastSupportSlope         = false; supportSlope.Value         = false; }
-				if (m_LastSupportStretch)       { m_LastSupportStretch       = false; supportStretch.Value       = false; }
-				if (m_LastSupportShift)         { m_LastSupportShift         = false; supportShift.Value         = false; }
-				if (m_LastSupportDeltaHeight)   { m_LastSupportDeltaHeight   = false; supportDeltaHeight.Value   = false; }
-				if (m_LastSupportFollowSlope)   { m_LastSupportFollowSlope   = false; supportFollowSlope.Value   = false; }
-				if (m_LastSupportCornerFlatEnd) { m_LastSupportCornerFlatEnd = false; supportCornerFlatEnd.Value = false; }
-				if (m_LastHasRoad)              { m_LastHasRoad              = false; hasRoad.Value              = false; }
-				if (m_LastIsTwoRoads)           { m_LastIsTwoRoads           = false; isTwoRoads.Value           = false; }
-				if (m_LastSegmentEndsHash != 0)
+				if (_mLastSelectedNodeModeValue != 0)  { _mLastSelectedNodeModeValue  = 0;  _selectedNodeModeValue.Value  = 0; }
+				if (_mLastSelectedNodeShift     != 0f) { _mLastSelectedNodeShift      = 0f; _selectedNodeShift.Value      = 0f; }
+				if (_mLastNodeStyleType         != "") { _mLastNodeStyleType          = ""; _nodeStyleType.Value          = ""; }
+				if (_mLastAvailableStyleTypes?.Length > 0) { _mLastAvailableStyleTypes = System.Array.Empty<string>(); _availableStyleTypes.Value = System.Array.Empty<string>(); }
+				if (_mLastSupportFreeForm)   { _mLastSupportFreeForm   = false; _supportFreeForm.Value   = false; }
+				if (_mLastSupportSlope)         { _mLastSupportSlope         = false; _supportSlope.Value         = false; }
+				if (_mLastSupportStretch)       { _mLastSupportStretch       = false; _supportStretch.Value       = false; }
+				if (_mLastSupportShift)         { _mLastSupportShift         = false; _supportShift.Value         = false; }
+				if (_mLastSupportDeltaHeight)   { _mLastSupportDeltaHeight   = false; _supportDeltaHeight.Value   = false; }
+				if (_mLastSupportFollowSlope)   { _mLastSupportFollowSlope   = false; _supportFollowSlope.Value   = false; }
+				if (_mLastSupportCornerFlatEnd) { _mLastSupportCornerFlatEnd = false; _supportCornerFlatEnd.Value = false; }
+				if (_mLastHasRoad)              { _mLastHasRoad              = false; _hasRoad.Value              = false; }
+				if (_mLastIsTwoRoads)           { _mLastIsTwoRoads           = false; _isTwoRoads.Value           = false; }
+				if (_mLastSegmentEndsHash != 0)
 				{
-					m_LastSegmentEndsHash = 0;
-					segmentEndDatas.Value = System.Array.Empty<SegmentEndUIData>();
+					_mLastSegmentEndsHash = 0;
+					_segmentEndDatas.Value = System.Array.Empty<SegmentEndUIData>();
 				}
 				return;
 			}
 
 			var modeVal = GetNodeModeValue();
-			if (modeVal != m_LastSelectedNodeModeValue)
+			if (modeVal != _mLastSelectedNodeModeValue)
 			{
-				m_LastSelectedNodeModeValue = modeVal;
-				selectedNodeModeValue.Value = modeVal;
+				_mLastSelectedNodeModeValue = modeVal;
+				_selectedNodeModeValue.Value = modeVal;
 			}
 
 			var shift = GetNodeShift();
-			if (shift != m_LastSelectedNodeShift)
+			if (shift != _mLastSelectedNodeShift)
 			{
-				m_LastSelectedNodeShift = shift;
-				selectedNodeShift.Value = shift;
+				_mLastSelectedNodeShift = shift;
+				_selectedNodeShift.Value = shift;
 			}
 
 			var styleType = GetNodeStyleTypeName();
-			if (styleType != m_LastNodeStyleType)
+			if (styleType != _mLastNodeStyleType)
 			{
-				m_LastNodeStyleType = styleType;
-				nodeStyleType.Value = styleType;
+				_mLastNodeStyleType = styleType;
+				_nodeStyleType.Value = styleType;
 			}
 
 			var available = GetAvailableStyleTypeNames();
-			if (!StringArrayEquals(available, m_LastAvailableStyleTypes))
+			if (!StringArrayEquals(available, _mLastAvailableStyleTypes))
 			{
-				m_LastAvailableStyleTypes = available;
-				availableStyleTypes.Value = available;
+				_mLastAvailableStyleTypes = available;
+				_availableStyleTypes.Value = available;
 			}
 
 			var freeForm = GetSupportFreeForm();
-			if (freeForm != m_LastSupportFreeForm)
+			if (freeForm != _mLastSupportFreeForm)
 			{
-				m_LastSupportFreeForm  = freeForm;
-				supportFreeForm.Value  = freeForm;
+				_mLastSupportFreeForm  = freeForm;
+				_supportFreeForm.Value  = freeForm;
 			}
 
 			var slope = GetStyleFlag(s => s.SupportSlope);
-			if (slope != m_LastSupportSlope)
+			if (slope != _mLastSupportSlope)
 			{
-				m_LastSupportSlope  = slope;
-				supportSlope.Value  = slope;
+				_mLastSupportSlope  = slope;
+				_supportSlope.Value  = slope;
 			}
 
 			var stretch = GetStyleFlag(s => s.SupportStretch);
-			if (stretch != m_LastSupportStretch)
+			if (stretch != _mLastSupportStretch)
 			{
-				m_LastSupportStretch  = stretch;
-				supportStretch.Value  = stretch;
+				_mLastSupportStretch  = stretch;
+				_supportStretch.Value  = stretch;
 			}
 
 			var sshift = GetStyleFlag(s => s.SupportShift);
-			if (sshift != m_LastSupportShift)
+			if (sshift != _mLastSupportShift)
 			{
-				m_LastSupportShift  = sshift;
-				supportShift.Value  = sshift;
+				_mLastSupportShift  = sshift;
+				_supportShift.Value  = sshift;
 			}
 
 			var deltaHeight = GetStyleFlag(s => s.SupportDeltaHeight);
-			if (deltaHeight != m_LastSupportDeltaHeight)
+			if (deltaHeight != _mLastSupportDeltaHeight)
 			{
-				m_LastSupportDeltaHeight  = deltaHeight;
-				supportDeltaHeight.Value  = deltaHeight;
+				_mLastSupportDeltaHeight  = deltaHeight;
+				_supportDeltaHeight.Value  = deltaHeight;
 			}
 
 			var followSlope = GetStyleFlag(s => s.SupportFollowMainSlope);
-			if (followSlope != m_LastSupportFollowSlope)
+			if (followSlope != _mLastSupportFollowSlope)
 			{
-				m_LastSupportFollowSlope  = followSlope;
-				supportFollowSlope.Value  = followSlope;
+				_mLastSupportFollowSlope  = followSlope;
+				_supportFollowSlope.Value  = followSlope;
 			}
 
 			var cornerFlatEnd = GetStyleFlag(s => s.SupportCornerFlatEnd);
-			if (cornerFlatEnd != m_LastSupportCornerFlatEnd)
+			if (cornerFlatEnd != _mLastSupportCornerFlatEnd)
 			{
-				m_LastSupportCornerFlatEnd  = cornerFlatEnd;
-				supportCornerFlatEnd.Value  = cornerFlatEnd;
+				_mLastSupportCornerFlatEnd  = cornerFlatEnd;
+				_supportCornerFlatEnd.Value  = cornerFlatEnd;
 			}
 
 			var road = GetHasRoad();
-			if (road != m_LastHasRoad)
+			if (road != _mLastHasRoad)
 			{
-				m_LastHasRoad  = road;
-				hasRoad.Value  = road;
+				_mLastHasRoad  = road;
+				_hasRoad.Value  = road;
 			}
 
-			var twoRoads = tool.SelectedNode != Unity.Entities.Entity.Null
-				&& tool.Manager.GetOrCreateNodeData(tool.SelectedNode).IsTwoRoads;
-			if (twoRoads != m_LastIsTwoRoads)
+			var twoRoads = _tool.SelectedNode != Unity.Entities.Entity.Null
+				&& _tool.Manager.GetOrCreateNodeData(_tool.SelectedNode).IsTwoRoads;
+			if (twoRoads != _mLastIsTwoRoads)
 			{
-				m_LastIsTwoRoads  = twoRoads;
-				isTwoRoads.Value  = twoRoads;
+				_mLastIsTwoRoads  = twoRoads;
+				_isTwoRoads.Value  = twoRoads;
 			}
 
 			var segHash = GetSegmentEndsHash();
-			if (segHash != m_LastSegmentEndsHash)
+			if (segHash != _mLastSegmentEndsHash)
 			{
-				m_LastSegmentEndsHash = segHash;
-				segmentEndDatas.Value = GetSegmentEndDatas();
+				_mLastSegmentEndsHash = segHash;
+				_segmentEndDatas.Value = GetSegmentEndDatas();
 			}
 		}
 
 		protected override void OnDestroy()
 		{
-			m_Log.Debug("OnDestroy()");
+			_mLog.Debug("OnDestroy()");
 			base.OnDestroy();
 		}
 	}

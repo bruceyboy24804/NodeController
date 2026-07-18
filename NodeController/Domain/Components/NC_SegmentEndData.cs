@@ -9,9 +9,9 @@ namespace NodeController.Domain.Components {
 	/// Written by <c>NodeControllerManager.PersistNodeToECS</c>; read back on <c>SelectNode</c>.
 	/// </summary>
 	[InternalBufferCapacity(0)]
-	public struct NC_SegmentEndData : IBufferElementData, ISerializable
+	public struct NcSegmentEndData : IBufferElementData, ISerializable
 	{
-		private const int kVersion = 2;
+		private const int KVersion = 2;
 
 		// ----- identity -----
 		/// <summary>The segment edge entity this element belongs to.</summary>
@@ -59,7 +59,7 @@ namespace NodeController.Domain.Components {
 
 		public void Serialize<TWriter>(TWriter writer) where TWriter : IWriter
 		{
-			writer.Write(kVersion);
+			writer.Write(KVersion);
 			writer.Write(SegmentEntity);
 			writer.Write(Mode);
 			writer.Write(CrosswalkMode);

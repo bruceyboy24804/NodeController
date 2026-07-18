@@ -1,4 +1,7 @@
-﻿namespace NodeController.Main.Tools.ToolModes {
+﻿using Game.Input;
+using Game.UI.Tooltip;
+
+namespace NodeController.Main.Tools.ToolModes {
 	using System.Collections.Generic;
 	using Game.Net;
 	using Game.Rendering;
@@ -44,18 +47,18 @@
 				SegEnd != null && ReferenceEquals(SegEnd, other.SegEnd) && Side == other.Side;
 		}
 
-		private readonly List<SideRef> m_targets = new();
+		private readonly List<SideRef> _mTargets = new();
 
-		private SideRef? m_hovered;
-		private SideRef? m_selected;
+		private SideRef? _mHovered;
+		private SideRef? _mSelected;
 
-		private bool IsHovered => m_hovered.HasValue;
-		private bool IsSelected => m_selected.HasValue;
+		private bool IsHovered => _mHovered.HasValue;
+		private bool IsSelected => _mSelected.HasValue;
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
-			m_hovered = null;
-			m_selected = null;
+			_mHovered = null;
+			_mSelected = null;
 			SelectTargets();
 		}
 
@@ -67,28 +70,24 @@
 				return;
 			}
 
-			if (!IsSelected && !ShiftHeld)
-			{
-				Tool.SetDefaultMode();
-				return;
-			}
+			
 
-			var prevHovered = m_hovered;
-			m_hovered = null;
+			var prevHovered = _mHovered;
+			_mHovered = null;
 			float bestT = float.MaxValue;
 
-			foreach (var target in m_targets)
+			foreach (var target in _mTargets)
 			{
 				if (Tool.RaySphereTest(target.MarkerPosition,
 					SegmentEndData.CenterRadius, out var t) && t < bestT)
 				{
 					bestT = t;
-					m_hovered = target;
+					_mHovered = target;
 				}
 			}
 
 			if (IsHovered && (!prevHovered.HasValue
-					|| !m_hovered.Value.SameAs(prevHovered.Value)))
+					|| !_mHovered.Value.SameAs(prevHovered.Value)))
 				Tool.PlayHoverSound();
 		}
 
@@ -98,7 +97,7 @@
 			{
 				if (IsHovered)
 				{
-					m_selected = m_hovered;
+					_mSelected = _mHovered;
 					SelectTargets();
 					Tool.PlaySelectSound();
 				}
@@ -114,7 +113,7 @@
 		{
 			if (IsSelected)
 			{
-				m_selected = null;
+				_mSelected = null;
 				SelectTargets();
 				Tool.PlayCancelSound();
 			}
@@ -127,9 +126,9 @@
 
 		private void ApplyAlign()
 		{
-			if (!m_selected.HasValue || !m_hovered.HasValue) return;
-			var src = m_selected.Value;
-			var tgt = m_hovered.Value;
+			if (!_mSelected.HasValue || !_mHovered.HasValue) return;
+			var src = _mSelected.Value;
+			var tgt = _mHovered.Value;
 			if (src.SegEnd == null) return;
 
 			var segEntity = src.SegEnd.SegmentEntity;
@@ -157,13 +156,13 @@
 				+ perp * newShift;
 			src.SegEnd.Shift = newShift;
 
-			Tool.WriteCurveAndMark(src.SegEnd);
+			ApplyModification(src.SegEnd, src.SegEnd.Endpoint, src.SegEnd.ControlPoint);
 			Tool.PlayDragStartSound();
 		}
 
 		private void SelectTargets()
 		{
-			m_targets.Clear();
+			_mTargets.Clear();
 			var segEnds = Manager.GetSegmentEnds(Tool.SelectedNode);
 			if (segEnds == null) return;
 
@@ -174,21 +173,21 @@
 				if (!IsSelected)
 				{
 					if (seg.LeftSide != null)
-						m_targets.Add(new SideRef(seg, SideType.Left));
+						_mTargets.Add(new SideRef(seg, SideType.Left));
 					if (seg.RightSide != null)
-						m_targets.Add(new SideRef(seg, SideType.Right));
+						_mTargets.Add(new SideRef(seg, SideType.Right));
 				}
-				else if (!ReferenceEquals(seg, m_selected.Value.SegEnd))
+				else if (!ReferenceEquals(seg, _mSelected.Value.SegEnd))
 				{
-					var targetSide = m_selected.Value.Side == SideType.Left
+					var targetSide = _mSelected.Value.Side == SideType.Left
 						? SideType.Right : SideType.Left;
 					if (seg[targetSide] != null)
-						m_targets.Add(new SideRef(seg, targetSide));
+						_mTargets.Add(new SideRef(seg, targetSide));
 				}
 			}
 
 			if (IsSelected)
-				TryAddFarNodeTarget(m_selected.Value);
+				TryAddFarNodeTarget(_mSelected.Value);
 		}
 
 		private void TryAddFarNodeTarget(SideRef src)
@@ -220,20 +219,25 @@
 			var farSegEnd = Manager.GetOpposingSegmentEnd(src.SegEnd);
 			if (farSegEnd != null) farShift = farSegEnd.Shift;
 
-			m_targets.Add(new SideRef(farMarkerPos, farSide, farShift, src.HalfWidth));
+			_mTargets.Add(new SideRef(farMarkerPos, farSide, farShift, src.HalfWidth));
 		}
 
-		public override string GetToolInfo()
+		public override IReadOnlyList<ITooltipEntry> GetHintTooltips(ProxyAction leftMouse, ProxyAction rightMouse)
 		{
 			if (!IsSelected)
-				return LocaleHelper.GetTooltip("AlignSelectSource")
-					+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
-			return LocaleHelper.GetTooltip("AlignClickAlign")
-				+ "\n" + LocaleHelper.GetTooltip("AlignShiftAll")
-				+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
+				return new List<HintTooltipEntry>()
+				{
+					new ("NodeController.HintTooltip.Align.SelectSource", leftMouse),
+					new ("NodeController.HintTooltip.Common.Cancel", rightMouse),
+				};
+			return new List<HintTooltipEntry>()
+			{
+				new ("NodeController.HintTooltip.Align.Apply", leftMouse),
+				new ("NodeController.HintTooltip.Common.Cancel", rightMouse),
+			};
 		}
 
-		public override void RenderOverlay(NCOverlayRenderSystem renderer)
+		public override void RenderOverlay(NcOverlayRenderSystem renderer)
 		{
 			var selectedNode = Tool.SelectedNode;
 			if (selectedNode == Unity.Entities.Entity.Null) return;
@@ -251,9 +255,9 @@
 			}
 
 			var green = new Color(0.2f, 1f, 0.2f, 0.9f);
-			foreach (var target in m_targets)
+			foreach (var target in _mTargets)
 			{
-				if (IsHovered && m_hovered.Value.SameAs(target)) continue;
+				if (IsHovered && _mHovered.Value.SameAs(target)) continue;
 				renderer.DrawLateCircle(green, green, 0f, 0,
 					new float2(0f, 1f), target.MarkerPosition, width);
 			}
@@ -261,13 +265,13 @@
 			if (IsHovered)
 			{
 				var cyan = new Color(0f, 0.9f, 1f, 1f);
-				var hoverPos = m_hovered.Value.MarkerPosition;
+				var hoverPos = _mHovered.Value.MarkerPosition;
 				renderer.DrawLateCircle(cyan, cyan, 0f, 0,
 					new float2(0f, 1f), hoverPos, width * 1.3f);
 
 				if (IsSelected)
 				{
-					var srcPos = m_selected.Value.MarkerPosition;
+					var srcPos = _mSelected.Value.MarkerPosition;
 					var previewColor = new Color(1f, 1f, 1f, 0.6f);
 					renderer.DrawLine(previewColor, previewColor, 0.15f,
 						OverlayRenderSystem.StyleFlags.Projected,
@@ -281,7 +285,7 @@
 				var purple = (Color)Colors.Purple;
 				renderer.DrawCircle(purple, purple, 0f, 0,
 					new float2(0f, 1f),
-					m_selected.Value.MarkerPosition, width * 1.2f);
+					_mSelected.Value.MarkerPosition, width * 1.2f);
 			}
 		}
 	}

@@ -14,21 +14,21 @@
 			public Material Material;
 		}
 
-		private readonly OverlayRenderSystem overlayRenderSystem;
-		private readonly RenderingSystem renderingSystem;
-		private readonly Dictionary<string, TextMeshEntry> cache = new();
-		private readonly int faceColorID;
+		private readonly OverlayRenderSystem _overlayRenderSystem;
+		private readonly RenderingSystem _renderingSystem;
+		private readonly Dictionary<string, TextMeshEntry> _cache = new();
+		private readonly int _faceColorID;
 
 		private readonly List<(Mesh mesh, Material material, Matrix4x4 matrix)>
-			pendingDraws = new();
+			_pendingDraws = new();
 
 		public OverlayTextRenderer(
 			OverlayRenderSystem overlayRenderSystem,
 			RenderingSystem renderingSystem)
 		{
-			this.overlayRenderSystem = overlayRenderSystem;
-			this.renderingSystem = renderingSystem;
-			faceColorID = Shader.PropertyToID("_FaceColor");
+			this._overlayRenderSystem = overlayRenderSystem;
+			this._renderingSystem = renderingSystem;
+			_faceColorID = Shader.PropertyToID("_FaceColor");
 
 			RenderPipelineManager.beginContextRendering += Render;
 		}
@@ -41,12 +41,12 @@
 
 		public void ClearCache()
 		{
-			foreach (var entry in cache.Values)
+			foreach (var entry in _cache.Values)
 			{
 				if (entry.Mesh != null) Object.Destroy(entry.Mesh);
 				if (entry.Material != null) Object.Destroy(entry.Material);
 			}
-			cache.Clear();
+			_cache.Clear();
 		}
 
 		public void DrawText(
@@ -59,17 +59,17 @@
 
 			var key = $"{text}_{ColorUtility.ToHtmlStringRGBA(color)}";
 
-			if (!cache.TryGetValue(key, out var entry))
+			if (!_cache.TryGetValue(key, out var entry))
 			{
 				entry = CreateTextMesh(text, color);
 				if (entry.Mesh == null) return;
-				cache[key] = entry;
+				_cache[key] = entry;
 			}
 
 			var pos = new Vector3(position.x, position.y + 1f, position.z);
 			var scale = new Vector3(size, size, size);
 
-			pendingDraws.Add((entry.Mesh, entry.Material,
+			_pendingDraws.Add((entry.Mesh, entry.Material,
 				Matrix4x4.TRS(pos, Quaternion.identity, scale)));
 		}
 
@@ -77,10 +77,10 @@
 			ScriptableRenderContext context,
 			List<Camera> cameras)
 		{
-			if (pendingDraws.Count == 0) return;
-			if (renderingSystem.hideOverlay)
+			if (_pendingDraws.Count == 0) return;
+			if (_renderingSystem.hideOverlay)
 			{
-				pendingDraws.Clear();
+				_pendingDraws.Clear();
 				return;
 			}
 
@@ -93,7 +93,7 @@
 				var rotation = Quaternion.LookRotation(
 					cam.transform.forward, cam.transform.up);
 
-				foreach (var (mesh, material, matrix) in pendingDraws)
+				foreach (var (mesh, material, matrix) in _pendingDraws)
 				{
 					var pos = matrix.GetColumn(3);
 					var scaleX = matrix.GetColumn(0).magnitude;
@@ -109,12 +109,12 @@
 				}
 			}
 
-			pendingDraws.Clear();
+			_pendingDraws.Clear();
 		}
 
 		private TextMeshEntry CreateTextMesh(string text, Color color)
 		{
-			var textMesh = overlayRenderSystem.GetTextMesh();
+			var textMesh = _overlayRenderSystem.GetTextMesh();
 			if (textMesh == null) return default;
 
 			var savedColor = textMesh.color;
@@ -175,9 +175,9 @@
 			material.SetFloat("_FaceDilate", 0f);
 			material.SetFloat("_OutlineWidth", 0f);
 
-			overlayRenderSystem.CopyFontAtlasParameters(
+			_overlayRenderSystem.CopyFontAtlasParameters(
 				tmpMeshInfo.material, material);
-			material.SetColor(faceColorID, color);
+			material.SetColor(_faceColorID, color);
 
 			textMesh.color = savedColor;
 			textMesh.fontSize = savedFontSize;

@@ -68,16 +68,16 @@
 		public float VehicleTwist { get; private set; }
 
 
-		private float offsetValue;
-		private float rotateValue;
-		private bool keepDefault;
-		private float slopeValue;
-		private float shiftValue;
-		private float stretchValue = 1f;
-		private float twistValue = 0f;
-		private bool? collisionValue;
-		private bool forceNodeLessValue;
-		private bool? followSlopeValue;
+		private float _offsetValue;
+		private float _rotateValue;
+		private bool _keepDefault;
+		private float _slopeValue;
+		private float _shiftValue;
+		private float _stretchValue = 1f;
+		private float _twistValue = 0f;
+		private bool? _collisionValue;
+		private bool _forceNodeLessValue;
+		private bool? _followSlopeValue;
 
 		public bool? NoMarkings { get; set; }
 		public Mode Mode { get; set; } = Mode.Flat;
@@ -85,7 +85,7 @@
 
 		public float OffsetValue
 		{
-			get => offsetValue;
+			get => _offsetValue;
 			set
 			{
 				SetOffset(value, changeRotate: true);
@@ -97,10 +97,10 @@
 		{
 			get
 			{
-				if (offsetValue <= 0f) return 0f;
+				if (_offsetValue <= 0f) return 0f;
 				var length = RawSegmentBezier.Length;
-				if (offsetValue >= length) return 1f;
-				return RawSegmentBezier.Travel(offsetValue);
+				if (_offsetValue >= length) return 1f;
+				return RawSegmentBezier.Travel(_offsetValue);
 			}
 		}
 
@@ -113,7 +113,7 @@
 
 		private float RotateValue
 		{
-			get => rotateValue;
+			get => _rotateValue;
 			set
 			{
 				SetRotate(value);
@@ -125,45 +125,45 @@
 		private float MaxRotate { get; set; }
 		public float RawRotateValue
 		{
-			get => rotateValue;
-			set => rotateValue = value;
+			get => _rotateValue;
+			set => _rotateValue = value;
 		}
 
 		/// <summary>Raw backing fields for persist/load — bypass side-effect setters.</summary>
 		public float RawOffsetValue
 		{
-			get => offsetValue;
-			set => offsetValue = value;
+			get => _offsetValue;
+			set => _offsetValue = value;
 		}
 		public float RawSlopeValue
 		{
-			get => slopeValue;
-			set => slopeValue = value;
+			get => _slopeValue;
+			set => _slopeValue = value;
 		}
 		public float RawTwistValue
 		{
-			get => twistValue;
-			set => twistValue = value;
+			get => _twistValue;
+			set => _twistValue = value;
 		}
 		public float RawShiftValue
 		{
-			get => shiftValue;
-			set => shiftValue = value;
+			get => _shiftValue;
+			set => _shiftValue = value;
 		}
 		public float RawStretchValue
 		{
-			get => stretchValue;
-			set => stretchValue = value;
+			get => _stretchValue;
+			set => _stretchValue = value;
 		}
 		public bool? CollisionRaw
 		{
-			get => collisionValue;
-			set => collisionValue = value;
+			get => _collisionValue;
+			set => _collisionValue = value;
 		}
 		public bool? FollowSlopeRaw
 		{
-			get => followSlopeValue;
-			set => followSlopeValue = value;
+			get => _followSlopeValue;
+			set => _followSlopeValue = value;
 		}
 		public float MinRotateAngle => Mode != Mode.FreeForm ? MinRotate : -180f;
 		public float MaxRotateAngle => Mode != Mode.FreeForm ? MaxRotate : 180f;
@@ -172,7 +172,7 @@
 		{
 			get
 			{
-				if (Mode != Mode.FreeForm) return rotateValue;
+				if (Mode != Mode.FreeForm) return _rotateValue;
 				var originDir = ((float3)LeftSide.OriginalPos - (float3)RightSide.OriginalPos).xz;
 				var currentDir = ((float3)LeftSide.StartPos - (float3)RightSide.StartPos).xz;
 				return math.degrees(MathUtils.RotationAngleSignedRight(
@@ -218,20 +218,20 @@
 
 		public float SlopeAngle
 		{
-			get => Mode != Mode.FreeForm ? slopeValue : 0f;
-			set => slopeValue = value;
+			get => Mode != Mode.FreeForm ? _slopeValue : 0f;
+			set => _slopeValue = value;
 		}
 
 		public float Shift
 		{
 			get => Mode != Mode.FreeForm
-				? shiftValue
+				? _shiftValue
 				: (RightPosDelta.z + LeftPosDelta.z) * 0.5f;
 			set
 			{
 				if (Mode != Mode.FreeForm)
 				{
-					shiftValue = value;
+					_shiftValue = value;
 				}
 				else
 				{
@@ -248,12 +248,12 @@
 
 		public float Stretch
 		{
-			get => stretchValue;
+			get => _stretchValue;
 			set
 			{
 				if (Mode != Mode.FreeForm)
 				{
-					stretchValue = value;
+					_stretchValue = value;
 				}
 				else
 				{
@@ -285,24 +285,24 @@
 		/// </summary>
 		public float Twist
 		{
-			get => Mode != Mode.FreeForm ? twistValue : 0f;
+			get => Mode != Mode.FreeForm ? _twistValue : 0f;
 			set
 			{
 				if (Mode != Mode.FreeForm)
-					twistValue = value;
+					_twistValue = value;
 			}
 		}
 
 		public bool? Collision
 		{
-			get => (Mode == Mode.FreeForm || IsNodeLess) ? false : collisionValue;
-			set => collisionValue = value;
+			get => (Mode == Mode.FreeForm || IsNodeLess) ? false : _collisionValue;
+			set => _collisionValue = value;
 		}
 
 		public bool? FollowSlope
 		{
-			get => IsMainRoad ? true : followSlopeValue;
-			set => followSlopeValue = value;
+			get => IsMainRoad ? true : _followSlopeValue;
+			set => _followSlopeValue = value;
 		}
 
 		public float DeltaHeight
@@ -353,8 +353,8 @@
 
 		public bool KeepDefaults
 		{
-			get => keepDefault;
-			set => keepDefault = value;
+			get => _keepDefault;
+			set => _keepDefault = value;
 		}
 
 		public float WidthRatio => Mode switch
@@ -367,14 +367,14 @@
 
 		public float HeightRatio => 0f;
 
-		public bool IsStartBorderOffset => offsetValue == MinOffset;
-		public bool IsEndBorderOffset => offsetValue == MaxOffset;
+		public bool IsStartBorderOffset => _offsetValue == MinOffset;
+		public bool IsEndBorderOffset => _offsetValue == MaxOffset;
 
 		public bool IsBorderRotate =>
-			rotateValue == MinRotate || rotateValue == MaxRotate;
+			_rotateValue == MinRotate || _rotateValue == MaxRotate;
 
 		public bool IsMinBorderT =>
-			rotateValue >= 0 ? LeftSide.IsMinBorderT : RightSide.IsMinBorderT;
+			_rotateValue >= 0 ? LeftSide.IsMinBorderT : RightSide.IsMinBorderT;
 
 		public bool IsShort =>
 			(LeftSide?.IsShort ?? false) || (RightSide?.IsShort ?? false);
@@ -568,7 +568,7 @@
 
 
 		public void Render(
-			NCOverlayRenderSystem renderer,
+			NcOverlayRenderSystem renderer,
 			OverlayData contourData, OverlayData circleData, OverlayData centerData)
 		{
 			if (!HasOverlayData) return;
@@ -582,7 +582,7 @@
 		}
 
 		public void RenderContour(
-			NCOverlayRenderSystem renderer, OverlayData data, bool fullCrossbar = false)
+			NcOverlayRenderSystem renderer, OverlayData data, bool fullCrossbar = false)
 		{
 			if (!HasOverlayData) return;
 
@@ -624,7 +624,7 @@
 		}
 
 		public void RenderCenter(
-			NCOverlayRenderSystem renderer, OverlayData data)
+			NcOverlayRenderSystem renderer, OverlayData data)
 		{
 			var color = data.Color ?? (Color)Colors.White;
 			renderer.DrawCircle(color, color, 0f, 0,
@@ -632,7 +632,7 @@
 		}
 
 		public void RenderCircle(
-			NCOverlayRenderSystem renderer, OverlayData data)
+			NcOverlayRenderSystem renderer, OverlayData data)
 		{
 			var color = data.Color ?? (Color)Colors.White;
 			var fill = new Color(0f, 0f, 0f, 0f);
@@ -641,7 +641,7 @@
 		}
 
 		public void RenderGuides(
-			NCOverlayRenderSystem renderer,
+			NcOverlayRenderSystem renderer,
 			OverlayData dataAllow, OverlayData dataForbidden, OverlayData dataDefault)
 		{
 			LeftSide?.RenderGuides(renderer, dataAllow, dataForbidden, dataDefault);
@@ -740,7 +740,7 @@
 
 		public void SetOffset(float value, bool changeRotate = false)
 		{
-			offsetValue = Mathf.Clamp(value, MinOffset, MaxOffset);
+			_offsetValue = Mathf.Clamp(value, MinOffset, MaxOffset);
 			if (changeRotate && IsMinBorderT)
 				SetRotate(0f, true);
 		}
@@ -749,7 +749,26 @@
 		{
 			if (recalculateLimits)
 				CalculateMinMaxRotate();
-			rotateValue = Mathf.Clamp(value, MinRotate, MaxRotate);
+			NormalizeRotateLimits();
+			_rotateValue = Mathf.Clamp(value, MinRotate, MaxRotate);
+		}
+
+		private void NormalizeRotateLimits()
+		{
+			if (float.IsNaN(MinRotate) || float.IsNaN(MaxRotate)
+				|| float.IsInfinity(MinRotate) || float.IsInfinity(MaxRotate))
+			{
+				MinRotate = NodeStyle.MinRotate;
+				MaxRotate = NodeStyle.MaxRotate;
+				return;
+			}
+
+			if (MinRotate > MaxRotate)
+			{
+				var temp = MinRotate;
+				MinRotate = MaxRotate;
+				MaxRotate = temp;
+			}
 		}
 
 		private void SetPossibleOffset(NodeStyle style)
@@ -832,7 +851,7 @@
 					else if (forceStyle || IsUntouchable)
 						SetOffset(GetMinCornerOffset(style.DefaultOffset));
 					else
-						SetOffset(offsetValue);
+						SetOffset(_offsetValue);
 					break;
 				}
 				case Mode.FreeForm:
@@ -964,6 +983,7 @@
 			MaxRotate = Mathf.Clamp(
 				Mathf.Min(endLeft, startRight),
 				NodeStyle.MinRotate, NodeStyle.MaxRotate);
+			NormalizeRotateLimits();
 		}
 
 		internal void CalculateOffset()
@@ -974,20 +994,20 @@
 			{
 				LeftSide.RawT = LeftSide.DefaultT;
 				RightSide.RawT = RightSide.DefaultT;
-				SetByCornersCS1();
+				SetByCornersCs1();
 			}
 			else
 			{
-				SetOffset(offsetValue);
-				SetRotate(rotateValue, true);
+				SetOffset(_offsetValue);
+				SetRotate(_rotateValue, true);
 				var t = OffsetT;
-				LeftSide.RawT = GetCornerOffsetCS1(LeftSide, t);
-				RightSide.RawT = GetCornerOffsetCS1(RightSide, t);
+				LeftSide.RawT = GetCornerOffsetCs1(LeftSide, t);
+				RightSide.RawT = GetCornerOffsetCs1(RightSide, t);
 			}
 		}
 
 
-		private void SetByCornersCS1(SideType? prioritySide = null)
+		private void SetByCornersCs1(SideType? prioritySide = null)
 		{
 			if (LeftSide == null || RightSide == null) return;
 
@@ -1042,7 +1062,7 @@
 				if (Intersection.CalculateSingle(
 					additional, line, out t, out _)
 					&& Math.Abs(t) <= 0.05f)
-					SetRotate(rotateValue, true);
+					SetRotate(_rotateValue, true);
 				else
 					SetRotate(0f, true);
 			}
@@ -1060,31 +1080,31 @@
 		}
 
 
-		private float GetCornerOffsetCS1(SegmentSide side, float t)
+		private float GetCornerOffsetCs1(SegmentSide side, float t)
 		{
 			if (side == null) return t;
 
 			var position = RawSegmentBezier.Position(t);
 			var direction = RawSegmentBezier.Tangent(t)
 				.MakeFlatNormalized()
-				.TurnDeg(90 + rotateValue, true);
+				.TurnDeg(90 + _rotateValue, true);
 
 			var line = new StraightTrajectory(
 				position, position + direction, false);
 			var intersections = Intersection.Calculate(
 				side.RawTrajectory, line);
 
-			if (intersections.Any(i => i.isIntersect))
+			if (intersections.Any(i => i.IsIntersect))
 			{
 				var closest = intersections.Aggregate(
-					(i, j) => Mathf.Abs(i.firstT - t)
-						< Mathf.Abs(j.firstT - t) ? i : j);
-				return closest.firstT;
+					(i, j) => Mathf.Abs(i.FirstT - t)
+						< Mathf.Abs(j.FirstT - t) ? i : j);
+				return closest.FirstT;
 			}
-			else if (rotateValue == 0f)
+			else if (_rotateValue == 0f)
 				return t <= 0.5f ? 0f : 1f;
 			else
-				return side.Type == SideType.Left ^ rotateValue > 0f
+				return side.Type == SideType.Left ^ _rotateValue > 0f
 					? 0f : 1f;
 		}
 
@@ -1129,52 +1149,52 @@
 
 		private struct SideLimits
 		{
-			public SegmentSide side;
-			public float? mainMinT;
-			public float? additionalMinT;
-			public float? defaultT;
+			public SegmentSide Side;
+			public float? MainMinT;
+			public float? AdditionalMinT;
+			public float? DefaultT;
 
 			public SideLimits(SegmentSide side)
 			{
-				this.side = side;
-				mainMinT = 0f;
-				additionalMinT = null;
-				defaultT = 0f;
+				this.Side = side;
+				MainMinT = 0f;
+				AdditionalMinT = null;
+				DefaultT = 0f;
 			}
 
 			public float FinalMinT
 			{
 				get
 				{
-					if (side.SegmentData.Collision == false)
+					if (Side.SegmentData.Collision == false)
 						return 0f;
-					else if (mainMinT != null)
-						return side.FromMainT(mainMinT.Value);
-					else if (additionalMinT != null)
-						return side.FromAdditionalT(additionalMinT.Value);
+					else if (MainMinT != null)
+						return Side.FromMainT(MainMinT.Value);
+					else if (AdditionalMinT != null)
+						return Side.FromAdditionalT(AdditionalMinT.Value);
 					else
 						return 0f;
 				}
 			}
 
 			public float FinalDefaultT =>
-				defaultT != null
-					? side.FromMainT(defaultT.Value)
-					: side.MainT;
+				DefaultT != null
+					? Side.FromMainT(DefaultT.Value)
+					: Side.MainT;
 
 			public bool MinFound =>
-				mainMinT != null || additionalMinT != null;
+				MainMinT != null || AdditionalMinT != null;
 		}
 
 		private struct SegmentLimits
 		{
-			public SideLimits left;
-			public SideLimits right;
+			public SideLimits Left;
+			public SideLimits Right;
 
 			public SegmentLimits(SegmentEndData data)
 			{
-				left = new SideLimits(data.LeftSide);
-				right = new SideLimits(data.RightSide);
+				Left = new SideLimits(data.LeftSide);
+				Right = new SideLimits(data.RightSide);
 			}
 		}
 
@@ -1189,8 +1209,8 @@
 			if (Intersection.CalculateSingle(
 				iBezier, jBezier, out var leftMinT, out var rightMinT))
 			{
-				leftLimit.mainMinT = leftMinT;
-				rightLimit.mainMinT = rightMinT;
+				leftLimit.MainMinT = leftMinT;
+				rightLimit.MainMinT = rightMinT;
 				return;
 			}
 
@@ -1203,16 +1223,16 @@
 					&& MathExtensions.NormalizeDotXZ(
 						middleDir, -jBezier.StartDirection) >= 0.999f)
 				{
-					leftLimit.mainMinT = 0f;
-					rightLimit.mainMinT = 0f;
+					leftLimit.MainMinT = 0f;
+					rightLimit.MainMinT = 0f;
 					return;
 				}
 			}
 
 			GetMainMinLimitSide(leftData, rightData, SideType.Left,
-				ref leftLimit.mainMinT, ref rightLimit.additionalMinT);
+				ref leftLimit.MainMinT, ref rightLimit.AdditionalMinT);
 			GetMainMinLimitSide(rightData, leftData, SideType.Right,
-				ref rightLimit.mainMinT, ref leftLimit.additionalMinT);
+				ref rightLimit.MainMinT, ref leftLimit.AdditionalMinT);
 		}
 
 		private static void GetMainMinLimitSide(
@@ -1367,9 +1387,9 @@
 						continue;
 
 					GetMainMinLimit(endDatas[leftI], endDatas[rightI], count,
-						ref limits[leftI].left, ref limits[rightI].right);
-					limits[leftI].left.defaultT = limits[leftI].left.mainMinT;
-					limits[rightI].right.defaultT = limits[rightI].right.mainMinT;
+						ref limits[leftI].Left, ref limits[rightI].Right);
+					limits[leftI].Left.DefaultT = limits[leftI].Left.MainMinT;
+					limits[rightI].Right.DefaultT = limits[rightI].Right.MainMinT;
 
 					var leftDir = MathExtensions.NormalizeXZ(
 						(float3)endDatas[leftI].RawSegmentBezier.StartDirection);
@@ -1385,13 +1405,13 @@
 							GetSubMinLimit(
 								endDatas[leftI].RightSide.MainTrajectory,
 								endDatas[prevLeftI].LeftSide.MainTrajectory,
-								SideType.Left, ref limits[leftI].left.defaultT);
+								SideType.Left, ref limits[leftI].Left.DefaultT);
 
 						if (GetNextIndex(endDatas, rightI, out var nextRightI))
 							GetSubMinLimit(
 								endDatas[rightI].LeftSide.MainTrajectory,
 								endDatas[nextRightI].RightSide.MainTrajectory,
-								SideType.Right, ref limits[rightI].right.defaultT);
+								SideType.Right, ref limits[rightI].Right.DefaultT);
 					}
 				}
 
@@ -1404,8 +1424,8 @@
 							|| prevI == nextI)
 							continue;
 
-						var prevMin = math.saturate(limits[prevI].left.mainMinT ?? 0f);
-						var nextMin = math.saturate(limits[nextI].right.mainMinT ?? 0f);
+						var prevMin = math.saturate(limits[prevI].Left.MainMinT ?? 0f);
+						var nextMin = math.saturate(limits[nextI].Right.MainMinT ?? 0f);
 						var prevBezier = endDatas[prevI].LeftSide.MainTrajectory;
 						var nextBezier = endDatas[nextI].RightSide.MainTrajectory;
 
@@ -1418,38 +1438,38 @@
 							endDatas[currentI].LeftSide.MainTrajectory,
 							limitBezier, out var leftT, out _))
 						{
-							limits[currentI].left.mainMinT =
-								math.max(limits[currentI].left.mainMinT ?? 0f, leftT);
-							limits[currentI].left.defaultT =
-								math.max(limits[currentI].left.defaultT ?? 0f, leftT);
+							limits[currentI].Left.MainMinT =
+								math.max(limits[currentI].Left.MainMinT ?? 0f, leftT);
+							limits[currentI].Left.DefaultT =
+								math.max(limits[currentI].Left.DefaultT ?? 0f, leftT);
 						}
 
 						if (Intersection.CalculateSingle(
 							endDatas[currentI].RightSide.MainTrajectory,
 							limitBezier, out var rightT, out _))
 						{
-							limits[currentI].right.mainMinT =
-								math.max(limits[currentI].right.mainMinT ?? 0f, rightT);
-							limits[currentI].right.defaultT =
-								math.max(limits[currentI].right.defaultT ?? 0f, rightT);
+							limits[currentI].Right.MainMinT =
+								math.max(limits[currentI].Right.MainMinT ?? 0f, rightT);
+							limits[currentI].Right.DefaultT =
+								math.max(limits[currentI].Right.DefaultT ?? 0f, rightT);
 						}
 					}
 				}
 
 				for (var currentI = 0; currentI < count; currentI++)
 				{
-					if ((limits[currentI].left.defaultT == null)
-						!= (limits[currentI].right.defaultT == null))
+					if ((limits[currentI].Left.DefaultT == null)
+						!= (limits[currentI].Right.DefaultT == null))
 					{
-						if (limits[currentI].left.defaultT == null)
+						if (limits[currentI].Left.DefaultT == null)
 						{
-							if (limits[currentI].right.defaultT.Value == 0)
-								limits[currentI].left.defaultT = 0;
+							if (limits[currentI].Right.DefaultT.Value == 0)
+								limits[currentI].Left.DefaultT = 0;
 						}
-						else if (limits[currentI].right.defaultT == null)
+						else if (limits[currentI].Right.DefaultT == null)
 						{
-							if (limits[currentI].left.defaultT.Value == 0)
-								limits[currentI].right.defaultT = 0;
+							if (limits[currentI].Left.DefaultT.Value == 0)
+								limits[currentI].Right.DefaultT = 0;
 						}
 					}
 
@@ -1460,39 +1480,39 @@
 
 					CorrectDefaultOffset(
 						endDatas[currentI].LeftSide.MainTrajectory,
-						ref limits[currentI].left.defaultT,
+						ref limits[currentI].Left.DefaultT,
 						count == 2, defaultOffset, minCornerOffset, additionalOffset);
 
 					CorrectDefaultOffset(
 						endDatas[currentI].RightSide.MainTrajectory,
-						ref limits[currentI].right.defaultT,
+						ref limits[currentI].Right.DefaultT,
 						count == 2, defaultOffset, minCornerOffset, additionalOffset);
 
-					if (!limits[currentI].left.MinFound
+					if (!limits[currentI].Left.MinFound
 						&& GetPrevIndex(endDatas, currentI, out var prevI))
 					{
 						if (Intersection.CalculateSingle(
 							endDatas[currentI].LeftSide.AdditionalTrajectory,
 							endDatas[prevI].RightSide.RawTrajectory,
 							out var leftT, out _))
-							limits[currentI].left.additionalMinT = leftT;
+							limits[currentI].Left.AdditionalMinT = leftT;
 					}
 
-					if (!limits[currentI].right.MinFound
+					if (!limits[currentI].Right.MinFound
 						&& GetNextIndex(endDatas, currentI, out var nextI))
 					{
 						if (Intersection.CalculateSingle(
 							endDatas[currentI].RightSide.AdditionalTrajectory,
 							endDatas[nextI].LeftSide.RawTrajectory,
 							out var rightT, out _))
-							limits[currentI].right.additionalMinT = rightT;
+							limits[currentI].Right.AdditionalMinT = rightT;
 					}
 				}
 			}
 			else if (count == 1)
 			{
-				limits[0].left.mainMinT = null;
-				limits[0].right.mainMinT = null;
+				limits[0].Left.MainMinT = null;
+				limits[0].Right.MainMinT = null;
 			}
 
 			for (var i = 0; i < count; i++)
@@ -1501,8 +1521,8 @@
 
 				if (endData.IsNodeLess)
 				{
-					endData.LeftSide.MinT = limits[i].left.FinalMinT;
-					endData.RightSide.MinT = limits[i].right.FinalMinT;
+					endData.LeftSide.MinT = limits[i].Left.FinalMinT;
+					endData.RightSide.MinT = limits[i].Right.FinalMinT;
 				}
 				else if (endData.Mode == Mode.FreeForm)
 				{
@@ -1511,8 +1531,8 @@
 				}
 				else
 				{
-					endData.LeftSide.MinT = limits[i].left.FinalMinT;
-					endData.RightSide.MinT = limits[i].right.FinalMinT;
+					endData.LeftSide.MinT = limits[i].Left.FinalMinT;
+					endData.RightSide.MinT = limits[i].Right.FinalMinT;
 				}
 
 				if (endData.IsNodeLess)
@@ -1522,13 +1542,13 @@
 				}
 				else if (endData.Mode == Mode.FreeForm)
 				{
-					endData.LeftSide.DefaultT = limits[i].left.FinalDefaultT;
-					endData.RightSide.DefaultT = limits[i].right.FinalDefaultT;
+					endData.LeftSide.DefaultT = limits[i].Left.FinalDefaultT;
+					endData.RightSide.DefaultT = limits[i].Right.FinalDefaultT;
 				}
 				else if (count >= 2)
 				{
-					endData.LeftSide.DefaultT = limits[i].left.FinalDefaultT;
-					endData.RightSide.DefaultT = limits[i].right.FinalDefaultT;
+					endData.LeftSide.DefaultT = limits[i].Left.FinalDefaultT;
+					endData.RightSide.DefaultT = limits[i].Right.FinalDefaultT;
 				}
 				else
 				{
@@ -1569,9 +1589,9 @@
 			{
 				var startSide = start2[side];
 				var endSide = end2[side.Invert()];
-				var startT = start2.GetCornerOffsetCS1(
+				var startT = start2.GetCornerOffsetCs1(
 					startSide, start2.OffsetT);
-				var endT = end2.GetCornerOffsetCS1(
+				var endT = end2.GetCornerOffsetCs1(
 					endSide, end2.OffsetT);
 				var startMainT = startSide.ToMainT(startT);
 				var endMainT = endSide.ToMainT(endT);
@@ -1631,7 +1651,7 @@
 		public void MakeStraight(float targetAngle = 0f)
 		{
 			if (LeftSide == null || RightSide == null) return;
-			if (!KeepDefaults && rotateValue == targetAngle) return;
+			if (!KeepDefaults && _rotateValue == targetAngle) return;
 
 			KeepDefaults = false;
 

@@ -13,11 +13,11 @@
 	using NodeController.Extensions;
 	using NodeController.Main.Tools;
 	
-	public partial class NCOverlayRenderSystem : GameSystemBase
+	public partial class NcOverlayRenderSystem : GameSystemBase
 	{
-		private OverlayRenderSystem m_OverlayRenderSystem;
-		private NodeControllerTool m_Tool;
-		private ToolSystem m_ToolSystem;
+		private OverlayRenderSystem _mOverlayRenderSystem;
+		private NodeControllerTool _mTool;
+		private ToolSystem _mToolSystem;
 
 		
 		public NativeList<CurveDrawCommand> CurveCommands;
@@ -27,19 +27,19 @@
 		public NativeList<DashedCurveDrawCommand> DashedCurveCommands;
 		public NativeList<DashedLineDrawCommand> DashedLineCommands;
 
-		private PrefixedLogger m_Log;
+		private PrefixedLogger _mLog;
 
 		protected override void OnCreate()
 		{
 			base.OnCreate();
-			m_OverlayRenderSystem =
+			_mOverlayRenderSystem =
 				World.GetOrCreateSystemManaged<OverlayRenderSystem>();
-			m_Tool =
+			_mTool =
 				World.GetOrCreateSystemManaged<NodeControllerTool>();
-			m_ToolSystem =
+			_mToolSystem =
 				World.GetOrCreateSystemManaged<ToolSystem>();
 
-			m_Log = new PrefixedLogger(nameof(NCOverlayRenderSystem));
+			_mLog = new PrefixedLogger(nameof(NcOverlayRenderSystem));
 
 			CurveCommands = new NativeList<CurveDrawCommand>(
 				64, Allocator.Persistent);
@@ -54,22 +54,22 @@
 			DashedLineCommands = new NativeList<DashedLineDrawCommand>(
 				16, Allocator.Persistent);
 
-			m_ToolSystem.EventToolChanged += OnToolChanged;
+			_mToolSystem.EventToolChanged += OnToolChanged;
 			Enabled = false;
 
-			m_Log.Info("Initialized.");
+			_mLog.Info("Initialized.");
 		}
 
 		private void OnToolChanged(ToolBaseSystem tool)
 		{
-			Enabled = tool == m_Tool;
+			Enabled = tool == _mTool;
 		}
 
 		protected override void OnDestroy()
 		{
 			CompleteDependency();
-			if (m_ToolSystem != null)
-				m_ToolSystem.EventToolChanged -= OnToolChanged;
+			if (_mToolSystem != null)
+				_mToolSystem.EventToolChanged -= OnToolChanged;
 			if (CurveCommands.IsCreated) CurveCommands.Dispose();
 			if (CircleCommands.IsCreated) CircleCommands.Dispose();
 			if (LineCommands.IsCreated) LineCommands.Dispose();
@@ -88,7 +88,7 @@
 			DashedCurveCommands.Clear();
 			DashedLineCommands.Clear();
 
-			m_Tool.EnqueueOverlays(this);
+			_mTool.EnqueueOverlays(this);
 
 			if (CurveCommands.Length == 0
 				&& CircleCommands.Length == 0
@@ -99,7 +99,7 @@
 				return;
 
 			
-			var buffer = m_OverlayRenderSystem.GetBuffer(out var bufferDep);
+			var buffer = _mOverlayRenderSystem.GetBuffer(out var bufferDep);
 			var startDep = JobHandle.CombineDependencies(Dependency, bufferDep);
 
 			var curveArray        = CurveCommands.ToArray(Allocator.TempJob);
@@ -154,7 +154,7 @@
 			dashedCurveArray.Dispose(h6);
 			dashedLineArray.Dispose(h6);
 
-			m_OverlayRenderSystem.AddBufferWriter(h6);
+			_mOverlayRenderSystem.AddBufferWriter(h6);
 			Dependency = h6;
 		}
 

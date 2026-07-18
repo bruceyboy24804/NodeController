@@ -1,8 +1,11 @@
-﻿using Game.Net;
+﻿using System;
+using Game.Net;
 using Game.Rendering;
 using Game.Simulation;
 
 namespace NodeController {
+    using System.Collections.Generic;
+    using System.Linq;
 	using System.Reflection;
 	using Game.Input;
 	using Game.Modding;
@@ -18,7 +21,7 @@ namespace NodeController {
 
     public class Mod : IMod
     {
-        public static ILog log = LogManager.GetLogger($"{nameof(NodeController)}.{nameof(Mod)}")
+        public static ILog LOG = LogManager.GetLogger($"{nameof(NodeController)}.{nameof(Mod)}")
             .SetShowsErrorsInUI(false);
         public static string Version =>
             Assembly.GetExecutingAssembly().GetName().Version.ToString(4);
@@ -28,78 +31,117 @@ namespace NodeController {
             Assembly.GetExecutingAssembly()
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
                 .InformationalVersion;
-        public static string modName => nameof(NodeController);
+        public static string ModName => nameof(NodeController);
 
-        public static Setting m_Setting;
-
-        public const string kToggleToolActionName = "ToggleTool";
-        public static ProxyAction m_ToggleToolAction;
-
-        public const string kRotateLeftActionName = "RotateLeft";
-        public static ProxyAction m_RotateLeftAction;
-        public const string kRotateRightActionName = "RotateRight";
-        public static ProxyAction m_RotateRightAction;
-
-        public const string kResetNodeActionName = "ResetNode";
-        public static ProxyAction m_ResetNodeAction;
-        public const string kStraightenActionName = "StraightenNode";
-        public static ProxyAction m_StraightenAction;
-
+        public static Setting MSetting;
+        
         public void OnLoad(UpdateSystem updateSystem)
         {
-            log.Info(nameof(OnLoad));
+            LOG.Info(nameof(OnLoad));
 
             if (GameManager.instance.modManager.TryGetExecutableAsset(this, out var asset))
-                log.Info($"Current mod asset at {asset.path}");
+                LOG.Info($"Current mod asset at {asset.path}");
 
-            m_Setting = new Setting(this);
-            m_Setting.RegisterInOptionsUI();
-            foreach (var item in new LocaleHelper(modName+".Locale.json").GetAvailableLanguages())
+            MSetting = new Setting(this);
+            MSetting.RegisterInOptionsUI();
+            foreach (var item in new LocaleHelper(ModName+".Locale.json").GetAvailableLanguages())
             {
                 GameManager.instance.localizationManager.AddSource(item.LocaleId, item);
             }
-            m_Setting.RegisterKeyBindings();
+            RegisterCustomScrollActions();
+            MSetting.RegisterKeyBindings();
 
-            m_ToggleToolAction = m_Setting.GetAction(kToggleToolActionName);
-            if (m_ToggleToolAction != null) m_ToggleToolAction.shouldBeEnabled = true;
-
-            m_RotateLeftAction = m_Setting.GetAction(kRotateLeftActionName);
-            if (m_RotateLeftAction != null) m_RotateLeftAction.shouldBeEnabled = true;
-            m_RotateRightAction = m_Setting.GetAction(kRotateRightActionName);
-            if (m_RotateRightAction != null) m_RotateRightAction.shouldBeEnabled = true;
-
-            m_ResetNodeAction = m_Setting.GetAction(kResetNodeActionName);
-            if (m_ResetNodeAction != null) m_ResetNodeAction.shouldBeEnabled = true;
-            m_StraightenAction = m_Setting.GetAction(kStraightenActionName);
-            if (m_StraightenAction != null) m_StraightenAction.shouldBeEnabled = true;
+            
 
             AssetDatabase.global.LoadSettings(nameof(NodeController),
-                m_Setting, new Setting(this));
+                MSetting, new Setting(this));
             updateSystem.World.GetOrCreateSystemManaged<GeometrySystem>().Enabled = false;
-            updateSystem.UpdateBefore<NCGeometrySystem, GeometrySystem>(SystemUpdatePhase.Modification4);
-            updateSystem.UpdateAt<NodeControllerInputSystem>(SystemUpdatePhase.ToolUpdate);
+            updateSystem.UpdateBefore<NcGeometrySystem, GeometrySystem>(SystemUpdatePhase.Modification4);
             updateSystem.UpdateAt<NodeControllerTool>(SystemUpdatePhase.ToolUpdate);
             updateSystem.UpdateAt<NCUISystem>(SystemUpdatePhase.UIUpdate);
-            updateSystem.UpdateAt<NCTooltipSystem>(SystemUpdatePhase.UITooltip);
-            updateSystem.UpdateAt<NCOverlayRenderSystem>(SystemUpdatePhase.Rendering);
-            updateSystem.UpdateAfter<NCBankingSystem, BatchDataSystem>(SystemUpdatePhase.Rendering);
-            updateSystem.UpdateAfter<NCStretchSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
-            updateSystem.UpdateAfter<NCStretchSystem, SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
+            updateSystem.UpdateAt<NcTooltipSystem>(SystemUpdatePhase.UITooltip);
+            updateSystem.UpdateAt<NcOverlayRenderSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAfter<NcBankingSystem, BatchDataSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAfter<NcStretchSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
+            updateSystem.UpdateAfter<NcStretchSystem, SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
+            //updateSystem.UpdateAfter<NcCornerOffsetSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
+            //updateSystem.UpdateAfter<NcCornerOffsetSystem, SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
+            updateSystem.UpdateAt<ModRaycastSystem>(SystemUpdatePhase.Raycast);
+            updateSystem.UpdateAt<NCSearchSystem>(SystemUpdatePhase.Modification5);
+        }
+
+        private void RegisterCustomScrollActions()
+        {
+            var preciseRotation = InputManager.instance.FindAction(InputManager.kToolMap, "Precise Rotation");
+            if (preciseRotation == null)
+            {
+                LOG.Error("RegisterCustomScrollActions() -- Could not find Precise Rotation action");
+                return;
+            }
+
+            RegisterCustomScrollAction("XAxisAction", preciseRotation, new []{ new Tuple<string, string>("alt", "<Keyboard>/alt") } );
+            RegisterCustomScrollAction("YAxisAction", preciseRotation, new []{ new Tuple<string, string>("ctrl", "<Keyboard>/ctrl") } );
+            RegisterCustomScrollAction("VerticalMovementAction", preciseRotation, new []{ new Tuple<string, string>("ctrl", "<Keyboard>/ctrl"),new Tuple<string, string>("shift", "<Keyboard>/shift")});
+        }
+
+        private void RegisterCustomScrollAction(
+            string actionName,
+            ProxyAction sourceAction,
+            Tuple<string, string>[] modifierNameAndPaths)
+        {
+            var composites = sourceAction.composites;
+            var customAction = new ProxyAction.Info
+            {
+                m_Name = actionName,
+                m_Map = "NodeController.NodeController.Mod",
+                m_Type = ActionType.Vector2,
+                m_Composites = composites
+                    .Where(pair => pair.Key == InputManager.DeviceType.Mouse)
+                    .Select(pair =>
+                    {
+                        var source = (CompositeInstance)pair.Value.GetMemberValue("m_Source");
+                        source.builtIn = false;
+
+                        var modifiedBindings = pair.Value.bindings.Values
+                            .Select(binding => {
+                                return binding.WithModifiers(
+                                    modifierNameAndPaths.Select(m => new ProxyModifier
+                                    {
+                                        m_Component = binding.component,
+                                        m_Name      = m.Item1,
+                                        m_Path      = m.Item2,
+                                    }).ToList());
+                            }).ToList();
+
+                        return new ProxyComposite.Info
+                        {
+                            m_Device = pair.Key,
+                            m_Source = source,
+                            m_Bindings = modifiedBindings,
+                        };
+                    })
+                    .ToList(),
+            };
+
+            var addActionsMethod = typeof(InputManager).GetMethod("AddActions", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (addActionsMethod == null)
+            {
+                LOG.Error($"RegisterCustomScrollAction({actionName}) -- Could not find InputManager.AddActions");
+                return;
+            }
+
+            addActionsMethod.Invoke(InputManager.instance, new object[] { new[] { customAction } });
+
+            LOG.Info($"Registered custom scroll action {actionName}");
         }
 
         public void OnDispose()
         {
-            log.Info(nameof(OnDispose));
-
-            if (m_ToggleToolAction != null) m_ToggleToolAction.shouldBeEnabled = false;
-            if (m_RotateLeftAction != null) m_RotateLeftAction.shouldBeEnabled = false;
-            if (m_RotateRightAction != null) m_RotateRightAction.shouldBeEnabled = false;
-            if (m_ResetNodeAction != null) m_ResetNodeAction.shouldBeEnabled = false;
-            if (m_StraightenAction != null) m_StraightenAction.shouldBeEnabled = false;
-            if (m_Setting != null)
+            LOG.Info(nameof(OnDispose));
+            if (MSetting != null)
             {
-                m_Setting.UnregisterInOptionsUI();
-                m_Setting = null;
+                MSetting.UnregisterInOptionsUI();
+                MSetting = null;
             }
         }
     }

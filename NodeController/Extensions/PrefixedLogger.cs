@@ -3,14 +3,14 @@
 
 	internal class PrefixedLogger
 	{
-		private readonly ILog m_Log;
+		private readonly ILog _mLog;
 
 		public string Prefix { get; set; }
 
 		public PrefixedLogger(string prefix)
 		{
 			Prefix = prefix;
-			m_Log = Mod.log;
+			_mLog = Mod.LOG;
 		}
 
 		public void Info(string message) => Log("INFO", message);
@@ -25,17 +25,17 @@
 			switch (level)
 			{
 				case "ERROR":
-					m_Log.Error(formattedMessage);
+					_mLog.Error(formattedMessage);
 					break;
 				case "WARN":
-					m_Log.Warn(formattedMessage);
+					_mLog.Warn(formattedMessage);
 					break;
 				case "DEBUG":
-					m_Log.Debug(formattedMessage);
+					_mLog.Debug(formattedMessage);
 					break;
 				case "INFO":
 				default:
-					m_Log.Info(formattedMessage);
+					_mLog.Info(formattedMessage);
 					break;
 			}
 		}

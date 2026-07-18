@@ -13,33 +13,33 @@ namespace NodeController.Domain.Common {
 	{
 		private struct DataStruct
 		{
-			private SegmentSide segmentSide;
+			private SegmentSide _segmentSide;
 
-			public CombinedTrajectory rawTrajectory;
+			public CombinedTrajectory RawTrajectory;
 
-			public float minT;
-			public float maxT;
-			public float mainT;
-			public float rawT;
-			public float defaultT;
+			public float MinT;
+			public float MaxT;
+			public float MainT;
+			public float RawT;
+			public float DefaultT;
 
-			public Vector3 minPos;
-			public Vector3 minDir;
+			public Vector3 MinPos;
+			public Vector3 MinDir;
 
-			public Vector3 position;
-			public Vector3 direction;
-			public quaternion dirRotation;
-			public float dirRatio;
-			public Vector3 deltaPos;
+			public Vector3 Position;
+			public Vector3 Direction;
+			public quaternion DirRotation;
+			public float DirRatio;
+			public Vector3 DeltaPos;
 
-			public Vector3 maxPos;
-			public Vector3 maxDir;
+			public Vector3 MaxPos;
+			public Vector3 MaxDir;
 
 			public float DeltaT
 			{
 				get
 				{
-					var length = rawTrajectory.Length;
+					var length = RawTrajectory.Length;
 					return length > 0f ? 0.05f / length : 0f;
 				}
 			}
@@ -49,7 +49,7 @@ namespace NodeController.Domain.Common {
 				get
 				{
 					var deltaT = DeltaT;
-					return math.clamp(rawT, minT + deltaT, maxT - deltaT);
+					return math.clamp(RawT, MinT + deltaT, MaxT - deltaT);
 				}
 			}
 
@@ -58,7 +58,7 @@ namespace NodeController.Domain.Common {
 				get
 				{
 					var deltaT = DeltaT;
-					return rawT - deltaT <= minT;
+					return RawT - deltaT <= MinT;
 				}
 			}
 
@@ -67,7 +67,7 @@ namespace NodeController.Domain.Common {
 				get
 				{
 					var deltaT = DeltaT;
-					return rawT + deltaT >= maxT;
+					return RawT + deltaT >= MaxT;
 				}
 			}
 
@@ -75,49 +75,49 @@ namespace NodeController.Domain.Common {
 			{
 				get
 				{
-					var length = rawTrajectory.Length;
-					return length > 0f && (maxT - CurrentT) <= (1f / length);
+					var length = RawTrajectory.Length;
+					return length > 0f && (MaxT - CurrentT) <= (1f / length);
 				}
 			}
 
 			public DataStruct(SegmentSide segmentSide)
 			{
-				this.segmentSide = segmentSide;
-					rawTrajectory = new CombinedTrajectory(
+				this._segmentSide = segmentSide;
+					RawTrajectory = new CombinedTrajectory(
 					new StraightTrajectory(float3.zero, float3.zero));
 
-				minT = 0f;
-				maxT = 1f;
-				rawT = 0f;
-				mainT = 0f;
-				defaultT = 0f;
+				MinT = 0f;
+				MaxT = 1f;
+				RawT = 0f;
+				MainT = 0f;
+				DefaultT = 0f;
 
-				minPos = default;
-				minDir = default;
-				position = default;
-				direction = default;
-				deltaPos = default;
-				dirRotation = quaternion.identity;
-				dirRatio = 1f;
-				maxPos = default;
-				maxDir = default;
+				MinPos = default;
+				MinDir = default;
+				Position = default;
+				Direction = default;
+				DeltaPos = default;
+				DirRotation = quaternion.identity;
+				DirRatio = 1f;
+				MaxPos = default;
+				MaxDir = default;
 			}
 
 			public void Set(ITrajectory trajectory)
 			{
-				if (rawTrajectory.IsZero || !rawTrajectory[1].Equals(trajectory))
+				if (RawTrajectory.IsZero || !RawTrajectory[1].Equals(trajectory))
 				{
 					var mainTrajectory = trajectory;
 					var additionalTrajectory = new StraightTrajectory(
 						trajectory.StartPosition
-							- trajectory.StartDirection * segmentSide.AdditionalLength,
+							- trajectory.StartDirection * _segmentSide.AdditionalLength,
 						trajectory.StartPosition);
 
-					rawTrajectory = new CombinedTrajectory(additionalTrajectory, mainTrajectory);
+					RawTrajectory = new CombinedTrajectory(additionalTrajectory, mainTrajectory);
 
-					minT = 0f;
-					maxT = 1f;
-					mainT = rawTrajectory.Parts[1];
+					MinT = 0f;
+					MaxT = 1f;
+					MainT = RawTrajectory.Parts[1];
 
 					Update();
 				}
@@ -125,11 +125,11 @@ namespace NodeController.Domain.Common {
 
 			public void Update()
 			{
-				minPos = rawTrajectory.Position(minT);
-				minDir = math.normalizesafe(rawTrajectory.Tangent(minT));
+				MinPos = RawTrajectory.Position(MinT);
+				MinDir = math.normalizesafe(RawTrajectory.Tangent(MinT));
 
-				maxPos = rawTrajectory.Position(maxT);
-				maxDir = -math.normalizesafe(rawTrajectory.Tangent(maxT));
+				MaxPos = RawTrajectory.Position(MaxT);
+				MaxDir = -math.normalizesafe(RawTrajectory.Tangent(MaxT));
 			}
 		}
 
@@ -147,76 +147,76 @@ namespace NodeController.Domain.Common {
 		public bool HasCustomRawT { get; set; }
 
 
-		private DataStruct final;
-		private DataStruct temp;
+		private DataStruct _final;
+		private DataStruct _temp;
 
-		public CombinedTrajectory RawTrajectory => temp.rawTrajectory;
-		public ITrajectory MainTrajectory => temp.rawTrajectory[1];
-		public ITrajectory AdditionalTrajectory => temp.rawTrajectory[0];
+		public CombinedTrajectory RawTrajectory => _temp.RawTrajectory;
+		public ITrajectory MainTrajectory => _temp.RawTrajectory[1];
+		public ITrajectory AdditionalTrajectory => _temp.RawTrajectory[0];
 
 		public float MinT
 		{
-			get => temp.minT;
+			get => _temp.MinT;
 			set
 			{
-				if (value != temp.minT)
+				if (value != _temp.MinT)
 				{
-					temp.minT = value;
-					temp.Update();
+					_temp.MinT = value;
+					_temp.Update();
 				}
 			}
 		}
 
 		public float MaxT
 		{
-			get => temp.maxT;
+			get => _temp.MaxT;
 			set
 			{
-				if (math.abs(value - temp.maxT) > 0.001f)
+				if (math.abs(value - _temp.MaxT) > 0.001f)
 				{
-					temp.maxT = value;
-					temp.Update();
+					_temp.MaxT = value;
+					_temp.Update();
 				}
 			}
 		}
 
-		public float MainT => temp.mainT;
+		public float MainT => _temp.MainT;
 
 		public float DefaultT
 		{
-			get => temp.defaultT;
-			set => temp.defaultT = value;
+			get => _temp.DefaultT;
+			set => _temp.DefaultT = value;
 		}
 
 		public float RawT
 		{
-			get => temp.rawT;
-			set => temp.rawT = value;
+			get => _temp.RawT;
+			set => _temp.RawT = value;
 		}
 
-		public float CurrentTempT => temp.CurrentT;
-		public float CurrentT => final.CurrentT;
+		public float CurrentTempT => _temp.CurrentT;
+		public float CurrentT => _final.CurrentT;
 
-		public Vector3 MinTempPos => temp.minPos;
-		public Vector3 MinTempDir => temp.minDir;
+		public Vector3 MinTempPos => _temp.MinPos;
+		public Vector3 MinTempDir => _temp.MinDir;
 
-		public Vector3 MaxTempPos => temp.maxPos;
-		public Vector3 MaxTempDir => temp.maxDir;
+		public Vector3 MaxTempPos => _temp.MaxPos;
+		public Vector3 MaxTempDir => _temp.MaxDir;
 
-		public Vector3 StartPos => final.position + final.deltaPos;
+		public Vector3 StartPos => _final.Position + _final.DeltaPos;
 		public Vector3 StartDir =>
-			MathExtensions.NormalizeXZ(math.mul(final.dirRotation, final.direction))
-			* final.dirRatio;
-		public Vector3 OriginalPos => final.position;
-		public Vector3 OriginalDir => final.direction;
+			MathExtensions.NormalizeXZ(math.mul(_final.DirRotation, _final.Direction))
+			* _final.DirRatio;
+		public Vector3 OriginalPos => _final.Position;
+		public Vector3 OriginalDir => _final.Direction;
 
-		public Vector3 EndPos => final.maxPos;
-		public Vector3 EndDir => final.maxDir;
+		public Vector3 EndPos => _final.MaxPos;
+		public Vector3 EndDir => _final.MaxDir;
 
-		public Vector3 TempPos => temp.position + temp.deltaPos;
+		public Vector3 TempPos => _temp.Position + _temp.DeltaPos;
 		public Vector3 TempDir =>
-			MathExtensions.NormalizeXZ(math.mul(temp.dirRotation, temp.direction))
-			* temp.dirRatio;
+			MathExtensions.NormalizeXZ(math.mul(_temp.DirRotation, _temp.Direction))
+			* _temp.DirRatio;
 
 		public float3 MarkerPos
 		{
@@ -234,9 +234,9 @@ namespace NodeController.Domain.Common {
 			}
 		}
 
-		public bool IsMinBorderT => temp.IsMinBorderT;
-		public bool IsMaxBorderT => temp.IsMaxBorderT;
-		public bool IsShort => temp.IsShort;
+		public bool IsMinBorderT => _temp.IsMinBorderT;
+		public bool IsMaxBorderT => _temp.IsMaxBorderT;
+		public bool IsShort => _temp.IsShort;
 
 
 		public SegmentSide(SegmentEndData segmentData, SideType type)
@@ -244,14 +244,14 @@ namespace NodeController.Domain.Common {
 			Type = type;
 			SegmentData = segmentData;
 
-			temp = new DataStruct(this);
-			final = new DataStruct(this);
+			_temp = new DataStruct(this);
+			_final = new DataStruct(this);
 		}
 
 
 		public void SetTrajectory(ITrajectory trajectory)
 		{
-			temp.Set(trajectory);
+			_temp.Set(trajectory);
 		}
 
 		public void CalculateMain()
@@ -259,17 +259,17 @@ namespace NodeController.Domain.Common {
 			var nodeData = SegmentData.NodeData;
 
 			var t = math.clamp(
-				temp.rawT,
-				temp.minT + (nodeData.IsMiddleNode || SegmentData.IsNodeLess
+				_temp.RawT,
+				_temp.MinT + (nodeData.IsMiddleNode || SegmentData.IsNodeLess
 					? 0f
-					: temp.DeltaT),
-				temp.maxT - temp.DeltaT);
+					: _temp.DeltaT),
+				_temp.MaxT - _temp.DeltaT);
 
-			var position = temp.rawTrajectory.Position(t);
-			var direction = math.normalizesafe(temp.rawTrajectory.Tangent(t));
-			temp.deltaPos = float3.zero;
-			temp.dirRotation = quaternion.identity;
-			temp.dirRatio = 1f;
+			var position = _temp.RawTrajectory.Position(t);
+			var direction = math.normalizesafe(_temp.RawTrajectory.Tangent(t));
+			_temp.DeltaPos = float3.zero;
+			_temp.DirRotation = quaternion.identity;
+			_temp.DirRatio = 1f;
 
 			switch (SegmentData.Mode)
 			{
@@ -279,24 +279,24 @@ namespace NodeController.Domain.Common {
 					direction = direction.MakeFlatNormalized();
 
 					if (nodeData.IsEndNode)
-						temp.dirRatio *= SegmentData.Stretch;
+						_temp.DirRatio *= SegmentData.Stretch;
 					break;
 				}
 				case Mode.Slope:
 				{
 					if (nodeData.Style.SupportDeltaHeight != SupportOption.None)
-						temp.deltaPos.y = PosDelta.y;
+						_temp.DeltaPos.y = PosDelta.y;
 
 					if (nodeData.Style.SupportSlope != SupportOption.None)
 					{
 						var axis = direction.MakeFlat().Turn90(true);
-						temp.dirRotation = quaternion.AxisAngle(
+						_temp.DirRotation = quaternion.AxisAngle(
 							math.normalizesafe(axis),
 							math.radians(SegmentData.SlopeAngle));
 					}
 
 					if (nodeData.IsEndNode)
-						temp.dirRatio *= SegmentData.Stretch;
+						_temp.DirRatio *= SegmentData.Stretch;
 					break;
 				}
 				case Mode.FreeForm:
@@ -308,34 +308,34 @@ namespace NodeController.Domain.Common {
 					}
 
 					var angle = ((float3)direction).AbsoluteAngle();
-					temp.deltaPos += (Vector3)math.mul(
+					_temp.DeltaPos += (Vector3)math.mul(
 						quaternion.RotateY(-angle), (float3)PosDelta);
 
 					var deltaDir = DirDelta;
 
 					if (deltaDir.x != 0f)
-						temp.dirRotation = math.mul(
-							temp.dirRotation,
+						_temp.DirRotation = math.mul(
+							_temp.DirRotation,
 							quaternion.RotateY(math.radians(deltaDir.x)));
 
 					if (deltaDir.y != 0f)
 					{
 						var axis = direction.MakeFlat().Turn90(true);
-						temp.dirRotation = math.mul(
-							temp.dirRotation,
+						_temp.DirRotation = math.mul(
+							_temp.DirRotation,
 							quaternion.AxisAngle(
 								math.normalizesafe(axis),
 								math.radians(deltaDir.y)));
 					}
 
 					if (deltaDir.z != 0f)
-						temp.dirRatio *= deltaDir.z;
+						_temp.DirRatio *= deltaDir.z;
 					break;
 				}
 			}
 
-			temp.position = position;
-			temp.direction = direction;
+			_temp.Position = position;
+			_temp.Direction = direction;
 		}
 
 		public void CalculateNotMain(BezierTrajectory left, BezierTrajectory right)
@@ -343,17 +343,17 @@ namespace NodeController.Domain.Common {
 			var nodeData = SegmentData.NodeData;
 
 			var t = math.clamp(
-				temp.rawT,
-				temp.minT + (nodeData.IsMiddleNode || SegmentData.IsNodeLess
+				_temp.RawT,
+				_temp.MinT + (nodeData.IsMiddleNode || SegmentData.IsNodeLess
 					? 0f
-					: temp.DeltaT),
-				temp.maxT - temp.DeltaT);
+					: _temp.DeltaT),
+				_temp.MaxT - _temp.DeltaT);
 
-			var position = temp.rawTrajectory.Position(t);
-			var direction = math.normalizesafe(temp.rawTrajectory.Tangent(t));
-			temp.deltaPos = float3.zero;
-			temp.dirRotation = quaternion.identity;
-			temp.dirRatio = 1f;
+			var position = _temp.RawTrajectory.Position(t);
+			var direction = math.normalizesafe(_temp.RawTrajectory.Tangent(t));
+			_temp.DeltaPos = float3.zero;
+			_temp.DirRotation = quaternion.identity;
+			_temp.DirRatio = 1f;
 
 			switch (SegmentData.Mode)
 			{
@@ -363,14 +363,14 @@ namespace NodeController.Domain.Common {
 					direction = direction.MakeFlatNormalized();
 
 					if (nodeData.IsEndNode)
-						temp.dirRatio *= SegmentData.Stretch;
+						_temp.DirRatio *= SegmentData.Stretch;
 					break;
 				}
 				case Mode.Slope:
 				{
 					if (nodeData.Style.SupportDeltaHeight != SupportOption.None
 						&& SegmentData.FollowSlope == false)
-						temp.deltaPos.y = PosDelta.y;
+						_temp.DeltaPos.y = PosDelta.y;
 
 					GetClosest(left, right, position,
 						out var closestPos, out var closestDir, out var closestT);
@@ -394,13 +394,13 @@ namespace NodeController.Domain.Common {
 					}
 
 					if (nodeData.IsEndNode)
-						temp.dirRatio *= SegmentData.Stretch;
+						_temp.DirRatio *= SegmentData.Stretch;
 					break;
 				}
 			}
 
-			temp.position = position;
-			temp.direction = direction;
+			_temp.Position = position;
+			_temp.Direction = direction;
 		}
 
 		private void GetClosest(
@@ -429,14 +429,14 @@ namespace NodeController.Domain.Common {
 
 		public void AfterCalculate()
 		{
-			final = temp;
+			_final = _temp;
 		}
 
 
-		public float FromMainT(float t) => temp.rawTrajectory.FromPartT(1, t);
-		public float FromAdditionalT(float t) => temp.rawTrajectory.FromPartT(0, t);
-		public float ToMainT(float t) => temp.rawTrajectory.ToPartT(1, t);
-		public float ToAdditionalT(float t) => temp.rawTrajectory.ToPartT(0, t);
+		public float FromMainT(float t) => _temp.RawTrajectory.FromPartT(1, t);
+		public float FromAdditionalT(float t) => _temp.RawTrajectory.FromPartT(0, t);
+		public float ToMainT(float t) => _temp.RawTrajectory.ToPartT(1, t);
+		public float ToAdditionalT(float t) => _temp.RawTrajectory.ToPartT(0, t);
 
 
 		public float3 FromAbsoluteDeltaPos(float3 deltaPos)
@@ -454,20 +454,20 @@ namespace NodeController.Domain.Common {
 
 		public static void FixMiddle(SegmentSide first, SegmentSide second)
 		{
-			var fixPosition = (first.temp.position + second.temp.position) * 0.5f;
-			first.temp.position = fixPosition;
-			second.temp.position = fixPosition;
+			var fixPosition = (first._temp.Position + second._temp.Position) * 0.5f;
+			first._temp.Position = fixPosition;
+			second._temp.Position = fixPosition;
 
 			var fixDirection = MathExtensions.NormalizeXZ(
-				first.temp.direction - second.temp.direction);
+				first._temp.Direction - second._temp.Direction);
 
 			var firstFixDirection = fixDirection;
-			firstFixDirection.y = first.temp.direction.y;
-			first.temp.direction = firstFixDirection;
+			firstFixDirection.y = first._temp.Direction.y;
+			first._temp.Direction = firstFixDirection;
 
 			var secondFixDirection = -fixDirection;
-			secondFixDirection.y = second.temp.direction.y;
-			second.temp.direction = secondFixDirection;
+			secondFixDirection.y = second._temp.Direction.y;
+			second._temp.Direction = secondFixDirection;
 		}
 
 		public static void FixBend(SegmentSide left, SegmentSide right)
@@ -485,11 +485,11 @@ namespace NodeController.Domain.Common {
 				var bezier = new BezierTrajectory(
 					(float3)left.MainTrajectory.StartPosition,
 					(float3)left.MainTrajectory.StartDirection,
-					right.temp.position,
-					right.temp.direction,
+					right._temp.Position,
+					right._temp.Direction,
 					new BezierTrajectory.Data(true, true, true));
 
-				var linePos = left.temp.position;
+				var linePos = left._temp.Position;
 				var lineDir = new float3(0f, 1f, 0f);
 				var line = new Colossal.Mathematics.Line3.Segment(
 					linePos, (float3)linePos + lineDir);
@@ -498,8 +498,8 @@ namespace NodeController.Domain.Common {
 					bezier.Curve, linePos, out float t);
 				if (t > 0f)
 				{
-					left.temp.position = (float3)bezier.Position(t);
-					left.temp.direction = math.normalizesafe((float3)bezier.Tangent(t));
+					left._temp.Position = (float3)bezier.Position(t);
+					left._temp.Direction = math.normalizesafe((float3)bezier.Tangent(t));
 				}
 			}
 			else
@@ -507,31 +507,31 @@ namespace NodeController.Domain.Common {
 				var bezier = new BezierTrajectory(
 					(float3)right.MainTrajectory.StartPosition,
 					(float3)right.MainTrajectory.StartDirection,
-					left.temp.position,
-					left.temp.direction,
+					left._temp.Position,
+					left._temp.Direction,
 					new BezierTrajectory.Data(true, true, true));
 
-				var linePos = right.temp.position;
+				var linePos = right._temp.Position;
 				Colossal.Mathematics.MathUtils.Distance(
 					bezier.Curve, linePos, out float t);
 				if (t > 0f)
 				{
-					right.temp.position = (float3)bezier.Position(t);
-					right.temp.direction = math.normalizesafe((float3)bezier.Tangent(t));
+					right._temp.Position = (float3)bezier.Position(t);
+					right._temp.Direction = math.normalizesafe((float3)bezier.Tangent(t));
 				}
 			}
 		}
 
 
 		public void RenderGuides(
-			NCOverlayRenderSystem renderer,
+			NcOverlayRenderSystem renderer,
 			OverlayData dataAllow, OverlayData dataForbidden, OverlayData dataDefault)
 		{
 			// Always use the live trajectory so the guide aligns with the current contour crossbar.
-			var traj  = final.rawTrajectory;
-			var mainT = final.mainT;
-			var minT  = final.minT;
-			var defT  = final.defaultT;
+			var traj  = _final.RawTrajectory;
+			var mainT = _final.MainT;
+			var minT  = _final.MinT;
+			var defT  = _final.DefaultT;
 
 			if (traj.IsZero) return;
 
@@ -570,7 +570,7 @@ namespace NodeController.Domain.Common {
 		}
 
 		private static void RenderTrajectory(
-			NCOverlayRenderSystem renderer, ITrajectory trajectory, OverlayData data)
+			NcOverlayRenderSystem renderer, ITrajectory trajectory, OverlayData data)
 		{
 			if (trajectory is CombinedTrajectory combined)
 			{
@@ -584,7 +584,7 @@ namespace NodeController.Domain.Common {
 		}
 
 		public void Render(
-			NCOverlayRenderSystem renderer,
+			NcOverlayRenderSystem renderer,
 			OverlayData centerData, OverlayData circleData)
 		{
 			RenderCenter(renderer, centerData);
@@ -592,16 +592,16 @@ namespace NodeController.Domain.Common {
 		}
 
 		public void RenderCenter(
-			NCOverlayRenderSystem renderer, OverlayData data)
+			NcOverlayRenderSystem renderer, OverlayData data)
 		{
 			var markerPosition = MarkerPos;
-			if (math.distancesq(markerPosition, final.position) > 0.25f)
+			if (math.distancesq(markerPosition, _final.Position) > 0.25f)
 			{
 				var color = data.Color.HasValue
 					? data.Color.Value
 					: (UnityEngine.Color)Colors.White128;
 				var lineData = new OverlayData { Color = color };
-				var line = new StraightTrajectory(markerPosition, final.position);
+				var line = new StraightTrajectory(markerPosition, _final.Position);
 				renderer.RenderBezier(line.ToBezier(), lineData);
 			}
 			renderer.RenderCircle(
@@ -610,7 +610,7 @@ namespace NodeController.Domain.Common {
 		}
 
 		public void RenderCircle(
-			NCOverlayRenderSystem renderer, OverlayData data)
+			NcOverlayRenderSystem renderer, OverlayData data)
 		{
 			renderer.RenderCircle(
 				MarkerPos, data,
@@ -620,8 +620,8 @@ namespace NodeController.Domain.Common {
 
 		public override string ToString()
 		{
-			return $"{Type}: rawT={final.rawT}; minT={final.minT}; " +
-				$"maxT={final.maxT}; position={final.position};";
+			return $"{Type}: rawT={_final.RawT}; minT={_final.MinT}; " +
+				$"maxT={_final.MaxT}; position={_final.Position};";
 		}
 	}
 }

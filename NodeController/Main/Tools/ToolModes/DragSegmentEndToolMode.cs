@@ -1,18 +1,32 @@
-﻿namespace NodeController.Main.Tools.ToolModes {
+﻿using System;
+using System.Collections.Generic;
+using Game.Tools;
+using Game.UI.Tooltip;
+
+namespace NodeController.Main.Tools.ToolModes {
 	using Game.Input;
 	using Game.Net;
 	using Game.Rendering;
 	using Colossal.Mathematics;
 	using Unity.Entities;
 	using Unity.Mathematics;
+	using UnityEngine.InputSystem;
 	using UnityEngine;
 	using NodeController.Domain.Common;
 	using NodeController.Extensions;
 	using NodeController.Main.Rendering;
 	using Mode = NodeController.Domain.Common.Mode;
+	using HI =  HardcodedInput;
 
 	public class DragSegmentEndToolMode : NodeControllerToolMode
 	{
+		public enum DragMode
+		{
+			NoneFreeForm,
+			FreeFormWithScroll,
+			FreeForm
+		}
+		
 		public override ToolModeType Type => ToolModeType.DragEnd;
 		public override bool ShowPanel => true;
 
@@ -20,13 +34,32 @@
 
 		private float CachedRotate { get; set; }
 
-		private float3 cachedEndpoint;
-		private float3 cachedControlPoint;
-		private float3 cachedDragOrigin;
-		private float cachedDeltaHeight;
-		private int wasModifierState;
+		private float3 _cachedEndpoint;
+		private float3 _cachedControlPoint;
+		private float3 _cachedDragOrigin;
+		private float _cachedDeltaHeight;
+		private float3 _freeFormMouseDelta;
+		private float3 _freeFormScrollDelta;
+		private int _wasModifierState;
+		
 
-		private float RoundTo => OnlyShiftHeld ? 1f : 0.1f;
+		private Keyboard kb = Keyboard.current;
+		
+		private float RoundTo => HI.IsShiftHeld(kb) ? 1f : 0.1f;
+
+		private DragMode CurrentDragMode
+		{
+			get
+			{
+				if (SegmentEnd == null || SegmentEnd.Mode != Mode.FreeForm)
+					return DragMode.NoneFreeForm;
+				if (Mod.MSetting.EnableScrollWheelFreeForm && SegmentEnd.Mode == Mode.FreeForm)
+					return DragMode.FreeFormWithScroll;
+				return DragMode.FreeForm;
+			}
+		}
+			
+		
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
@@ -45,11 +78,13 @@
 			}
 			else
 			{
-				cachedEndpoint = SegmentEnd.Endpoint;
-				cachedControlPoint = SegmentEnd.ControlPoint;
-				cachedDragOrigin = SegmentEnd.Endpoint;
-				cachedDeltaHeight = 0f;
-				wasModifierState = 0;
+				_cachedEndpoint = SegmentEnd.Endpoint;
+				_cachedControlPoint = SegmentEnd.ControlPoint;
+				_cachedDragOrigin = SegmentEnd.Endpoint;
+				_cachedDeltaHeight = 0f;
+				_freeFormMouseDelta = float3.zero;
+				_freeFormScrollDelta = float3.zero;
+				_wasModifierState = 0;
 			}
 		}
 
@@ -60,11 +95,13 @@
 			if (SegmentEnd.Mode == Mode.FreeForm)
 			{
 				var isPressed = GetModifierState();
-				if (isPressed != wasModifierState)
+				if (isPressed != _wasModifierState)
 					Reset(this);
-				wasModifierState = isPressed;
+				_wasModifierState = isPressed;
 			}
 		}
+
+		
 
 		public override void OnMouseDrag(float3 mouseWorldPos)
 		{
@@ -74,6 +111,66 @@
 				DragNonFreeForm();
 			else
 				DragFreeForm();
+		}
+
+		public override void OnScroll(float delta)
+		{
+			if (SegmentEnd == null || SegmentEnd.Mode != Mode.FreeForm)
+				return;
+			if (Mod.MSetting == null || !Mod.MSetting.EnableScrollWheelFreeForm)
+				return;
+			var setting = Mod.MSetting;
+			if (setting == null) return;
+			
+			var scrollDir = math.sign(delta); // +1 or -1 (or 0)
+			if (scrollDir == 0f) return;
+
+			float units;
+			if (HI.IsShiftAndCtrlHeld(kb))
+			{
+			    units = scrollDir > 0
+			        ? setting.ScrollWheelVerticalPositiveIncrement
+			        : setting.ScrollWheelVerticalNegativeIncrement;
+			}
+			else if (HI.IsOnlyCtrlHeld(kb))
+			{
+			    units = scrollDir > 0
+			        ? setting.ScrollWheelYPositiveIncrement
+			        : setting.ScrollWheelYNegativeIncrement;
+			}
+			else if (HI.IsOnlyAltHeld(kb))
+			{
+			    units = scrollDir > 0
+			        ? setting.ScrollWheelXPositiveIncrement
+			        : setting.ScrollWheelXNegativeIncrement;
+			}
+			else
+			{
+			    return;
+			}
+
+			// Keep your existing scale convention (1 setting unit = 0.1 world units).
+			var step = 0.1f * units;
+			float3 scrollDelta;
+			if (HI.IsShiftAndCtrlHeld(kb))
+			{
+				scrollDelta = new float3(0f, step, 0f);
+			}
+			else if (HI.IsOnlyCtrlHeld(kb) || HI.IsOnlyAltHeld(kb))
+			{
+				var tangent = math.normalizesafe(_cachedControlPoint - _cachedEndpoint);
+				tangent.y = 0f;
+				tangent = math.normalizesafe(tangent);
+				var perp = new float3(-tangent.z, 0f, tangent.x);
+				scrollDelta = HI.IsOnlyCtrlHeld(kb) ? tangent * step : perp * step;
+			}
+			else
+			{
+				return;
+			}
+
+			_freeFormScrollDelta += scrollDelta;
+			ApplyFreeFormDrag();
 		}
 
 		private void DragNonFreeForm()
@@ -141,102 +238,106 @@
 			SegmentEnd.OffsetValue = snappedDist;
 			SegmentEnd.SetRotate(CachedRotate, true);
 
-			SegmentEnd.Endpoint     = SegmentEnd.IsStartNode ? writeBezier.a : writeBezier.d;
-			SegmentEnd.ControlPoint = SegmentEnd.IsStartNode ? writeBezier.b : writeBezier.c;
-
-			Tool.WriteCurveAll(SegmentEnd, writeBezier);
-			Tool.MarkEdgeAndNodeUpdated(SegmentEnd.NodeEntity);
-
-			// Keep domain model in sync so visuals (contour) update during drag.
-			//Manager.RecalculateNode(SegmentEnd.NodeEntity);
+			ApplyBezierModification(SegmentEnd, writeBezier);
 		}
 
 		private void DragFreeForm()
 		{
 			float3 delta;
-			if (OnlyShiftHeld)
+			if (HI.IsShiftAndCtrlHeld(kb))
 			{
 				var cam = Camera.main;
 				if (cam != null)
 				{
-					var mouseRay = cam.ScreenPointToRay(
-						Game.Input.InputManager.instance.mousePosition);
-					var plane = new Plane(
-						cam.transform.forward, (Vector3)cachedDragOrigin);
+					var mousePos = InputManager.instance.mousePosition;
+					var mouseRay = cam.ScreenPointToRay(new Vector3(mousePos.x, mousePos.y, 0f));
+					var plane = new Plane(cam.transform.forward, _cachedDragOrigin);
 					if (plane.Raycast(mouseRay, out var rayT))
 					{
 						var intersectPos = mouseRay.GetPoint(rayT);
-						cachedDeltaHeight =
-							intersectPos.y - cachedDragOrigin.y;
+						_cachedDeltaHeight = intersectPos.y - _cachedDragOrigin.y;
 					}
 				}
-				delta = new float3(0f, cachedDeltaHeight, 0f);
+				delta = new float3(0f, _cachedDeltaHeight, 0f);
 			}
 			else
 			{
-				var rayPos = GetRayPosition(cachedDragOrigin.y);
-				delta = rayPos - cachedDragOrigin;
+				var rayPos = GetRayPosition(_cachedDragOrigin.y);
+				delta = rayPos - _cachedDragOrigin;
 				delta.y = 0f;
 			}
 
-			if (OnlyCtrlHeld || OnlyAltHeld)
+			if (HI.IsOnlyCtrlHeld(kb) || HI.IsOnlyAltHeld(kb))
 			{
 				var tangent = math.normalizesafe(
-					cachedControlPoint - cachedEndpoint);
+					_cachedControlPoint - _cachedEndpoint);
 				tangent.y = 0f;
 				tangent = math.normalizesafe(tangent);
 				var perp = new float3(-tangent.z, 0f, tangent.x);
 
-				if (OnlyCtrlHeld)
-					delta = perp * math.dot(delta, perp);
-				else
+				if (HI.IsOnlyCtrlHeld(kb))
 					delta = tangent * math.dot(delta, tangent);
+				else
+					delta = perp * math.dot(delta, perp);
 			}
 
-			delta = SnapDelta(delta, 0.1f);
-
-			var newEndpoint = cachedEndpoint + delta;
-			var newControlPoint = cachedControlPoint + delta;
-
-			SegmentEnd.Endpoint = newEndpoint;
-			SegmentEnd.ControlPoint = newControlPoint;
-
-			Tool.WriteCurveAndMark(SegmentEnd);
+			_freeFormMouseDelta = delta;
+			ApplyFreeFormDrag();
 		}
+		
+		
 
 		public override void OnPrimaryMouseClicked() => ReturnToEdit();
+		
 		public override void OnMouseUp() => ReturnToEdit();
-
+		
+		
 		private void ReturnToEdit()
 		{
 			Tool.SetMode(ToolModeType.Edit);
 		}
 
-		public override string GetToolInfo()
+		public override void OnSecondaryMouseClicked()
 		{
-			if (SegmentEnd == null) return null;
-
-			if (SegmentEnd.Mode != Mode.FreeForm)
-				return LocaleHelper.GetTooltip("DragSegEndMove");
-
-			return LocaleHelper.GetTooltip("DragSegEndMoveFreeForm");
+			Tool.PlayCancelSound();
+			Tool.SetDefaultMode();
 		}
 
-		public override string[] GetModifierHints()
+		public override IReadOnlyList<ITooltipEntry> GetHintTooltips(ProxyAction leftMouse, ProxyAction rightMouse)
 		{
-			if (SegmentEnd == null) return null;
-
-			if (SegmentEnd.Mode != Mode.FreeForm)
-				return new[] { LocaleHelper.GetTooltip("DragSegEndShift1m") };
-
-			return new[]
+			return CurrentDragMode switch
 			{
-				LocaleHelper.GetTooltip("HoldShiftVertical"),
-				LocaleHelper.GetTooltip("HoldCtrlLockZ"),
-				LocaleHelper.GetTooltip("HoldAltLockX"),
+				DragMode.NoneFreeForm => new ITooltipEntry[]
+				{
+					new HintTooltipEntry("NodeController.HintTooltip.Drag.Move",       leftMouse),
+					TooltipEntry.FromLocale("NodeController.HintTooltip.Drag.MoveShiftSnap"),
+					new HintTooltipEntry("NodeController.HintTooltip.Common.Cancel",   rightMouse),
+				},
+				DragMode.FreeFormWithScroll => new ITooltipEntry[]
+				{
+					new HintTooltipEntry("NodeController.NodeController.Mod/VerticalMovementAction", Tool.ShiftCtrlScrollAction),
+					new HintTooltipEntry("NodeController.NodeController.Mod/YAxisAction", Tool.CtrlScrollAction),
+					new HintTooltipEntry("NodeController.NodeController.Mod/XAxisAction", Tool.AltScrollAction),
+					new HintTooltipEntry("NodeController.HintTooltip.Drag.MoveFreeForm",     leftMouse),
+					new HintTooltipEntry("NodeController.HintTooltip.Common.Cancel",         rightMouse),
+				},
+				DragMode.FreeForm => new ITooltipEntry[]
+				{
+					TooltipEntry.FromLocale("NodeController.HintTooltip.DragEnd.ShiftVertical"),
+					TooltipEntry.FromLocale("NodeController.HintTooltip.DragEnd.CtrlLock"),
+					TooltipEntry.FromLocale("NodeController.HintTooltip.DragEnd.AltLock"),
+					new HintTooltipEntry("NodeController.HintTooltip.Drag.MoveFreeForm", leftMouse),
+					new HintTooltipEntry("NodeController.HintTooltip.Common.Cancel",     rightMouse),
+				},
+				_ => Array.Empty<ITooltipEntry>(),
 			};
 		}
+		
 
+		
+		
+		
+		
 		public override bool GetExtraInfo(
 			out string text, out Color color, out float size,
 			out float3 position, out float3 direction)
@@ -251,7 +352,7 @@
 				return false;
 			}
 
-			position = SegmentEnd.Position
+			position = SegmentEnd.Position + 5
 				+ SegmentEnd.Direction * SegmentEndData.CircleRadius;
 			direction = SegmentEnd.Direction;
 			size = 2f;
@@ -264,7 +365,7 @@
 					: (Color)Colors.Yellow;
 				return true;
 			}
-			else if (OnlyShiftHeld)
+			else if (HI.IsShiftAndCtrlHeld(kb))
 			{
 				var deltaY = SegmentEnd.Endpoint.y
 					- SegmentEnd.OriginalEndpoint.y;
@@ -298,7 +399,7 @@
 			}
 		}
 
-		public override void RenderOverlay(NCOverlayRenderSystem renderer)
+		public override void RenderOverlay(NcOverlayRenderSystem renderer)
 		{
 			if (SegmentEnd == null) return;
 
@@ -345,6 +446,19 @@
 			}
 		}
 
+		private void ApplyFreeFormDrag()
+		{
+			var delta = SnapDelta(_freeFormMouseDelta + _freeFormScrollDelta, 0.1f);
 
+			var newEndpoint = _cachedEndpoint + delta;
+			var newControlPoint = _cachedControlPoint + delta;
+
+			SegmentEnd.Endpoint = newEndpoint;
+			SegmentEnd.ControlPoint = newControlPoint;
+
+			Tool.WriteCurveAndMark(SegmentEnd);
+		}
 	}
+	
+	
 }

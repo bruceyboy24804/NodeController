@@ -41,7 +41,7 @@
 		Ring = 1 << 13,
 	}
 
-	public struct NC_Handle : IComponentData
+	public struct NcHandle : IComponentData
 	{
 		public const float PrimaryRadius = 2f;
 		public const float SecondaryRadius = 1f;
@@ -56,10 +56,10 @@
 		public bool HasAnyFlag(HandleTypeFlags flags) =>
 			(TypeFlags & flags) != HandleTypeFlags.None;
 
-		public static NC_Handle Create(HandleTypeFlags typeFlags,
+		public static NcHandle Create(HandleTypeFlags typeFlags,
 			float radius = PrimaryRadius)
 		{
-			return new NC_Handle { TypeFlags = typeFlags, Radius = radius };
+			return new NcHandle { TypeFlags = typeFlags, Radius = radius };
 		}
 	}
 }

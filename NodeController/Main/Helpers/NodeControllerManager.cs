@@ -10,35 +10,35 @@ namespace NodeController.Main.Helpers {
 
 	public class NodeControllerManager
 	{
-		private readonly EntityManager entityManager;
-		private readonly Dictionary<Entity, NodeData> nodeDataMap = new();
-		private readonly Dictionary<Entity, List<SegmentEndData>> segmentEndMap = new();
-		private readonly Dictionary<Entity, NodeEcsSnapshot> originalEcsSnapshots = new();
+		private readonly EntityManager _entityManager;
+		private readonly Dictionary<Entity, NodeData> _nodeDataMap = new();
+		private readonly Dictionary<Entity, List<SegmentEndData>> _segmentEndMap = new();
+		private readonly Dictionary<Entity, NodeEcsSnapshot> _originalEcsSnapshots = new();
 
 
-		public IReadOnlyDictionary<Entity, NodeData> Nodes => nodeDataMap;
+		public IReadOnlyDictionary<Entity, NodeData> Nodes => _nodeDataMap;
 
 		public NodeControllerManager(EntityManager entityManager)
 		{
-			this.entityManager = entityManager;
+			this._entityManager = entityManager;
 		}
 
 		public NodeData GetOrCreateNodeData(Entity nodeEntity)
 		{
-			if (nodeDataMap.TryGetValue(nodeEntity, out var existing))
+			if (_nodeDataMap.TryGetValue(nodeEntity, out var existing))
 				return existing;
 
 			var nodeData = CreateNodeData(nodeEntity);
-			nodeDataMap[nodeEntity] = nodeData;
+			_nodeDataMap[nodeEntity] = nodeData;
 			return nodeData;
 		}
 
 		public SegmentEndData GetOrCreateSegmentEndData(Entity segmentEntity, Entity nodeEntity)
 		{
-			if (!segmentEndMap.TryGetValue(nodeEntity, out var list))
+			if (!_segmentEndMap.TryGetValue(nodeEntity, out var list))
 			{
 				list = new List<SegmentEndData>();
-				segmentEndMap[nodeEntity] = list;
+				_segmentEndMap[nodeEntity] = list;
 			}
 
 			foreach (var existing in list)
@@ -59,49 +59,49 @@ namespace NodeController.Main.Helpers {
 
 		public void RemoveNode(Entity nodeEntity)
 		{
-			nodeDataMap.Remove(nodeEntity);
-			segmentEndMap.Remove(nodeEntity);
-			originalEcsSnapshots.Remove(nodeEntity);
+			_nodeDataMap.Remove(nodeEntity);
+			_segmentEndMap.Remove(nodeEntity);
+			_originalEcsSnapshots.Remove(nodeEntity);
 		}
 
 		public void CaptureOriginalEcs(Entity nodeEntity)
 		{
-			if (originalEcsSnapshots.ContainsKey(nodeEntity))
+			if (_originalEcsSnapshots.ContainsKey(nodeEntity))
 				return;
 
-			originalEcsSnapshots[nodeEntity] =
-				NodeEcsSnapshot.Capture(nodeEntity, entityManager);
+			_originalEcsSnapshots[nodeEntity] =
+				NodeEcsSnapshot.Capture(nodeEntity, _entityManager);
 		}
 
 		public bool HasOriginalEcs(Entity nodeEntity)
 		{
-			return originalEcsSnapshots.ContainsKey(nodeEntity);
+			return _originalEcsSnapshots.ContainsKey(nodeEntity);
 		}
 
 		public NodeEcsSnapshot GetOriginalEcs(Entity nodeEntity)
 		{
-			return originalEcsSnapshots[nodeEntity];
+			return _originalEcsSnapshots[nodeEntity];
 		}
 
-		public bool HasNodeInMemory(Entity nodeEntity) => nodeDataMap.ContainsKey(nodeEntity);
+		public bool HasNodeInMemory(Entity nodeEntity) => _nodeDataMap.ContainsKey(nodeEntity);
 
 		public bool IsModified(Entity nodeEntity)
 		{
-			return nodeDataMap.ContainsKey(nodeEntity)
-			    || entityManager.HasComponent<NC_NodeData>(nodeEntity);
+			return _nodeDataMap.ContainsKey(nodeEntity)
+			    || _entityManager.HasComponent<NcNodeData>(nodeEntity);
 		}
 
 		public List<SegmentEndData> GetSegmentEnds(Entity nodeEntity)
 		{
-			return segmentEndMap.TryGetValue(nodeEntity, out var list) ? list : null;
+			return _segmentEndMap.TryGetValue(nodeEntity, out var list) ? list : null;
 		}
 
 		private NodeData CreateNodeData(Entity nodeEntity)
 		{
 			var position = float3.zero;
-			if (entityManager.HasComponent<Game.Net.Node>(nodeEntity))
+			if (_entityManager.HasComponent<Game.Net.Node>(nodeEntity))
 			{
-				var node = entityManager.GetComponentData<Game.Net.Node>(nodeEntity);
+				var node = _entityManager.GetComponentData<Game.Net.Node>(nodeEntity);
 				position = node.m_Position;
 			}
 
@@ -112,31 +112,31 @@ namespace NodeController.Main.Helpers {
 			bool isRoundabout = false;
 			bool hasCrosswalk = false;
 
-			if (entityManager.HasBuffer<ConnectedEdge>(nodeEntity))
+			if (_entityManager.HasBuffer<ConnectedEdge>(nodeEntity))
 			{
-				var edges = entityManager.GetBuffer<ConnectedEdge>(nodeEntity);
+				var edges = _entityManager.GetBuffer<ConnectedEdge>(nodeEntity);
 				edgeCount = edges.Length;
 
 				for (int i = 0; i < edges.Length; i++)
 				{
 					var edgeEntity = edges[i].m_Edge;
 
-					if (entityManager.HasComponent<Composition>(edgeEntity))
+					if (_entityManager.HasComponent<Composition>(edgeEntity))
 					{
-						var comp = entityManager.GetComponentData<Composition>(edgeEntity);
+						var comp = _entityManager.GetComponentData<Composition>(edgeEntity);
 
-						if (entityManager.HasComponent<RoadComposition>(comp.m_Edge))
+						if (_entityManager.HasComponent<RoadComposition>(comp.m_Edge))
 							hasRoad = true;
 
-						if (entityManager.HasComponent<PathwayComposition>(comp.m_Edge))
+						if (_entityManager.HasComponent<PathwayComposition>(comp.m_Edge))
 							hasCrosswalk = true;
 
-						var edge = entityManager.GetComponentData<Edge>(edgeEntity);
+						var edge = _entityManager.GetComponentData<Edge>(edgeEntity);
 						bool isEnd = edge.m_End == nodeEntity;
 						var nodeComp = isEnd ? comp.m_EndNode : comp.m_StartNode;
-						if (entityManager.HasComponent<NetCompositionData>(nodeComp))
+						if (_entityManager.HasComponent<NetCompositionData>(nodeComp))
 						{
-							var ncd = entityManager
+							var ncd = _entityManager
 								.GetComponentData<NetCompositionData>(nodeComp);
 							if ((ncd.m_Flags.m_General
 								& CompositionFlags.General.Roundabout) != 0)
@@ -195,10 +195,10 @@ namespace NodeController.Main.Helpers {
 
 		private bool IsBendNode(Entity nodeEntity)
 		{
-			if (!entityManager.HasBuffer<ConnectedEdge>(nodeEntity))
+			if (!_entityManager.HasBuffer<ConnectedEdge>(nodeEntity))
 				return false;
 
-			var edges = entityManager.GetBuffer<ConnectedEdge>(nodeEntity);
+			var edges = _entityManager.GetBuffer<ConnectedEdge>(nodeEntity);
 			if (edges.Length != 2) return false;
 
 			var dir0 = GetSegmentDirectionAtNode(edges[0].m_Edge, nodeEntity);
@@ -213,12 +213,12 @@ namespace NodeController.Main.Helpers {
 		private float3 GetSegmentDirectionAtNode(
 			Entity segEntity, Entity nodeEntity)
 		{
-			if (!entityManager.HasComponent<Curve>(segEntity)
-				|| !entityManager.HasComponent<Edge>(segEntity))
+			if (!_entityManager.HasComponent<Curve>(segEntity)
+				|| !_entityManager.HasComponent<Edge>(segEntity))
 				return new float3(0, 0, 1);
 
-			var curve = entityManager.GetComponentData<Curve>(segEntity);
-			var edge = entityManager.GetComponentData<Edge>(segEntity);
+			var curve = _entityManager.GetComponentData<Curve>(segEntity);
+			var edge = _entityManager.GetComponentData<Edge>(segEntity);
 			var bezier = curve.m_Bezier;
 
 			if (edge.m_Start == nodeEntity)
@@ -229,9 +229,9 @@ namespace NodeController.Main.Helpers {
 
 		public Bezier4x3 GetSegmentCurve(Entity segmentEntity)
 		{
-			if (entityManager.HasComponent<Curve>(segmentEntity))
+			if (_entityManager.HasComponent<Curve>(segmentEntity))
 			{
-				var curve = entityManager.GetComponentData<Curve>(segmentEntity);
+				var curve = _entityManager.GetComponentData<Curve>(segmentEntity);
 				return curve.m_Bezier;
 			}
 			return default;
@@ -239,14 +239,14 @@ namespace NodeController.Main.Helpers {
 
 		public SegmentEndData GetOpposingSegmentEnd(SegmentEndData segEnd)
 		{
-			if (!entityManager.HasComponent<Edge>(segEnd.SegmentEntity))
+			if (!_entityManager.HasComponent<Edge>(segEnd.SegmentEntity))
 				return null;
 
-			var edge = entityManager.GetComponentData<Edge>(segEnd.SegmentEntity);
+			var edge = _entityManager.GetComponentData<Edge>(segEnd.SegmentEntity);
 			var opposingNode = segEnd.NodeEntity == edge.m_Start
 				? edge.m_End : edge.m_Start;
 
-			if (!segmentEndMap.TryGetValue(opposingNode, out var opposingList))
+			if (!_segmentEndMap.TryGetValue(opposingNode, out var opposingList))
 				return null;
 
 			foreach (var end in opposingList)
@@ -260,14 +260,14 @@ namespace NodeController.Main.Helpers {
 
 		public float GetOpposingOffset(SegmentEndData segEnd)
 		{
-			if (!entityManager.HasComponent<Edge>(segEnd.SegmentEntity))
+			if (!_entityManager.HasComponent<Edge>(segEnd.SegmentEntity))
 				return -1f;
 
-			var edge = entityManager.GetComponentData<Edge>(segEnd.SegmentEntity);
+			var edge = _entityManager.GetComponentData<Edge>(segEnd.SegmentEntity);
 			var opposingNode = segEnd.NodeEntity == edge.m_Start
 				? edge.m_End : edge.m_Start;
 
-			if (!segmentEndMap.TryGetValue(opposingNode, out var opposingList))
+			if (!_segmentEndMap.TryGetValue(opposingNode, out var opposingList))
 				return -1f;
 
 			foreach (var end in opposingList)
@@ -291,11 +291,11 @@ namespace NodeController.Main.Helpers {
 
 		public float GetSegmentHalfWidth(Entity segmentEntity)
 		{
-			if (entityManager.HasComponent<Composition>(segmentEntity))
+			if (_entityManager.HasComponent<Composition>(segmentEntity))
 			{
-				if (entityManager.HasComponent<EdgeGeometry>(segmentEntity))
+				if (_entityManager.HasComponent<EdgeGeometry>(segmentEntity))
 				{
-					var edgeGeometry = entityManager.GetComponentData<EdgeGeometry>(segmentEntity);
+					var edgeGeometry = _entityManager.GetComponentData<EdgeGeometry>(segmentEntity);
 					var start = edgeGeometry.m_Start;
 					var leftDist = math.distance(start.m_Left.a, start.m_Right.a);
 					return leftDist * 0.5f;
@@ -326,7 +326,7 @@ namespace NodeController.Main.Helpers {
 				// correct offset/shift/rotate in the UI instead of showing 0.
 				float3 origEndpoint     = ecsEndpoint;
 				float3 origControlPoint = ecsControlPoint;
-				if (originalEcsSnapshots.TryGetValue(segEnd.NodeEntity, out var snapshot))
+				if (_originalEcsSnapshots.TryGetValue(segEnd.NodeEntity, out var snapshot))
 				{
 					foreach (var edgeSnap in snapshot.Edges)
 					{
@@ -347,9 +347,9 @@ namespace NodeController.Main.Helpers {
 				segEnd.HasBaseline  = true;
 			}
 
-			if (entityManager.HasComponent<EdgeGeometry>(segEnd.SegmentEntity))
+			if (_entityManager.HasComponent<EdgeGeometry>(segEnd.SegmentEntity))
 			{
-				var edgeGeo = entityManager.GetComponentData<EdgeGeometry>(
+				var edgeGeo = _entityManager.GetComponentData<EdgeGeometry>(
 					segEnd.SegmentEntity);
 
 				Segment half = isStartEnd ? edgeGeo.m_Start : edgeGeo.m_End;
@@ -412,22 +412,22 @@ namespace NodeController.Main.Helpers {
 			segEnd.IsTunnel = false;
 			segEnd.IsDecoration = false;
 			segEnd.IsNodeLessByDefault = false;
-			if (entityManager.HasComponent<Composition>(segEnd.SegmentEntity))
+			if (_entityManager.HasComponent<Composition>(segEnd.SegmentEntity))
 			{
-				var comp = entityManager.GetComponentData<Composition>(segEnd.SegmentEntity);
-				segEnd.IsRoad = entityManager.HasComponent<RoadComposition>(comp.m_Edge);
-				segEnd.IsPath = entityManager.HasComponent<PathwayComposition>(comp.m_Edge);
+				var comp = _entityManager.GetComponentData<Composition>(segEnd.SegmentEntity);
+				segEnd.IsRoad = _entityManager.HasComponent<RoadComposition>(comp.m_Edge);
+				segEnd.IsPath = _entityManager.HasComponent<PathwayComposition>(comp.m_Edge);
 				var nodeComp = isStartEnd ? comp.m_StartNode : comp.m_EndNode;
 				segEnd.IsNodeLessByDefault = nodeComp == Entity.Null
-					|| !entityManager.HasComponent<NetCompositionData>(nodeComp);
+					|| !_entityManager.HasComponent<NetCompositionData>(nodeComp);
 			}
 		}
 
 		private bool IsStartEnd(Entity segmentEntity, Entity nodeEntity)
 		{
-			if (entityManager.HasComponent<Edge>(segmentEntity))
+			if (_entityManager.HasComponent<Edge>(segmentEntity))
 			{
-				var edge = entityManager.GetComponentData<Edge>(segmentEntity);
+				var edge = _entityManager.GetComponentData<Edge>(segmentEntity);
 				return edge.m_Start == nodeEntity;
 			}
 			return true;
@@ -441,8 +441,8 @@ namespace NodeController.Main.Helpers {
 
 			var nodeData = GetOrCreateNodeData(nodeEntity);
 
-			if (entityManager.HasComponent<Game.Net.Node>(nodeEntity))
-				nodeData.Position = entityManager.GetComponentData<Game.Net.Node>(nodeEntity).m_Position;
+			if (_entityManager.HasComponent<Game.Net.Node>(nodeEntity))
+				nodeData.Position = _entityManager.GetComponentData<Game.Net.Node>(nodeEntity).m_Position;
 
 			foreach (var segEnd in segEnds)
 			{
@@ -548,20 +548,20 @@ namespace NodeController.Main.Helpers {
 
 		/// <summary>
 		/// Writes the current in-memory node + segment-end state into
-		/// <see cref="NC_NodeData"/> / <see cref="NC_SegmentEndData"/> components
+		/// <see cref="NcNodeData"/> / <see cref="NcSegmentEndData"/> components
 		/// on <paramref name="nodeEntity"/> so they survive save/load.
 		/// Call on deselect and tool-stop.
 		/// </summary>
-		public void PersistNodeToECS(Entity nodeEntity)
+		public void PersistNodeToEcs(Entity nodeEntity)
 		{
 			if (nodeEntity == Entity.Null) return;
-			if (!entityManager.Exists(nodeEntity)) return;
+			if (!_entityManager.Exists(nodeEntity)) return;
 
 			var nodeData = GetOrCreateNodeData(nodeEntity);
 			var segEnds  = GetSegmentEnds(nodeEntity);
 
 			// ── NC_NodeData ──────────────────────────────────────────────────
-			var nd = new NC_NodeData
+			var nd = new NcNodeData
 			{
 				StyleType         = (int)nodeData.StyleType,
 				Shift             = nodeData.Shift,
@@ -570,21 +570,21 @@ namespace NodeController.Main.Helpers {
 				SecondMainSegment = nodeData.SecondMainSegmentEnd?.SegmentEntity ?? Entity.Null,
 			};
 
-			if (entityManager.HasComponent<NC_NodeData>(nodeEntity))
-				entityManager.SetComponentData(nodeEntity, nd);
+			if (_entityManager.HasComponent<NcNodeData>(nodeEntity))
+				_entityManager.SetComponentData(nodeEntity, nd);
 			else
-				entityManager.AddComponentData(nodeEntity, nd);
+				_entityManager.AddComponentData(nodeEntity, nd);
 
 			// ── NC_SegmentEndData buffer ─────────────────────────────────────
-			DynamicBuffer<NC_SegmentEndData> buffer;
-			if (entityManager.HasBuffer<NC_SegmentEndData>(nodeEntity))
+			DynamicBuffer<NcSegmentEndData> buffer;
+			if (_entityManager.HasBuffer<NcSegmentEndData>(nodeEntity))
 			{
-				buffer = entityManager.GetBuffer<NC_SegmentEndData>(nodeEntity);
+				buffer = _entityManager.GetBuffer<NcSegmentEndData>(nodeEntity);
 				buffer.Clear();
 			}
 			else
 			{
-				buffer = entityManager.AddBuffer<NC_SegmentEndData>(nodeEntity);
+				buffer = _entityManager.AddBuffer<NcSegmentEndData>(nodeEntity);
 			}
 
 			if (segEnds != null)
@@ -593,7 +593,7 @@ namespace NodeController.Main.Helpers {
 				{
 					var left  = seg.LeftSide;
 					var right = seg.RightSide;
-					buffer.Add(new NC_SegmentEndData
+					buffer.Add(new NcSegmentEndData
 					{
 						SegmentEntity    = seg.SegmentEntity,
 						Mode             = (int)seg.Mode,
@@ -605,9 +605,9 @@ namespace NodeController.Main.Helpers {
 						Shift            = seg.RawShiftValue,
 						Stretch          = seg.RawStretchValue,
 						DeltaHeight      = seg.DeltaHeight,
-						NoMarkings       = NC_SegmentEndData.Encode(seg.NoMarkings),
-						Collision        = NC_SegmentEndData.Encode(seg.CollisionRaw),
-						FollowSlope      = NC_SegmentEndData.Encode(seg.FollowSlopeRaw),
+						NoMarkings       = NcSegmentEndData.Encode(seg.NoMarkings),
+						Collision        = NcSegmentEndData.Encode(seg.CollisionRaw),
+						FollowSlope      = NcSegmentEndData.Encode(seg.FollowSlopeRaw),
 						ForceNodeLess    = seg.ForceNodeLess ? 1 : 0,
 						KeepDefaults     = seg.KeepDefaults ? 1 : 0,
 						FlushMedian      = seg.FlushMedian ? 1 : 0,
@@ -626,21 +626,21 @@ namespace NodeController.Main.Helpers {
 		}
 
 		/// <summary>
-		/// Reads <see cref="NC_NodeData"/> / <see cref="NC_SegmentEndData"/> from
+		/// Reads <see cref="NcNodeData"/> / <see cref="NcSegmentEndData"/> from
 		/// <paramref name="nodeEntity"/> and applies the stored values to the
 		/// in-memory <see cref="NodeData"/> and <see cref="SegmentEndData"/> objects.
 		/// Call AFTER <c>InitializeSegmentEnd</c> (baselines must be set first)
 		/// and BEFORE <c>RecalculateNode</c>.
 		/// </summary>
-		public void TryLoadNodeFromECS(Entity nodeEntity)
+		public void TryLoadNodeFromEcs(Entity nodeEntity)
 		{
 			if (nodeEntity == Entity.Null) return;
-			if (!entityManager.Exists(nodeEntity)) return;
+			if (!_entityManager.Exists(nodeEntity)) return;
 
 			// ── NC_NodeData ──────────────────────────────────────────────────
-			if (entityManager.HasComponent<NC_NodeData>(nodeEntity))
+			if (_entityManager.HasComponent<NcNodeData>(nodeEntity))
 			{
-				var nd       = entityManager.GetComponentData<NC_NodeData>(nodeEntity);
+				var nd       = _entityManager.GetComponentData<NcNodeData>(nodeEntity);
 				var nodeData = GetOrCreateNodeData(nodeEntity);
 
 				nodeData.SetStyleTypeDirect((NodeStyleType)nd.StyleType);
@@ -649,11 +649,11 @@ namespace NodeController.Main.Helpers {
 			}
 
 			// ── NC_SegmentEndData buffer ─────────────────────────────────────
-			if (!entityManager.HasBuffer<NC_SegmentEndData>(nodeEntity)) return;
+			if (!_entityManager.HasBuffer<NcSegmentEndData>(nodeEntity)) return;
 			var segEnds = GetSegmentEnds(nodeEntity);
 			if (segEnds == null) return;
 
-			var buffer = entityManager.GetBuffer<NC_SegmentEndData>(nodeEntity, isReadOnly: true);
+			var buffer = _entityManager.GetBuffer<NcSegmentEndData>(nodeEntity, isReadOnly: true);
 			for (int i = 0; i < buffer.Length; i++)
 			{
 				var stored = buffer[i];
@@ -672,9 +672,9 @@ namespace NodeController.Main.Helpers {
 				seg.RawTwistValue    = stored.Twist;
 				seg.RawShiftValue    = stored.Shift;
 				seg.RawStretchValue  = stored.Stretch;
-				seg.NoMarkings       = NC_SegmentEndData.DecodeBool(stored.NoMarkings);
-				seg.CollisionRaw     = NC_SegmentEndData.DecodeBool(stored.Collision);
-				seg.FollowSlopeRaw   = NC_SegmentEndData.DecodeBool(stored.FollowSlope);
+				seg.NoMarkings       = NcSegmentEndData.DecodeBool(stored.NoMarkings);
+				seg.CollisionRaw     = NcSegmentEndData.DecodeBool(stored.Collision);
+				seg.FollowSlopeRaw   = NcSegmentEndData.DecodeBool(stored.FollowSlope);
 				seg.ForceNodeLess    = stored.ForceNodeLess != 0;
 				seg.KeepDefaults     = stored.KeepDefaults != 0;
 				seg.FlushMedian      = stored.FlushMedian != 0;
@@ -706,7 +706,7 @@ namespace NodeController.Main.Helpers {
 					// Patch originalEcsSnapshots so that "reset to vanilla" restores
 					// the true pre-NC curve, not the already-modified one captured by
 					// CaptureOriginalEcs (which ran before TryLoadNodeFromECS).
-					if (originalEcsSnapshots.TryGetValue(nodeEntity, out var origSnapshot))
+					if (_originalEcsSnapshots.TryGetValue(nodeEntity, out var origSnapshot))
 					{
 						var edges = origSnapshot.Edges;
 						for (int j = 0; j < edges.Count; j++)
@@ -743,8 +743,8 @@ namespace NodeController.Main.Helpers {
 				}
 
 				// Restore main-road assignment if this segment matches either stored entity
-				if (!entityManager.HasComponent<NC_NodeData>(nodeEntity)) continue;
-				var nd       = entityManager.GetComponentData<NC_NodeData>(nodeEntity);
+				if (!_entityManager.HasComponent<NcNodeData>(nodeEntity)) continue;
+				var nd       = _entityManager.GetComponentData<NcNodeData>(nodeEntity);
 				var nodeData = GetOrCreateNodeData(nodeEntity);
 				if (seg.SegmentEntity == nd.FirstMainSegment)
 					nodeData.FirstMainSegmentEnd = seg;

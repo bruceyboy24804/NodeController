@@ -1,252 +1,243 @@
-﻿namespace NodeController.Main.Tools.ToolModes {
-	using Game.Input;
-	using Game.Net;
-	using Game.Rendering;
-	using Unity.Entities;
-	using Unity.Mathematics;
-	using UnityEngine;
-	using NodeController.Domain.Common;
-	using NodeController.Extensions;
-	using NodeController.Main.Rendering;
-	using Mode = NodeController.Domain.Common.Mode;
+﻿namespace NodeController.Main.Tools.ToolModes
+{
+    using Game.Input;
+    using Game.Net;
+    using Unity.Entities;
+    using Unity.Mathematics;
+    using UnityEngine;
+    using NodeController.Domain.Common;
+    using NodeController.Domain.Components;
+    using NodeController.Extensions;
+    using NodeController.Main.Rendering;
+    using Mode = NodeController.Domain.Common.Mode;
 
-	public class DragCornerToolMode : NodeControllerToolMode
-	{
-		public override ToolModeType Type => ToolModeType.DragCorner;
+    public class DragCornerToolMode : NodeControllerToolMode
+    {
+        public override ToolModeType Type => ToolModeType.DragCorner;
 
-		public SegmentEndData SegmentEnd { get; private set; }
-		public SideType Corner { get; private set; }
+        public SegmentEndData SegmentEnd { get; private set; }
+        public SideType Corner { get; private set; }
 
-		private float3 cachedEndpoint;
-		private float3 cachedControlPoint;
-		private float3 cachedDragOrigin;
-		private float cachedDeltaHeight;
-		private int wasModifierState;
+        /// <summary>World-space corner position at the moment the drag began.</summary>
+        private float3 _cachedDragOrigin;
 
-		protected override void Reset(NodeControllerToolMode prevMode)
-		{
-			if (prevMode is EditNodeToolMode editMode)
-			{
-				SegmentEnd = editMode.HoverCornerCenter;
-				Corner = editMode.HoverCorner;
-			}
-			else if (prevMode is DragCornerToolMode dragMode)
-			{
-				SegmentEnd = dragMode.SegmentEnd;
-				Corner = dragMode.Corner;
-			}
-			else
-				SegmentEnd = null;
+        /// <summary>The NcCornerOffset field value at drag start (so we add incrementally).</summary>
+        private float3 _cachedBaseOffset;
 
-			if (SegmentEnd == null) return;
+        private float _cachedDeltaHeight;
+        private int _wasModifierState;
+        private bool _isStartNode;
 
-			if (SegmentEnd.Mode != Mode.FreeForm)
-			{
-				SegmentEnd = null;
-				return;
-			}
+        private float3 CornerPos => Corner == SideType.Left ? SegmentEnd.LeftCornerPos : SegmentEnd.RightCornerPos;
 
-			var segEntity = SegmentEnd.SegmentEntity;
-			if (!EntityManager.HasComponent<Curve>(segEntity)
-				|| !EntityManager.HasComponent<EdgeGeometry>(segEntity))
-			{
-				SegmentEnd = null;
-				return;
-			}
+        protected override void Reset(NodeControllerToolMode prevMode)
+        {
+            if (prevMode is EditNodeToolMode editMode)
+            {
+                SegmentEnd = editMode.HoverCornerCenter;
+                Corner = editMode.HoverCorner;
+            }
+            else if (prevMode is DragCornerToolMode dragMode)
+            {
+                SegmentEnd = dragMode.SegmentEnd;
+                Corner = dragMode.Corner;
+            }
+            else
+            {
+                SegmentEnd = null;
+            }
 
-			SegmentEnd.UpdateOverlayPositions(EntityManager);
+            if (SegmentEnd == null) return;
 
-			cachedEndpoint = SegmentEnd.Endpoint;
-			cachedControlPoint = SegmentEnd.ControlPoint;
-			cachedDragOrigin = Corner == SideType.Left
-				? SegmentEnd.LeftCornerPos
-				: SegmentEnd.RightCornerPos;
-			cachedDeltaHeight = 0f;
-			wasModifierState = 0;
+            if (SegmentEnd.Mode != Mode.FreeForm)
+            {
+                SegmentEnd = null;
+                return;
+            }
 
-			Tool.PlayDragStartSound();
-		}
+            SegmentEnd.UpdateOverlayPositions(EntityManager);
 
-		public override void OnToolUpdate()
-		{
-			if (SegmentEnd == null) return;
+            _isStartNode = SegmentEnd.IsStartNode;
+            _cachedDragOrigin = CornerPos;
+            _cachedDeltaHeight = 0f;
+            _wasModifierState = 0;
 
-			var isPressed = GetModifierState();
-			if (isPressed != wasModifierState)
-				Reset(this);
-			wasModifierState = isPressed;
-		}
+            var segEntity = SegmentEnd.SegmentEntity;
+            var existing = EntityManager.HasComponent<NcCornerOffset>(segEntity)
+                ? EntityManager.GetComponentData<NcCornerOffset>(segEntity)
+                : new NcCornerOffset();
+            _cachedBaseOffset = GetCornerField(existing);
 
-		public override void OnMouseDrag(float3 mouseWorldPos)
-		{
-			if (SegmentEnd == null) return;
+            Tool.PlayDragStartSound();
+        }
 
-			float3 delta;
-			if (OnlyShiftHeld)
-			{
-				var cam = Camera.main;
-				if (cam != null)
-				{
-					var mouseRay = cam.ScreenPointToRay(
-						Game.Input.InputManager.instance.mousePosition);
-					var plane = new Plane(
-						cam.transform.forward, (Vector3)cachedDragOrigin);
-					if (plane.Raycast(mouseRay, out var rayT))
-					{
-						var intersectPos = mouseRay.GetPoint(rayT);
-						cachedDeltaHeight =
-							intersectPos.y - cachedDragOrigin.y;
-					}
-				}
-				delta = new float3(0f, cachedDeltaHeight, 0f);
-			}
-			else
-			{
-				var rayPos = GetRayPosition(cachedDragOrigin.y);
-				delta = rayPos - cachedDragOrigin;
-				delta.y = 0f;
-			}
+        public override void OnToolUpdate()
+        {
+            if (SegmentEnd == null) return;
 
-			if (OnlyCtrlHeld || OnlyAltHeld)
-			{
-				var tangent = math.normalizesafe(
-					cachedControlPoint - cachedEndpoint);
-				tangent.y = 0f;
-				tangent = math.normalizesafe(tangent);
-				var perp = new float3(-tangent.z, 0f, tangent.x);
+            var state = GetModifierState();
+            if (state != _wasModifierState) Reset(this);
+            _wasModifierState = state;
+        }
 
-				if (OnlyCtrlHeld)
-					delta = perp * math.dot(delta, perp);
-				else
-					delta = tangent * math.dot(delta, tangent);
-			}
+        public override void OnMouseDrag(float3 mouseWorldPos)
+        {
+            if (SegmentEnd == null) return;
 
-			delta = SnapDelta(delta, 0.1f);
+            float3 worldDelta;
+            if (OnlyShiftHeld)
+            {
+                var cam = Camera.main;
+                if (cam != null)
+                {
+                    var mouseRay = cam.ScreenPointToRay(InputManager.instance.mousePosition);
+                    var plane = new Plane(cam.transform.forward, (Vector3)_cachedDragOrigin);
+                    if (plane.Raycast(mouseRay, out var rayT))
+                        _cachedDeltaHeight = mouseRay.GetPoint(rayT).y - _cachedDragOrigin.y;
+                }
 
-			var newEndpoint = cachedEndpoint + delta;
-			var newControlPoint = cachedControlPoint + delta;
+                worldDelta = new float3(0f, _cachedDeltaHeight, 0f);
+            }
+            else
+            {
+                var rayPos = GetRayPosition(_cachedDragOrigin.y);
+                worldDelta = rayPos - _cachedDragOrigin;
+                worldDelta.y = 0f;
+            }
 
-			SegmentEnd.Endpoint = newEndpoint;
-			SegmentEnd.ControlPoint = newControlPoint;
+            if (OnlyCtrlHeld || OnlyAltHeld)
+            {
+                var dirVec = _isStartNode ? SegmentEnd.LeftSide.OriginalDir : SegmentEnd.RightSide.OriginalDir;
+                var tangent =
+                    math.normalizesafe(new float3(((float3)(Vector3)dirVec).x, 0f, ((float3)(Vector3)dirVec).z));
+                var perp = new float3(-tangent.z, 0f, tangent.x);
 
-			Tool.WriteCurveAndMark(SegmentEnd);
-		}
+                worldDelta = OnlyCtrlHeld ? perp * math.dot(worldDelta, perp) : tangent * math.dot(worldDelta, tangent);
+            }
 
-		public override void OnPrimaryMouseClicked() => ReturnToEdit();
-		public override void OnMouseUp() => ReturnToEdit();
+            ApplyOffset(_cachedBaseOffset + worldDelta);
+        }
 
-		private void ReturnToEdit()
-		{
-			Tool.SetMode(ToolModeType.Edit);
-		}
+        public override void OnPrimaryMouseClicked() => ReturnToEdit();
+        public override void OnMouseUp() => ReturnToEdit();
 
-		public override string GetToolInfo()
-		{
-			if (SegmentEnd == null) return null;
-			return LocaleHelper.GetTooltip("DragCornerMove");
-		}
+        private void ReturnToEdit() => Tool.SetMode(ToolModeType.Edit);
 
-		public override string[] GetModifierHints()
-		{
-			if (SegmentEnd == null) return null;
-			return new[]
-			{
-				LocaleHelper.GetTooltip("HoldShiftVertical"),
-				LocaleHelper.GetTooltip("HoldCtrlLockZ"),
-				LocaleHelper.GetTooltip("HoldAltLockX"),
-			};
-		}
+        private void ApplyOffset(float3 newOffset)
+        {
+            var segEntity = SegmentEnd.SegmentEntity;
 
-		public override void RenderOverlay(
-			NCOverlayRenderSystem renderer)
-		{
-			if (SegmentEnd == null) return;
+            NcCornerOffset comp;
+            if (EntityManager.HasComponent<NcCornerOffset>(segEntity))
+                comp = EntityManager.GetComponentData<NcCornerOffset>(segEntity);
+            else
+                comp = new NcCornerOffset();
 
-			var segEntity = SegmentEnd.SegmentEntity;
-			if (!EntityManager.HasComponent<EdgeGeometry>(segEntity))
-				return;
+            SetCornerField(ref comp, newOffset);
 
-			SegmentEnd.UpdateOverlayPositions(EntityManager);
-			var selectedNode = Tool.SelectedNode;
-			if (selectedNode == Entity.Null) return;
+            if (EntityManager.HasComponent<NcCornerOffset>(segEntity))
+                EntityManager.SetComponentData(segEntity, comp);
+            else
+                EntityManager.AddComponentData(segEntity, comp);
 
-			var segEnds = Manager.GetSegmentEnds(selectedNode);
-			if (segEnds == null) return;
-			var segColor = (Color)Colors.GetOverlayColor(0);
-			var yellowColor = (Color)Colors.Yellow;
+            Tool.MarkEdgeAndNodeUpdated(SegmentEnd.NodeEntity);
+        }
 
-			for (int i = 0; i < segEnds.Count; i++)
-			{
-				var edgeColor = Colors.GetOverlayColor(i);
-				segEnds[i].RenderContour(renderer,
-					new OverlayData { Color = (Color)edgeColor }, fullCrossbar: true);
-			}
-			var contourData = new OverlayData
-			{
-				Color = segColor,
-				Width = 0.3f
-			};
-			SegmentEnd.RenderContour(renderer, contourData);
+        private float3 GetCornerField(in NcCornerOffset comp)
+        {
+            if (_isStartNode)
+                return Corner == SideType.Left ? comp.StartLeft : comp.StartRight;
+            else
+                return Corner == SideType.Left ? comp.EndRight : comp.EndLeft;
+        }
 
-			var cornerPos = Corner == SideType.Left
-				? SegmentEnd.LeftCornerPos
-				: SegmentEnd.RightCornerPos;
-			renderer.DrawCircle(yellowColor, yellowColor, 0f, 0,
-				new float2(0f, 1f), cornerPos,
-				SegmentEndData.CornerCenterRadius * 2f);
-		}
+        private void SetCornerField(ref NcCornerOffset comp, float3 value)
+        {
+            if (_isStartNode)
+            {
+                if (Corner == SideType.Left)
+                    comp.StartLeft = value;
+                else
+                    comp.StartRight = value;
+            }
+            else
+            {
+                if (Corner == SideType.Left)
+                    comp.EndRight = value;
+                else
+                    comp.EndLeft = value;
+            }
+        }
 
-		public override bool GetExtraInfo(
-			out string text, out Color color, out float size,
-			out float3 position, out float3 direction)
-		{
-			if (SegmentEnd == null)
-			{
-				text = null;
-				color = default;
-				size = 0f;
-				position = default;
-				direction = default;
-				return false;
-			}
+        public override void RenderOverlay(NcOverlayRenderSystem renderer)
+        {
+            if (SegmentEnd == null) return;
 
-			size = 2f;
-			position = SegmentEnd.Position
-				+ SegmentEnd.Direction * SegmentEndData.CircleRadius;
-			direction = SegmentEnd.Direction;
+            SegmentEnd.UpdateOverlayPositions(EntityManager);
 
-			if (OnlyShiftHeld)
-			{
-				var deltaY = SegmentEnd.Endpoint.y
-					- SegmentEnd.OriginalEndpoint.y;
-				var ySign = deltaY < 0 ? "-" : deltaY > 0 ? "+" : "";
-				text = $"{ySign}{math.abs(deltaY):0.0}";
-				color = (Color)Colors.Yellow;
-				return true;
-			}
-			else
-			{
-				var d = SegmentEnd.Endpoint
-					- SegmentEnd.OriginalEndpoint;
-				var tangent = math.normalizesafe(
-					SegmentEnd.OriginalControlPoint
-					- SegmentEnd.OriginalEndpoint);
-				tangent.y = 0f;
-				tangent = math.normalizesafe(tangent);
-				var perp = new float3(-tangent.z, 0f, tangent.x);
-				var across = math.dot(
-					new float3(d.x, 0f, d.z), perp);
-				var along = math.dot(
-					new float3(d.x, 0f, d.z), tangent);
-				var xSign = across < 0 ? "-"
-					: across > 0 ? "+" : "";
-				var zSign = along < 0 ? "-"
-					: along > 0 ? "+" : "";
-				text = $"X: {xSign}{math.abs(across):0.0}\n"
-					+ $"Y: {zSign}{math.abs(along):0.0}";
-				color = (Color)Colors.Yellow;
-				return true;
-			}
-		}
-	}
+            var selectedNode = Tool.SelectedNode;
+            if (selectedNode == Entity.Null) return;
+
+            var segEnds = Manager.GetSegmentEnds(selectedNode);
+            if (segEnds == null) return;
+
+            for (int i = 0; i < segEnds.Count; i++)
+            {
+                var edgeColor = Colors.GetOverlayColor(i);
+                segEnds[i].RenderContour(renderer, new OverlayData { Color = (Color)edgeColor }, fullCrossbar: true);
+            }
+
+            var segColor = (Color)Colors.GetOverlayColor(SegmentEnd.Index);
+            SegmentEnd.RenderContour(renderer, new OverlayData { Color = segColor, Width = 0.3f });
+
+            renderer.DrawCircle((Color)Colors.Yellow, (Color)Colors.Yellow, 0f, 0, new float2(0f, 1f), CornerPos,
+                SegmentEndData.CornerCenterRadius * 2f);
+        }
+
+        public override bool GetExtraInfo(out string text, out Color color, out float size, out float3 position,
+            out float3 direction)
+        {
+            if (SegmentEnd == null)
+            {
+                text = null;
+                color = default;
+                size = 0f;
+                position = default;
+                direction = default;
+                return false;
+            }
+
+            size = 2f;
+            position = SegmentEnd.Position + SegmentEnd.Direction * SegmentEndData.CircleRadius;
+            direction = SegmentEnd.Direction;
+
+            var segEntity = SegmentEnd.SegmentEntity;
+            var comp = EntityManager.HasComponent<NcCornerOffset>(segEntity)
+                ? EntityManager.GetComponentData<NcCornerOffset>(segEntity)
+                : new NcCornerOffset();
+            var offset = GetCornerField(comp);
+
+            if (OnlyShiftHeld)
+            {
+                var ySign = offset.y < 0f ? "-" : offset.y > 0f ? "+" : "";
+                text = $"{ySign}{math.abs(offset.y):0.0}";
+                color = (Color)Colors.Yellow;
+                return true;
+            }
+            else
+            {
+                var dirVec = _isStartNode ? SegmentEnd.LeftSide.OriginalDir : SegmentEnd.RightSide.OriginalDir;
+                var tangent =
+                    math.normalizesafe(new float3(((float3)(Vector3)dirVec).x, 0f, ((float3)(Vector3)dirVec).z));
+                var perp = new float3(-tangent.z, 0f, tangent.x);
+                var across = math.dot(new float3(offset.x, 0f, offset.z), perp);
+                var along = math.dot(new float3(offset.x, 0f, offset.z), tangent);
+                var xSign = across < 0f ? "-" : across > 0f ? "+" : "";
+                var zSign = along < 0f ? "-" : along > 0f ? "+" : "";
+                text = $"X: {xSign}{math.abs(across):0.0}\nY: {zSign}{math.abs(along):0.0}";
+                color = (Color)Colors.Yellow;
+                return true;
+            }
+        }
+    }
 }

@@ -24,42 +24,42 @@
 		public static Intersection NotIntersect =>
 			new Intersection(false, default, default);
 
-		public readonly ITrajectory first;
-		public readonly ITrajectory second;
-		public readonly float firstT;
-		public readonly float secondT;
-		public readonly bool isIntersect;
-		public readonly bool inverted;
+		public readonly ITrajectory First;
+		public readonly ITrajectory Second;
+		public readonly float FirstT;
+		public readonly float SecondT;
+		public readonly bool IsIntersect;
+		public readonly bool Inverted;
 
 		private Intersection(
 			bool isIntersect, float firstT, float secondT,
 			ITrajectory first = default, ITrajectory second = default,
 			bool inverted = false)
 		{
-			this.isIntersect = isIntersect;
-			this.firstT = firstT;
-			this.secondT = secondT;
-			this.first = first;
-			this.second = second;
-			this.inverted = inverted;
+			this.IsIntersect = isIntersect;
+			this.FirstT = firstT;
+			this.SecondT = secondT;
+			this.First = first;
+			this.Second = second;
+			this.Inverted = inverted;
 		}
 
 		public Intersection(
 			float firstT, float secondT,
 			ITrajectory first = default, ITrajectory second = default)
 		{
-			this.isIntersect = true;
-			this.firstT = firstT;
-			this.secondT = secondT;
-			this.first = first;
-			this.second = second;
-			this.inverted = false;
+			this.IsIntersect = true;
+			this.FirstT = firstT;
+			this.SecondT = secondT;
+			this.First = first;
+			this.Second = second;
+			this.Inverted = false;
 		}
 
 		public Intersection GetReverse() =>
-			!isIntersect ? this :
-			new Intersection(isIntersect, secondT, firstT,
-				second, first, inverted: !inverted);
+			!IsIntersect ? this :
+			new Intersection(IsIntersect, SecondT, FirstT,
+				Second, First, inverted: !Inverted);
 
 
 		public static Intersection CalculateSingle(
@@ -76,8 +76,8 @@
 			var result = Calculate(firstTrajectory, secondTrajectory);
 			if (result.Count > 0)
 			{
-				firstT = result[0].firstT;
-				secondT = result[0].secondT;
+				firstT = result[0].FirstT;
+				secondT = result[0].SecondT;
 				return true;
 			}
 			else
@@ -139,7 +139,7 @@
 			bool onlyIntersect = false) =>
 			otherTrajectories
 				.SelectMany(t => Calculate(trajectory, t))
-				.Where(i => !onlyIntersect || i.isIntersect)
+				.Where(i => !onlyIntersect || i.IsIntersect)
 				.ToList();
 
 
@@ -194,14 +194,14 @@
 			if (firstParts == 1 && secondParts == 1)
 			{
 				if (IntersectSections(
-					firstPoints[0].pos, firstPoints[1].pos,
-					secondPoints[0].pos, secondPoints[1].pos,
+					firstPoints[0].Pos, firstPoints[1].Pos,
+					secondPoints[0].Pos, secondPoints[1].Pos,
 					out float firstT, out float secondT))
 				{
-					firstT = (1f / firstData.total) *
-						(firstData.index + firstData.merge * firstT);
-					secondT = (1f / secondData.total) *
-						(secondData.index + secondData.merge * secondT);
+					firstT = (1f / firstData.Total) *
+						(firstData.Index + firstData.Merge * firstT);
+					secondT = (1f / secondData.Total) *
+						(secondData.Index + secondData.Merge * secondT);
 					results.Add(new Intersection(
 						firstT, secondT, first, second));
 					return IntersectResult.Positive;
@@ -215,8 +215,8 @@
 					for (var j = 0; j < secondParts; j += 1)
 					{
 						if (IntersectSections(
-							firstPoints[i].pos, firstPoints[i + 1].pos,
-							secondPoints[j].pos, secondPoints[j + 1].pos,
+							firstPoints[i].Pos, firstPoints[i + 1].Pos,
+							secondPoints[j].Pos, secondPoints[j + 1].Pos,
 							out float firstT, out float secondT))
 						{
 							var nextFirstData = GetNext(
@@ -232,10 +232,10 @@
 								return IntersectResult.Positive;
 
 							var needI = NeedCheck(
-								nextResult.firstDir, i, firstParts,
+								nextResult.FirstDir, i, firstParts,
 								out var nextI);
 							var needJ = NeedCheck(
-								nextResult.secondDir, j, secondParts,
+								nextResult.SecondDir, j, secondParts,
 								out var nextJ);
 							if (!needI && !needJ)
 								continue;
@@ -268,20 +268,20 @@
 				if (t < 0.1f && i > 0)
 				{
 					return new SplitData(
-						(data.index * count / data.merge + i) * 2 - 1,
-						(data.total * count / data.merge) * 2, 2);
+						(data.Index * count / data.Merge + i) * 2 - 1,
+						(data.Total * count / data.Merge) * 2, 2);
 				}
 				else if (t > 0.9f && i < count - 1)
 				{
 					return new SplitData(
-						(data.index * count / data.merge + i) * 2 + 1,
-						(data.total * count / data.merge) * 2, 2);
+						(data.Index * count / data.Merge + i) * 2 + 1,
+						(data.Total * count / data.Merge) * 2, 2);
 				}
 				else
 				{
 					return new SplitData(
-						data.index * count / data.merge + i,
-						data.total * count / data.merge, 1);
+						data.Index * count / data.Merge + i,
+						data.Total * count / data.Merge, 1);
 				}
 			}
 
@@ -340,12 +340,12 @@
 				for (var i = 0; i < parts; i += 1)
 				{
 					if (IntersectSectionAndRay(
-						in line, points[i].pos, points[i + 1].pos,
+						in line, points[i].Pos, points[i + 1].Pos,
 						out _, out _))
 					{
 						var nextData = new SplitData(
-							data.index * parts + i,
-							data.total * parts);
+							data.Index * parts + i,
+							data.Total * parts);
 						IntersectITrajectoryWithStraight(
 							results, in line, trajectory,
 							invert, nextData);
@@ -353,10 +353,10 @@
 				}
 			}
 			else if (parts == 1 && IntersectSectionAndRay(
-				in line, points[0].pos, points[1].pos,
+				in line, points[0].Pos, points[1].Pos,
 				out float firstT, out float secondT))
 			{
-				secondT = 1f / data.total * (data.index + secondT);
+				secondT = 1f / data.Total * (data.Index + secondT);
 				if (!invert)
 					results.Add(new Intersection(
 						firstT, secondT, line, trajectory));
@@ -381,8 +381,8 @@
 		private static TrajectoryPoint[] CalcTrajectoryParts(
 			ITrajectory trajectory, SplitData data, out int parts)
 		{
-			var startT = 1f / data.total * data.index;
-			var endT = 1f / data.total * (data.index + data.merge);
+			var startT = 1f / data.Total * data.Index;
+			var endT = 1f / data.Total * (data.Index + data.Merge);
 
 			var start = trajectory.Position(startT);
 			var end = trajectory.Position(endT);
@@ -393,8 +393,8 @@
 				((Vector3)(end - middle)).magnitude, 0f);
 			parts = Math.Min(
 				Mathf.CeilToInt(length / MinLength), 10);
-			if (parts > data.merge)
-				parts = parts / data.merge * data.merge;
+			if (parts > data.Merge)
+				parts = parts / data.Merge * data.Merge;
 
 			var points = new TrajectoryPoint[parts + 1];
 			points[0] = new TrajectoryPoint(start, startT);
@@ -403,7 +403,7 @@
 			for (var i = 1; i < parts; i += 1)
 			{
 				var t = startT +
-					1f / (parts * data.total / data.merge) * i;
+					1f / (parts * data.Total / data.Merge) * i;
 				points[i] = new TrajectoryPoint(
 					trajectory.Position(t), t);
 			}
@@ -518,21 +518,21 @@
 
 
 		public override string ToString() =>
-			isIntersect
-				? $"{firstT:0.###} ÷ {secondT:0.###}"
+			IsIntersect
+				? $"{FirstT:0.###} ÷ {SecondT:0.###}"
 				: "Not intersect";
 
 		public static bool operator ==(Intersection a, Intersection b) =>
-			a.firstT == b.firstT && a.secondT == b.secondT;
+			a.FirstT == b.FirstT && a.SecondT == b.SecondT;
 
 		public static bool operator !=(Intersection a, Intersection b) =>
-			a.firstT != b.firstT || a.secondT != b.secondT;
+			a.FirstT != b.FirstT || a.SecondT != b.SecondT;
 
 		public override bool Equals(object obj) =>
 			obj is Intersection other && this == other;
 
 		public override int GetHashCode() =>
-			firstT.GetHashCode() ^ secondT.GetHashCode();
+			FirstT.GetHashCode() ^ SecondT.GetHashCode();
 
 
 		public enum Side { Left, Right }
@@ -551,15 +551,15 @@
 			public static SplitData Default =
 				new SplitData(0, 1, 1);
 
-			public readonly int index;
-			public readonly int total;
-			public readonly int merge;
+			public readonly int Index;
+			public readonly int Total;
+			public readonly int Merge;
 
 			public SplitData(int index, int total, int merge = 1)
 			{
-				this.index = index;
-				this.total = total;
-				this.merge = merge;
+				this.Index = index;
+				this.Total = total;
+				this.Merge = merge;
 			}
 		}
 
@@ -568,21 +568,21 @@
 			public static IntersectResult Positive =
 				new IntersectResult()
 				{
-					firstDir = IntersectionDirection.Middle,
-					secondDir = IntersectionDirection.Middle
+					FirstDir = IntersectionDirection.Middle,
+					SecondDir = IntersectionDirection.Middle
 				};
 
-			public IntersectionDirection firstDir;
-			public IntersectionDirection secondDir;
+			public IntersectionDirection FirstDir;
+			public IntersectionDirection SecondDir;
 
 			public bool IsIntersect =>
-				firstDir == IntersectionDirection.Middle &&
-				secondDir == IntersectionDirection.Middle;
+				FirstDir == IntersectionDirection.Middle &&
+				SecondDir == IntersectionDirection.Middle;
 
 			public void Add(float firstT, float secondT)
 			{
-				firstDir |= GetDirection(firstT);
-				secondDir |= GetDirection(secondT);
+				FirstDir |= GetDirection(firstT);
+				SecondDir |= GetDirection(secondT);
 			}
 
 			private IntersectionDirection GetDirection(float t)
@@ -598,35 +598,35 @@
 
 		private readonly struct TrajectoryPoint
 		{
-			public readonly Vector3 pos;
-			public readonly float t;
+			public readonly Vector3 Pos;
+			public readonly float T;
 
 			public TrajectoryPoint(Vector3 pos, float t)
 			{
-				this.pos = pos;
-				this.t = t;
+				this.Pos = pos;
+				this.T = t;
 			}
 		}
 
 		public class ComponentComparer : IComparer<Intersection>
 		{
-			private readonly bool isFirst;
-			private readonly bool strict;
+			private readonly bool _isFirst;
+			private readonly bool _strict;
 
 			public ComponentComparer(bool isFirst, bool strict)
 			{
-				this.isFirst = isFirst;
-				this.strict = strict;
+				this._isFirst = isFirst;
+				this._strict = strict;
 			}
 
 			public int Compare(Intersection x, Intersection y)
 			{
-				if (isFirst)
-					return !strict && Approximately(x.firstT, y.firstT)
-						? 0 : x.firstT.CompareTo(y.firstT);
+				if (_isFirst)
+					return !_strict && Approximately(x.FirstT, y.FirstT)
+						? 0 : x.FirstT.CompareTo(y.FirstT);
 				else
-					return !strict && Approximately(x.secondT, y.secondT)
-						? 0 : x.secondT.CompareTo(y.secondT);
+					return !_strict && Approximately(x.SecondT, y.SecondT)
+						? 0 : x.SecondT.CompareTo(y.SecondT);
 			}
 
 			private bool Approximately(float a, float b) =>
@@ -637,37 +637,37 @@
 
 	public struct IntersectionPair
 	{
-		public Intersection from;
-		public Intersection to;
+		public Intersection From;
+		public Intersection To;
 
 		public bool Inverted { get; private set; }
 
 		public IntersectionPair Reverse =>
-			new IntersectionPair(to, from) { Inverted = !Inverted };
+			new IntersectionPair(To, From) { Inverted = !Inverted };
 
 		public IntersectionPair(Intersection from, Intersection to)
 		{
-			this.from = from;
-			this.to = to;
+			this.From = from;
+			this.To = to;
 			Inverted = false;
 		}
 
 		public bool Contain(Intersection intersection) =>
-			from == intersection || to == intersection;
+			From == intersection || To == intersection;
 
 		public Intersection GetOther(Intersection intersection)
 		{
-			if (intersection == from)
-				return to;
-			else if (intersection == to)
-				return from;
+			if (intersection == From)
+				return To;
+			else if (intersection == To)
+				return From;
 			else
 				return Intersection.NotIntersect;
 		}
 
 		public override string ToString() =>
-			$"{from.secondT:0.###} ÷ " +
-			$"[{from.firstT:0.###} ÷ {to.firstT:0.###}] ÷ " +
-			$"{to.secondT:0.###}";
+			$"{From.SecondT:0.###} ÷ " +
+			$"[{From.FirstT:0.###} ÷ {To.FirstT:0.###}] ÷ " +
+			$"{To.SecondT:0.###}";
 	}
 }

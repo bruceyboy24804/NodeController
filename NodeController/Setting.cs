@@ -1,4 +1,5 @@
-﻿using Game.UI;
+﻿using System.Collections.Generic;
+using Game.UI;
 
 namespace NodeController {
 	using Game.Input;
@@ -10,6 +11,12 @@ namespace NodeController {
 	using Unity.Entities;
 	using NodeController.Domain.Components;
 
+    public enum ButtonPosition
+    {
+        TopLeft,
+        UniversalModMenu
+    }
+    
 	public enum StraightenMode
 	{
 		RoadDirection,
@@ -17,114 +24,149 @@ namespace NodeController {
 	}
     
     [FileLocation(nameof(NodeController))]
-    [SettingsUIGroupOrder(kGeneralGroup, kKeybindingGroup)]
-    [SettingsUIShowGroupName(kGeneralGroup)]
-    [SettingsUIKeyboardAction(Mod.kToggleToolActionName, ActionType.Button,
-        usages: new string[] { Usages.kToolUsage })]
-    [SettingsUIKeyboardAction(Mod.kRotateLeftActionName, ActionType.Button,
-        usages: new string[] { Usages.kToolUsage })]
-    [SettingsUIKeyboardAction(Mod.kRotateRightActionName, ActionType.Button,
-        usages: new string[] { Usages.kToolUsage })]
-    [SettingsUIKeyboardAction(Mod.kResetNodeActionName, ActionType.Button,
-        usages: new string[] { Usages.kToolUsage })]
-    [SettingsUIKeyboardAction(Mod.kStraightenActionName, ActionType.Button,
-        usages: new string[] { Usages.kToolUsage })]
-    public class Setting : ModSetting
+    [SettingsUIGroupOrder(KGeneralGroup, KRotationScrollAdjustment, KFreeFormScrollAdjustment, KGeneralBindings, KEditModeKeybinds, KRotateEndsModeKeybinds, KResetBindings)]
+    [SettingsUIShowGroupName(KGeneralGroup, KRotationScrollAdjustment, KFreeFormScrollAdjustment, KGeneralBindings, KEditModeKeybinds, KRotateEndsModeKeybinds, KResetBindings)]
+    [SettingsUITabOrder(KSection, KKeybindingSection)]
+    
+    public partial class Setting : ModSetting
     {
-        public const string kSection = "Main";
-        public const string kGeneralGroup = "General";
-        public const string kKeybindingGroup = "KeyBindings";
+        internal static Setting Instance { get; private set; }
+        public const string KSection = "Main";
+        public const string KGeneralGroup = "General";
+        public const string KKeybindingSection = "KeyBindings";
+        public const string KGeneralBindings = "GeneralKeybinds";
+        public const string KEditModeKeybinds = "EditModeKeybinds";
+        public const string KRotateEndsModeKeybinds = "RotateEndsModeKeybinds";
+        public const string KResetBindings = "ResetBindings";
+        public const string KRotationScrollAdjustment = "RotationScrollAdjustment";
+        public const string KFreeFormScrollAdjustment = "FreeFormScrollAdjustment";
 
         public Setting(IMod mod) : base(mod)
         {
+            Instance = this;
+
+            SetDefaults();
         }
 
 
-        [SettingsUISection(kSection, kGeneralGroup)]
+        [SettingsUISection(KSection, KGeneralGroup)]
         public bool EnableMouseRotation { get; set; }
+        
+        [SettingsUISection(KSection, KGeneralGroup)]
+        public bool EnableScrollWheelFreeForm { get; set; }
+        
+        [SettingsUIHidden]
+        [SettingsUISection(KSection, KGeneralGroup)]
+        public bool DisableBindings { get; set; }
+        
+        [SettingsUISection(KSection, KGeneralGroup)]
+        public ButtonPosition ButtonPosition { get; set; }
 
-		[SettingsUISection(kSection, kGeneralGroup)]
+		[SettingsUISection(KSection, KGeneralGroup)]
 		public StraightenMode StraightenMode { get; set; }
 
-		[SettingsUISection(kSection, kGeneralGroup)]
+        
+        
+		[SettingsUISection(KSection, KGeneralGroup)]
 		[SettingsUISlider(min = -90f, max = 90f, step = 1f, scalarMultiplier = 1f, unit = Unit.kAngle)]
 		public float StraightenAngle { get; set; }
-        [SettingsUIKeyboardBinding(BindingKeyboard.N, Mod.kToggleToolActionName, ctrl: true)]
-        [SettingsUISection(kSection, kKeybindingGroup)]
-        public ProxyBinding ToggleToolBinding { get; set; }
-
-        [SettingsUIKeyboardBinding(BindingKeyboard.LeftArrow, Mod.kRotateLeftActionName)]
-        [SettingsUISection(kSection, kKeybindingGroup)]
-        public ProxyBinding RotateLeftBinding { get; set; }
-
-        [SettingsUIKeyboardBinding(BindingKeyboard.RightArrow, Mod.kRotateRightActionName)]
-        [SettingsUISection(kSection, kKeybindingGroup)]
-        public ProxyBinding RotateRightBinding { get; set; }
-
-        [SettingsUIKeyboardBinding(BindingKeyboard.R, Mod.kResetNodeActionName, alt: true)]
-        [SettingsUISection(kSection, kKeybindingGroup)]
-        public ProxyBinding ResetNodeBinding { get; set; }
-
-        [SettingsUIKeyboardBinding(BindingKeyboard.S, Mod.kStraightenActionName, alt: true)]
-        [SettingsUISection(kSection, kKeybindingGroup)]
-        public ProxyBinding StraightenNodeBinding { get; set; }
         
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableMouseRotation), true)]
+        [SettingsUISection(KSection, KRotationScrollAdjustment)]
+        [SettingsUISlider(min = 1, max = 90, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelRotationAnglePositive { get; set; }
+        
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableMouseRotation), true)]
+        [SettingsUISection(KSection, KRotationScrollAdjustment)]
+        [SettingsUISlider(min = -1, max = -90, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelRotationAngleNegative { get; set; }
        
 
-        [SettingsUISection(kSection, kGeneralGroup)]
-        public bool ResetBindings
-        {
-            set
-            {
-                Mod.log.Info("Reset key bindings");
-                ResetKeyBindings();
-            }
-        }
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableScrollWheelFreeForm), true)]
+        [SettingsUISection(KSection, KFreeFormScrollAdjustment)]
+        [SettingsUISlider(min = 1, max = 20, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelVerticalPositiveIncrement { get; set; }
+        
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableScrollWheelFreeForm), true)]
+        [SettingsUISection(KSection, KFreeFormScrollAdjustment)]
+        [SettingsUISlider(min = -1, max = -20, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelVerticalNegativeIncrement { get; set; }
+        
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableScrollWheelFreeForm), true)]
+        [SettingsUISection(KSection, KFreeFormScrollAdjustment)]
+        [SettingsUISlider(min = 1, max = 20, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelYPositiveIncrement { get; set; }
+        
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableScrollWheelFreeForm), true)]
+        [SettingsUISection(KSection, KFreeFormScrollAdjustment)]
+        [SettingsUISlider(min = -1, max = -20, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelYNegativeIncrement { get; set; }
+        
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableScrollWheelFreeForm), true)]
+        [SettingsUISection(KSection, KFreeFormScrollAdjustment)]
+        [SettingsUISlider(min = 1, max = 20, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelXPositiveIncrement { get; set; }
+        
+        [SettingsUIHideByCondition(typeof(Setting), nameof(EnableScrollWheelFreeForm), true)]
+        [SettingsUISection(KSection, KFreeFormScrollAdjustment)]
+        [SettingsUISlider(min = -1, max = -20, step = 1, unit = Unit.kAngle)]
+        public int ScrollWheelXNegativeIncrement { get; set; }
 
-        [SettingsUISection(kSection, kGeneralGroup)]
+        [SettingsUISection(KSection, KGeneralGroup)]
         [SettingsUIButton]
         [SettingsUIConfirmation]
         public bool RemoveAllSavedData
         {
             set
             {
-                Mod.log.Info("Removing all NodeController serialized ECS components");
+                Mod.LOG.Info("Removing all NodeController serialized ECS components");
                 var em = World.DefaultGameObjectInjectionWorld?.EntityManager ?? default;
                 if (em == default) return;
 
                 var nodeDataQuery = new EntityQueryBuilder(Allocator.Temp)
-                    .WithAll<NC_NodeData>()
+                    .WithAll<NcNodeData>()
                     .Build(em);
-                em.RemoveComponent<NC_NodeData>(nodeDataQuery);
+                em.RemoveComponent<NcNodeData>(nodeDataQuery);
                 nodeDataQuery.Dispose();
 
                 var segEndQuery = new EntityQueryBuilder(Allocator.Temp)
-                    .WithAll<NC_SegmentEndData>()
+                    .WithAll<NcSegmentEndData>()
                     .Build(em);
-                em.RemoveComponent<NC_SegmentEndData>(segEndQuery);
+                em.RemoveComponent<NcSegmentEndData>(segEndQuery);
                 segEndQuery.Dispose();
 
                 var stretchQuery = new EntityQueryBuilder(Allocator.Temp)
-                    .WithAll<NC_Stretch>()
+                    .WithAll<NcStretch>()
                     .Build(em);
-                em.RemoveComponent<NC_Stretch>(stretchQuery);
+                em.RemoveComponent<NcStretch>(stretchQuery);
                 stretchQuery.Dispose();
 
                 var twistQuery = new EntityQueryBuilder(Allocator.Temp)
-                    .WithAll<NC_Twist>()
+                    .WithAll<NcTwist>()
                     .Build(em);
-                em.RemoveComponent<NC_Twist>(twistQuery);
+                em.RemoveComponent<NcTwist>(twistQuery);
                 twistQuery.Dispose();
 
-                Mod.log.Info("NodeController serialized ECS components removed");
+                Mod.LOG.Info("NodeController serialized ECS components removed");
             }
         }
 
         public override void SetDefaults()
         {
             EnableMouseRotation = true;
+            DisableBindings = true;
+            ScrollWheelRotationAnglePositive = 1;
+            ScrollWheelRotationAngleNegative = -1;
             StraightenMode = StraightenMode.RoadDirection;
             StraightenAngle = 0f;
+            ButtonPosition = ButtonPosition.UniversalModMenu;
+            EnableScrollWheelFreeForm = false;
+            ScrollWheelVerticalPositiveIncrement = 1;
+            ScrollWheelVerticalNegativeIncrement = -1;
+            ScrollWheelYPositiveIncrement = 1;
+            ScrollWheelYNegativeIncrement = -1;
+            ScrollWheelXPositiveIncrement = 1;
+            ScrollWheelXNegativeIncrement = -1;
         }
         
     }

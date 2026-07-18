@@ -1,4 +1,7 @@
-﻿namespace NodeController.Main.UISystems {
+﻿using System;
+using System.Collections.Generic;
+
+namespace NodeController.Main.UISystems {
 	using Game.Net;
 	using Colossal.UI.Binding;
 	using Unity.Entities;
@@ -11,34 +14,34 @@
 
 		private int GetNodeModeValue()
 		{
-			if (tool.SelectedNode == Entity.Null) return 0;
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return 0;
+			NodeData nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			return (int)nodeData.Mode;
 		}
 
 		private float GetNodeShift()
 		{
-			if (tool.SelectedNode == Entity.Null) return 0f;
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return 0f;
+			NodeData nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			return nodeData.Shift;
 		}
 
 		private string GetNodeStyleTypeName()
 		{
-			if (tool.SelectedNode == Entity.Null) return "";
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return "";
+			NodeData nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			return nodeData.StyleType.ToString();
 		}
 
 		private string[] GetAvailableStyleTypeNames()
 		{
-			if (tool.SelectedNode == Entity.Null) return System.Array.Empty<string>();
-			var nodeData = tool.Manager.GetOrCreateNodeData(tool.SelectedNode);
-			var all = (NodeStyleType[])System.Enum.GetValues(typeof(NodeStyleType));
-			var result = new System.Collections.Generic.List<string>(all.Length);
+			if (_tool.SelectedNode == Entity.Null) return System.Array.Empty<string>();
+			NodeData nodeData = _tool.Manager.GetOrCreateNodeData(_tool.SelectedNode);
+			NodeStyleType[] all = (NodeStyleType[])Enum.GetValues(typeof(NodeStyleType));
+			List<string> result = new List<string>(all.Length);
 			foreach (var t in all)
 				if (nodeData.IsPossibleType(t))
 					result.Add(t.ToString());
@@ -56,39 +59,39 @@
 
 		private bool GetSupportFreeForm()
 		{
-			if (tool.SelectedNode == Entity.Null) return false;
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return false;
+			NodeData nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			return nodeData.Style.SupportsFreeForm;
 		}
 
 		private bool GetStyleFlag(System.Func<NodeStyle, SupportOption> selector)
 		{
-			if (tool.SelectedNode == Entity.Null) return false;
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return false;
+			NodeData nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			return selector(nodeData.Style) != SupportOption.None;
 		}
 
 		private bool GetHasRoad()
 		{
-			if (tool.SelectedNode == Entity.Null) return false;
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return false;
+			NodeData nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			return nodeData.HasRoad;
 		}
 
 		private SegmentEndUIData[] GetSegmentEndDatas()
 		{
-			if (tool.SelectedNode == Entity.Null)
+			if (_tool.SelectedNode == Entity.Null)
 				return System.Array.Empty<SegmentEndUIData>();
 
-			var segEnds = tool.Manager
-				.GetSegmentEnds(tool.SelectedNode);
+			List<SegmentEndData> segEnds = _tool.Manager
+				.GetSegmentEnds(_tool.SelectedNode);
 			if (segEnds == null || segEnds.Count == 0)
-				return System.Array.Empty<SegmentEndUIData>();
+				return Array.Empty<SegmentEndUIData>();
 
-			var result = new SegmentEndUIData[segEnds.Count];
+			SegmentEndUIData[] result = new SegmentEndUIData[segEnds.Count];
 			for (int i = 0; i < segEnds.Count; i++)
 				result[i] = SegmentEndUIData.From(segEnds[i], i);
 
@@ -97,15 +100,14 @@
 
 		private int GetSegmentEndsHash()
 		{
-			if (tool.SelectedNode == Entity.Null) return 0;
-			var segEnds = tool.Manager.GetSegmentEnds(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return 0;
+			List<SegmentEndData> segEnds = _tool.Manager.GetSegmentEnds(_tool.SelectedNode);
 			if (segEnds == null || segEnds.Count == 0) return 0;
 
-			var h = new System.HashCode();
+			HashCode h = new HashCode();
 			h.Add(segEnds.Count);
-			for (int i = 0; i < segEnds.Count; i++)
+			foreach (var s in segEnds)
 			{
-				var s = segEnds[i];
 				h.Add(s.RawOffsetValue);
 				h.Add(s.MinOffset);
 				h.Add(s.MaxOffset);
@@ -135,49 +137,49 @@
 
 	public class SegmentEndUIData : IJsonWritable
 	{
-		public int Index { get; set; }
-		public int EntityIndex { get; set; }
-		public bool IsStartNode { get; set; }
+		private int Index { get; set; }
+		private int EntityIndex { get; set; }
+		private bool IsStartNode { get; set; }
 
-		public float Offset { get; set; }
-		public float MinOffset { get; set; }
-		public float MaxOffset { get; set; }
+		private float Offset { get; set; }
+		private float MinOffset { get; set; }
+		private float MaxOffset { get; set; }
 
-		public float Shift { get; set; }
+		private float Shift { get; set; }
 
-		public float Rotate { get; set; }
-		public float MinRotate { get; set; }
-		public float MaxRotate { get; set; }
+		private float Rotate { get; set; }
+		private float MinRotate { get; set; }
+		private float MaxRotate { get; set; }
 
-		public float Stretch { get; set; }
+		private float Stretch { get; set; }
 
-		public float Twist { get; set; }
+		private float Twist { get; set; }
 
-		public float Slope { get; set; }
+		private float Slope { get; set; }
 
-		public float DeltaHeight { get; set; }
+		private float DeltaHeight { get; set; }
 
-		public bool IsModified { get; set; }
-		public int CrosswalkMode { get; set; }
-		public bool IsMainRoad { get; set; }
-		public bool FollowSlope { get; set; }
-		public bool LeftFlatEnd { get; set; }
-		public bool RightFlatEnd { get; set; }
+		private bool IsModified { get; set; }
+		private int CrosswalkMode { get; set; }
+		private bool IsMainRoad { get; set; }
+		private bool FollowSlope { get; set; }
+		private bool LeftFlatEnd { get; set; }
+		private bool RightFlatEnd { get; set; }
 
 		// FreeForm corner deltas — PosDelta: x=forward, z=lateral, y=elevation
 		// DirDelta: x=rotate(yaw°), y=slope(pitch°), z=distance multiplier
-		public float LeftPosDeltaX { get; set; }
-		public float LeftPosDeltaY { get; set; }
-		public float LeftPosDeltaZ { get; set; }
-		public float LeftDirDeltaX { get; set; }
-		public float LeftDirDeltaY { get; set; }
-		public float LeftDirDeltaZ { get; set; }
-		public float RightPosDeltaX { get; set; }
-		public float RightPosDeltaY { get; set; }
-		public float RightPosDeltaZ { get; set; }
-		public float RightDirDeltaX { get; set; }
-		public float RightDirDeltaY { get; set; }
-		public float RightDirDeltaZ { get; set; }
+		private float LeftPosDeltaX { get; set; }
+		private float LeftPosDeltaY { get; set; }
+		private float LeftPosDeltaZ { get; set; }
+		private float LeftDirDeltaX { get; set; }
+		private float LeftDirDeltaY { get; set; }
+		private float LeftDirDeltaZ { get; set; }
+		private float RightPosDeltaX { get; set; }
+		private float RightPosDeltaY { get; set; }
+		private float RightPosDeltaZ { get; set; }
+		private float RightDirDeltaX { get; set; }
+		private float RightDirDeltaY { get; set; }
+		private float RightDirDeltaZ { get; set; }
 
 		public void Write(IJsonWriter writer)
 		{

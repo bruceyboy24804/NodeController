@@ -5,18 +5,18 @@ namespace NodeController.Extensions {
     public class ValueBindingHelper<T>
     {
         private readonly Action<T>? _updateCallBack;
-        private T? valueToUpdate;
-        private bool dirty;
+        private T? _valueToUpdate;
+        private bool _dirty;
 
         public ValueBinding<T?> Binding { get; }
 
         public T? Value
         {
-            get => dirty ? valueToUpdate : Binding.value;
+            get => _dirty ? _valueToUpdate : Binding.value;
             set
             {
-                dirty = true;
-                valueToUpdate = value;
+                _dirty = true;
+                _valueToUpdate = value;
             }
         }
 
@@ -28,11 +28,11 @@ namespace NodeController.Extensions {
 
         public void ForceUpdate()
         {
-            if (dirty)
+            if (_dirty)
             {
-                Binding.Update(valueToUpdate);
+                Binding.Update(_valueToUpdate);
 
-                dirty = false;
+                _dirty = false;
             }
         }
 

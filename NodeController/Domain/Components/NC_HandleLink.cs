@@ -1,7 +1,7 @@
 ﻿namespace NodeController.Domain.Components {
 	using Unity.Entities;
 
-	public struct NC_HandleLink : IComponentData
+	public struct NcHandleLink : IComponentData
 	{
 		public Entity LinkedNode;
 

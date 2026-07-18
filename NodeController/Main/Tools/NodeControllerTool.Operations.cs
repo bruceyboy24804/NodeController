@@ -11,9 +11,9 @@
 
 		public void SetKeepDefaults()
 		{
-			if (selectedNode == Entity.Null) return;
+			if (_selectedNode == Entity.Null) return;
 
-			var segEnds = manager.GetSegmentEnds(selectedNode);
+			var segEnds = _manager.GetSegmentEnds(_selectedNode);
 			if (segEnds == null) return;
 
 			foreach (var segEnd in segEnds)
@@ -44,11 +44,11 @@
 				}
 			}
 
-			var nodeData = manager.GetOrCreateNodeData(selectedNode);
+			var nodeData = _manager.GetOrCreateNodeData(_selectedNode);
 			nodeData.Shift = 0f;
 
-			manager.RecalculateNode(selectedNode);
-			SyncAllSegmentEndsToECS(selectedNode);
+			_manager.RecalculateNode(_selectedNode);
+			SyncAllSegmentEndsToEcs(_selectedNode);
 		}
 
 		/// <summary>
@@ -59,9 +59,9 @@
 		/// Returns <c>true</c> if at least one segment was restored this way;
 		/// <c>false</c> when no stored originals exist (fresh road, never saved).
 		/// </summary>
-		private bool RestoreOriginalCurvesToECS(Entity nodeEntity)
+		private bool RestoreOriginalCurvesToEcs(Entity nodeEntity)
 		{
-			var segEnds = manager.GetSegmentEnds(nodeEntity);
+			var segEnds = _manager.GetSegmentEnds(nodeEntity);
 			if (segEnds == null || segEnds.Count == 0) return false;
 
 			bool anyRestored = false;
@@ -83,7 +83,7 @@
 					curve.m_Bezier.d = seg.OriginalEndpoint;
 					curve.m_Bezier.c = seg.OriginalControlPoint;
 				}
-				EntityManager.SetComponentData(seg.SegmentEntity, curve);
+				WriteCurveAll(seg, curve.m_Bezier);
 				anyRestored = true;
 			}
 			return anyRestored;
@@ -91,58 +91,58 @@
 
 		public void ResetToDefault()
 		{
-			if (selectedNode == Entity.Null) return;
+			if (_selectedNode == Entity.Null) return;
 
-			RemoveStretchComponents(selectedNode);
+			RemoveStretchComponents(_selectedNode);
 
 			// Prefer restoring from the stored OriginalEndpoint/OriginalControlPoint
 			// (correct even after save/load). Fall back to the ECS snapshot only when
 			// no persisted originals are available (fresh road, never saved).
-			bool restoredFromOriginals = RestoreOriginalCurvesToECS(selectedNode);
-			if (!restoredFromOriginals && manager.HasOriginalEcs(selectedNode))
+			bool restoredFromOriginals = RestoreOriginalCurvesToEcs(_selectedNode);
+			if (!restoredFromOriginals && _manager.HasOriginalEcs(_selectedNode))
 			{
-				var ecsSnap = manager.GetOriginalEcs(selectedNode);
+				var ecsSnap = _manager.GetOriginalEcs(_selectedNode);
 				ecsSnap.Restore(EntityManager);
 			}
 
 			// Remove persisted serialization components so the reset survives save/load
-			if (EntityManager.HasComponent<Domain.Components.NC_NodeData>(selectedNode))
-				EntityManager.RemoveComponent<Domain.Components.NC_NodeData>(selectedNode);
-			if (EntityManager.HasBuffer<Domain.Components.NC_SegmentEndData>(selectedNode))
-				EntityManager.RemoveComponent<Domain.Components.NC_SegmentEndData>(selectedNode);
+			if (EntityManager.HasComponent<Domain.Components.NcNodeData>(_selectedNode))
+				EntityManager.RemoveComponent<Domain.Components.NcNodeData>(_selectedNode);
+			if (EntityManager.HasBuffer<Domain.Components.NcSegmentEndData>(_selectedNode))
+				EntityManager.RemoveComponent<Domain.Components.NcSegmentEndData>(_selectedNode);
 
 			// Suppress the next PersistNodeToECS call so deselect/stop doesn't re-save defaults
-			m_SuppressPersist = true;
+			_mSuppressPersist = true;
 
-			manager.RemoveNode(selectedNode);
+			_manager.RemoveNode(_selectedNode);
 
-			MarkEdgeAndNodeUpdated(selectedNode);
+			MarkEdgeAndNodeUpdated(_selectedNode);
 
-			manager.GetOrCreateNodeData(selectedNode);
+			_manager.GetOrCreateNodeData(_selectedNode);
 
-			manager.CaptureOriginalEcs(selectedNode);
+			_manager.CaptureOriginalEcs(_selectedNode);
 
-			var edgeIter = CreateEdgeIterator(selectedNode);
+			var edgeIter = CreateEdgeIterator(_selectedNode);
 			EdgeIteratorValue iterVal;
 			while (edgeIter.GetNext(out iterVal))
 			{
-				var segEnd = manager.GetOrCreateSegmentEndData(
-					iterVal.m_Edge, selectedNode);
-				manager.InitializeSegmentEnd(segEnd);
-				segEnd.CrosswalkMode = ReadCrosswalkFromECS(segEnd);
+				var segEnd = _manager.GetOrCreateSegmentEndData(
+					iterVal.m_Edge, _selectedNode);
+				_manager.InitializeSegmentEnd(segEnd);
+				segEnd.CrosswalkMode = ReadCrosswalkFromEcs(segEnd);
 			}
 
-			manager.RecalculateNode(selectedNode);
+			_manager.RecalculateNode(_selectedNode);
 
 			SetMode(ToolModeType.Edit);
 		}
 
 		public void ResetSegmentEnd(Entity segmentEntity)
 		{
-			if (selectedNode == Entity.Null) return;
+			if (_selectedNode == Entity.Null) return;
 
-			var segEnd = manager
-				.GetOrCreateSegmentEndData(segmentEntity, selectedNode);
+			var segEnd = _manager
+				.GetOrCreateSegmentEndData(segmentEntity, _selectedNode);
 			segEnd.Endpoint = segEnd.OriginalEndpoint;
 			segEnd.ControlPoint = segEnd.OriginalControlPoint;
 			segEnd.RawOffsetValue = 0f;
@@ -158,14 +158,14 @@
 
 			// Reset stretch component for this edge only
 			WriteStretch(segEnd);
-			ApplyCrosswalkToECS(segEnd);
+			ApplyCrosswalkToEcs(segEnd);
 
 			WriteCurveAndMark(segEnd);
 		}
 
-		public void SyncAllSegmentEndsToECS(Entity nodeEntity)
+		public void SyncAllSegmentEndsToEcs(Entity nodeEntity)
 		{
-			var segEnds = manager.GetSegmentEnds(nodeEntity);
+			var segEnds = _manager.GetSegmentEnds(nodeEntity);
 			if (segEnds == null) return;
 
 			foreach (var segEnd in segEnds)
@@ -181,13 +181,13 @@
 
 		public void MakeStraightAll()
 		{
-			if (selectedNode == Entity.Null) return;
-			var segEnds = manager.GetSegmentEnds(selectedNode);
+			if (_selectedNode == Entity.Null) return;
+			var segEnds = _manager.GetSegmentEnds(_selectedNode);
 			if (segEnds == null) return;
 
-			float targetAngle = Mod.m_Setting.StraightenAngle;
+			float targetAngle = Mod.MSetting.StraightenAngle;
 
-			if (Mod.m_Setting.StraightenMode == StraightenMode.NodeAngle)
+			if (Mod.MSetting.StraightenMode == StraightenMode.NodeAngle)
 			{
 				// Compute the average outgoing tangent direction of all segment ends
 				// at this node, then compute the angle each segment end deviates from
@@ -229,8 +229,8 @@
 					segEnd.MakeStraight(targetAngle);
 			}
 
-			manager.RecalculateNode(selectedNode);
-			SyncAllSegmentEndsToECS(selectedNode);
+			_manager.RecalculateNode(_selectedNode);
+			SyncAllSegmentEndsToEcs(_selectedNode);
 		}
 
 		// ----------------------------------------------------------------
@@ -266,20 +266,20 @@
 				s => s.Twist,
 				(s, v) => s.Twist = v,
 				maxHops: 1,
-				perNodeAction: n => { manager.RecalculateNode(n); SyncAllSegmentEndsToECS(n); });
+				perNodeAction: n => { _manager.RecalculateNode(n); SyncAllSegmentEndsToEcs(n); });
 
 		public void CalculateTwistByIntersections()
 			=> CalculateCorridorValue(
 				s => s.Twist,
 				(s, v) => s.Twist = v,
 				maxHops: int.MaxValue,
-				perNodeAction: n => { manager.RecalculateNode(n); SyncAllSegmentEndsToECS(n); });
+				perNodeAction: n => { _manager.RecalculateNode(n); SyncAllSegmentEndsToEcs(n); });
 
 		public void SetTwistBetweenIntersections()
 			=> SetCorridorBetweenIntersections(
 				s => s.Twist,
 				(s, v) => s.Twist = v,
-				perNodeAction: n => { manager.RecalculateNode(n); SyncAllSegmentEndsToECS(n); });
+				perNodeAction: n => { _manager.RecalculateNode(n); SyncAllSegmentEndsToEcs(n); });
 
 		// ----------------------------------------------------------------
 		// Corridor helpers
@@ -297,8 +297,8 @@
 			int maxHops,
 			System.Action<Entity> perNodeAction)
 		{
-			if (selectedNode == Entity.Null) return;
-			var nodeData = manager.GetOrCreateNodeData(selectedNode);
+			if (_selectedNode == Entity.Null) return;
+			var nodeData = _manager.GetOrCreateNodeData(_selectedNode);
 			if (!nodeData.IsTwoRoads) return;
 
 			if (!GetCorridorNodes(maxHops, out var nodes, out var segments)) return;
@@ -322,17 +322,17 @@
 			System.Action<SegmentEndData, float> setter,
 			System.Action<Entity> perNodeAction)
 		{
-			if (selectedNode == Entity.Null) return;
-			var nodeData = manager.GetOrCreateNodeData(selectedNode);
+			if (_selectedNode == Entity.Null) return;
+			var nodeData = _manager.GetOrCreateNodeData(_selectedNode);
 			if (!nodeData.IsTwoRoads) return;
 
 			// Ensure the selected node is initialized so we can read its segment ends.
-			EnsureNodeInitialized(selectedNode);
+			EnsureNodeInitialized(_selectedNode);
 
 			// Read the value from whichever main segment end is available.
 			var refSegEnd = nodeData.FirstMainSegmentEnd
 				?? nodeData.SecondMainSegmentEnd
-				?? manager.GetSegmentEnds(selectedNode)?[0];
+				?? _manager.GetSegmentEnds(_selectedNode)?[0];
 			if (refSegEnd == null) return;
 
 			if (!GetCorridorNodes(int.MaxValue, out var nodes, out var segments)) return;
@@ -355,14 +355,14 @@
 			nodes    = new System.Collections.Generic.List<Entity>();
 			segments = new System.Collections.Generic.List<Entity>();
 
-			var nodeData = manager.GetOrCreateNodeData(selectedNode);
+			var nodeData = _manager.GetOrCreateNodeData(_selectedNode);
 			var firstSeg  = nodeData.FirstMainSegmentEnd?.SegmentEntity  ?? Entity.Null;
 			var secondSeg = nodeData.SecondMainSegmentEnd?.SegmentEntity ?? Entity.Null;
 			if (firstSeg == Entity.Null || secondSeg == Entity.Null) return false;
 
 			// Walk backward (toward firstSeg direction) then forward (toward secondSeg)
-			var backward = WalkCorridor(selectedNode, firstSeg,  maxHops);
-			var forward  = WalkCorridor(selectedNode, secondSeg, maxHops);
+			var backward = WalkCorridor(_selectedNode, firstSeg,  maxHops);
+			var forward  = WalkCorridor(_selectedNode, secondSeg, maxHops);
 
 			// backward is [furthestNode ... prevNode, selectedNode], reverse it
 			backward.Reverse();
@@ -371,7 +371,7 @@
 			// The segment connecting backward[^1] → selectedNode is firstSeg (or the
 			// last walk segment).  We rebuild the flat segment list accordingly.
 			nodes.AddRange(backward);
-			nodes.Add(selectedNode);
+			nodes.Add(_selectedNode);
 			nodes.AddRange(forward);
 
 			// Build the segment list (one shorter than nodes)
@@ -411,7 +411,7 @@
 				result.Add(nextNode);
 
 				// Stop if it's a junction (not a two-road pass-through)
-				var nextNodeData = manager.GetOrCreateNodeData(nextNode);
+				var nextNodeData = _manager.GetOrCreateNodeData(nextNode);
 				if (!nextNodeData.IsTwoRoads) break;
 
 				// Find the continuing main-road segment at nextNode
@@ -432,7 +432,7 @@
 		private Entity FindOtherMainSegment(Entity nodeEntity, Entity incomingSegment)
 		{
 			// Prefer using NodeData's known main segment ends so we stay on the main road.
-			var nodeData = manager.GetOrCreateNodeData(nodeEntity);
+			var nodeData = _manager.GetOrCreateNodeData(nodeEntity);
 			if (nodeData != null)
 			{
 				var first  = nodeData.FirstMainSegmentEnd?.SegmentEntity  ?? Entity.Null;
@@ -476,7 +476,7 @@
 			System.Func<SegmentEndData, float> getter,
 			bool isFirst)
 		{
-			var segEnd = manager.GetSegmentEnds(nodeEntity)
+			var segEnd = _manager.GetSegmentEnds(nodeEntity)
 				?.Find(s => s.SegmentEntity == segmentEntity);
 			if (segEnd != null) return getter(segEnd);
 			return 0f;
@@ -525,7 +525,7 @@
 				{
 					if (includeEnds)
 					{
-						var segEnd = manager.GetSegmentEnds(nodeEntity)
+						var segEnd = _manager.GetSegmentEnds(nodeEntity)
 							?.Find(s => s.SegmentEntity == segments[0]);
 						if (segEnd != null) setter(segEnd, startValue);
 					}
@@ -536,7 +536,7 @@
 				{
 					if (includeEnds)
 					{
-						var segEnd = manager.GetSegmentEnds(nodeEntity)
+						var segEnd = _manager.GetSegmentEnds(nodeEntity)
 							?.Find(s => s.SegmentEntity == segments[^1]);
 						if (segEnd != null) setter(segEnd, -endValue);
 					}
@@ -551,7 +551,7 @@
 				var prevSeg = segments[i - 1];
 				var nextSeg = segments[i];
 
-				var segEnds = manager.GetSegmentEnds(nodeEntity);
+				var segEnds = _manager.GetSegmentEnds(nodeEntity);
 				if (segEnds != null)
 				{
 					foreach (var se in segEnds)
@@ -585,19 +585,19 @@
 		/// </summary>
 		private void EnsureNodeInitialized(Entity nodeEntity)
 		{
-			if (manager.GetSegmentEnds(nodeEntity) != null) return;
+			if (_manager.GetSegmentEnds(nodeEntity) != null) return;
 
-			manager.CaptureOriginalEcs(nodeEntity);
+			_manager.CaptureOriginalEcs(nodeEntity);
 
 			var edgeIter = CreateEdgeIterator(nodeEntity);
 			EdgeIteratorValue iterVal;
 			while (edgeIter.GetNext(out iterVal))
 			{
-				var segEnd = manager.GetOrCreateSegmentEndData(iterVal.m_Edge, nodeEntity);
-				manager.InitializeSegmentEnd(segEnd);
+				var segEnd = _manager.GetOrCreateSegmentEndData(iterVal.m_Edge, nodeEntity);
+				_manager.InitializeSegmentEnd(segEnd);
 			}
 
-			manager.RecalculateNode(nodeEntity);
+			_manager.RecalculateNode(nodeEntity);
 		}
 
 		/// <summary>
@@ -721,9 +721,9 @@
 		{
 			sourcePositions = new System.Collections.Generic.List<float3>();
 			targetPositions = new System.Collections.Generic.List<float3>();
-			if (selectedNode == Entity.Null || string.IsNullOrEmpty(buttonName)) return;
+			if (_selectedNode == Entity.Null || string.IsNullOrEmpty(buttonName)) return;
 
-			var nodeData = manager.GetOrCreateNodeData(selectedNode);
+			var nodeData = _manager.GetOrCreateNodeData(_selectedNode);
 			if (nodeData == null || !nodeData.IsTwoRoads) return;
 
 			bool isNearby = buttonName == "calculateShiftByNearby"
@@ -757,9 +757,9 @@
 			}
 		}
 
-		public void EnqueueOverlays(Rendering.NCOverlayRenderSystem renderer)
+		public void EnqueueOverlays(Rendering.NcOverlayRenderSystem renderer)
 		{
-			if (currentMode == null) return;
+			if (_currentMode == null) return;
 
 			// Draw corridor preview circles when a menu button is hovered
 			if (!string.IsNullOrEmpty(HoveredCorridorButton))
@@ -814,13 +814,13 @@
 				}
 			}
 
-			currentMode.RenderOverlay(renderer);
+			_currentMode.RenderOverlay(renderer);
 
-			if (textRenderer != null && currentMode.GetExtraInfo(
+			if (_textRenderer != null && _currentMode.GetExtraInfo(
 				out var text, out var color, out var size,
 				out var position, out var direction))
 			{
-				textRenderer.DrawText(text, position, size, color);
+				_textRenderer.DrawText(text, position, size, color);
 			}
 		}
 	}

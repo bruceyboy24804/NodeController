@@ -1,31 +1,44 @@
 {
 	"Options.SECTION[NodeController.NodeController.Mod]": "Node Controller",
 	"Options.TAB[NodeController.NodeController.Mod.Main]": "Main",
+	"Options.TAB[NodeController.NodeController.Mod.KeyBindings]": "Key Bindings",
 
 	"Options.GROUP[NodeController.NodeController.Mod.General]": "General",
-	"Options.GROUP[NodeController.NodeController.Mod.KeyBindings]": "Key Bindings",
+	"Options.GROUP[NodeController.NodeController.Mod.GeneralKeybinds]": "General Keybinds",
+	"Options.GROUP[NodeController.NodeController.Mod.EditModeKeybinds]": "Edit Mode Keybinds",
+	"Options.GROUP[NodeController.NodeController.Mod.RotateEndsModeKeybinds]": "Rotate Ends Modes Keybinds",
+	"Options.GROUP[NodeController.NodeController.Mod.ResetBindings]": "Reset Bindings",
+	"Options.GROUP[NodeController.NodeController.Mod.RotationScrollAdjustment]": "Rotation Scroll",
+	"Options.GROUP[NodeController.NodeController.Mod.FreeFormScrollAdjustment]": "FreeForm Scroll",
+	
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ButtonPosition]": "Button Position",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ButtonPosition]": "Set the position of the Node Controllers  button ",
+	"Options.NodeController.NodeController.Mod.BUTTONPOSITION[TopLeft]": "Top Left",
+	"Options.NodeController.NodeController.Mod.BUTTONPOSITION[UniversalModMenu]": "Universal Mod Menu",
 
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.EnableMouseRotation]": "Enable Mouse Rotation",
-	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.EnableMouseRotation]": "When off, rotation rings can only be adjusted with arrow keys",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.EnableMouseRotation]": "When disabled, rotation rings can only be adjusted with the arrow keys",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.EnableScrollWheelFreeForm]": "Enable Scroll Wheel in Freeform Mode",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.EnableScrollWheelFreeForm]": "When enabled, the scroll wheel can be used for precise movement in freeform drag mode",
 
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.StraightenMode]": "Straighten Mode",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.StraightenMode]": "How the target angle is interpreted when straightening segment ends",
 	"Options.NodeController.NodeController.Mod.STRAIGHTENMODE[RoadDirection]": "Road Direction",
 	"Options.NodeController.NodeController.Mod.STRAIGHTENMODE[NodeAngle]": "Node Angle",
-	
-	
 
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.StraightenAngle]": "Straighten Angle",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.StraightenAngle]": "Target rotation offset in degrees applied when straightening (0 = perpendicular cut)",
 
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset Key Bindings",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset all key bindings to defaults",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "Remove All Saved Data",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "Removes all NodeController-saved modifications from the current save. Use this to reset the city to vanilla geometry.",
+	"Options.WARNING[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "This will permanently remove all Node Controller modifications from the current save. This cannot be undone.",
+
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.ToggleToolBinding]": "Toggle Node Controller Tool",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ToggleToolBinding]": "Activates or deactivates the Node Controller tool",
-
-	"Options.OPTION[NodeController.NodeController.Mod.Setting.RotateLeftBinding]": "Rotate Left",
-	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RotateLeftBinding]": "Nudge rotation counter-clockwise by 1°",
-
-	"Options.OPTION[NodeController.NodeController.Mod.Setting.RotateRightBinding]": "Rotate Right",
-	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RotateRightBinding]": "Nudge rotation clockwise by 1°",
 
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.ResetNodeBinding]": "Reset Node",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ResetNodeBinding]": "Reset the selected node to its default state",
@@ -33,65 +46,64 @@
 	"Options.OPTION[NodeController.NodeController.Mod.Setting.StraightenNodeBinding]": "Straighten Node",
 	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.StraightenNodeBinding]": "Set all segment ends to straight/perpendicular cuts",
 
-	"Options.OPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset Key Bindings",
-	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ResetBindings]": "Reset all key bindings to defaults",
-	"Options.OPTION[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "Remove All Saved Data",
-	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "Removes all NodeController-saved modifications from the current save. Use this to reset the city to vanilla geometry.",
-	"Options.WARNING[NodeController.NodeController.Mod.Setting.RemoveAllSavedData]": "This will permanently remove all Node Controller modifications from the current save. This cannot be undone.",
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.AlignMainRoadBinding]": "Align Main Road",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.AlignMainRoadBinding]": "Key binding for switching to Align Main Road tool mode",
+	"Options.WARNING[NodeController.NodeController.Mod.Setting.AlignMainRoadBinding]": "No key binding set — Align Main Road mode will be inaccessible",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ChangeMainRoadBinding]": "Change Main Road",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ChangeMainRoadBinding]": "Key binding for switching to Change Main Road tool mode",
+	"Options.WARNING[NodeController.NodeController.Mod.Setting.ChangeMainRoadBinding]": "No key binding set — Change Main Road mode will be inaccessible",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.RotateLeftBinding]": "Rotate Left",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RotateLeftBinding]": "Nudge rotation counter-clockwise by 1°",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.RotateRightBinding]": "Rotate Right",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.RotateRightBinding]": "Nudge rotation clockwise by 1°",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelRotationAnglePositive]": "Positive Increment",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelRotationAnglePositive]": "Positive increment for rotation when using scroll wheel forward",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelRotationAngleNegative]": "Negative Increment",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelRotationAngleNegative]": "Negative increment for rotation when using scroll wheel backward",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelVerticalPositiveIncrement]": "Positive Increment (Freeform Vertical)",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelVerticalPositiveIncrement]": "Positive increment for vertical movement when using scroll wheel forward",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelVerticalNegativeIncrement]": "Negative Increment (Freeform Vertical)",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelVerticalNegativeIncrement]": "Negative increment for vertical movement when using scroll wheel backward",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelYPositiveIncrement]": "Positive Increment (Freeform Y-axis)",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelYPositiveIncrement]": "Positive increment for Y-axis movement when using scroll wheel forward",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelYNegativeIncrement]": "Negative Increment (Freeform Y-axis)",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelYNegativeIncrement]": "Negative increment for Y-axis movement when using scroll wheel backward",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelXPositiveIncrement]": "Positive Increment (Freeform X-axis)",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelXPositiveIncrement]": "Positive increment for X-axis movement when using scroll wheel forward",
+
+	"Options.OPTION[NodeController.NodeController.Mod.Setting.ScrollWheelXNegativeIncrement]": "Negative Increment (Freeform X-axis)",
+	"Options.OPTION_DESCRIPTION[NodeController.NodeController.Mod.Setting.ScrollWheelXNegativeIncrement]": "Negative increment for X-axis movement when using scroll wheel backward",
 
 	"Options.INPUT_MAP[NodeController.NodeController.Mod]": "Node Controller",
 
 	"Common.ACTION[NodeController.NodeController.Mod/ToggleTool]": "Toggle Tool",
-	"Common.ACTION[NodeController.NodeController.Mod/RotateLeft]": "Rotate Left",
-	"Common.ACTION[NodeController.NodeController.Mod/RotateRight]": "Rotate Right",
-	"Common.ACTION[NodeController.NodeController.Mod/ResetNode]": "Reset Node",
-	"Common.ACTION[NodeController.NodeController.Mod/StraightenNode]": "Straighten Node",
+	"Common.ACTION[NodeController.NodeController.Mod/ResetNode]": "Reset to default",
+	"Common.ACTION[NodeController.NodeController.Mod/StraightenNode]": "Make straight",
+	"Common.ACTION[NodeController.NodeController.Mod/AlignSegmentEnds]": "Align segment ends",
+	"Common.ACTION[NodeController.NodeController.Mod/ChangeMainSlope]": "Change main road slope",
+	"Common.ACTION[NodeController.NodeController.Mod/RotateLeft]": "Rotate Rotate counter-clockwise",
+	"Common.ACTION[NodeController.NodeController.Mod/RotateRight]": "Rotate clockwise",
 
-	"Tooltip.LABEL[NodeController.RightClickCancel]": "Right-click to cancel",
-	"Tooltip.LABEL[NodeController.RightClickGoBack]": "Right-click to go back",
-	"Tooltip.LABEL[NodeController.RightClickExit]": "Right-click to exit",
-	"Tooltip.LABEL[NodeController.HoldShiftVertical]": "Hold Shift for vertical movement",
-	"Tooltip.LABEL[NodeController.HoldCtrlLockZ]": "Hold Ctrl to lock Y axis",
-	"Tooltip.LABEL[NodeController.HoldAltLockX]": "Hold Alt to lock X axis",
-	"Tooltip.LABEL[NodeController.ShiftSnap10]": "Shift: 10° snap",
-	"Tooltip.LABEL[NodeController.CtrlSnap1]": "Ctrl: 1° snap",
+	"Common.ACTION[NodeController.NodeController.Mod/VerticalMovementAction]": "Precise vertical movement",
+	"Common.ACTION[NodeController.NodeController.Mod/YAxisAction]": "Precise movement along road direction",
+	"Common.ACTION[NodeController.NodeController.Mod/XAxisAction]": "Precise movement across road direction",
 
-	"Tooltip.LABEL[NodeController.EditDragMoveSegEnd]": "Drag to move segment end",
-	"Tooltip.LABEL[NodeController.EditDragRotateSegEnd]": "Drag to rotate segment end",
-	"Tooltip.LABEL[NodeController.EditDragRotateCorner]": "Drag to rotate corner",
-	"Tooltip.LABEL[NodeController.EditShiftAlign]": "Hold Shift + Click to align",
-	"Tooltip.LABEL[NodeController.EditAltMainRoad]": "Hold Alt + Click to change main road",
+	"Common.ACTION[NodeController.SelectNodeInfo]": "Selected node",
+	"Common.ACTION[NodeController.SelectHover]": "Hover over a node to select it",
 
 	"Tooltip.LABEL[NodeController.SelectNodeInfo]": "Node #{0}",
-	"Tooltip.LABEL[NodeController.SelectClickEdit]": "Click to edit",
-	"Tooltip.LABEL[NodeController.SelectCtrlInsert]": "Ctrl+Click to insert node",
 	"Tooltip.LABEL[NodeController.SelectHover]": "Hover over a node to select it",
-
-	"Tooltip.LABEL[NodeController.DragSegEndMove]": "Drag to move segment end",
-	"Tooltip.LABEL[NodeController.DragSegEndShift1m]": "Hold Shift for 1m snap",
-	"Tooltip.LABEL[NodeController.DragSegEndMoveFreeForm]": "Drag to move segment end (0.1m snap)",
-	"Tooltip.LABEL[NodeController.DragCornerMove]": "Drag to move corner position (0.1m snap)",
-	"Tooltip.LABEL[NodeController.RotateSegEnd]": "Drag to rotate segment end",
-	"Tooltip.LABEL[NodeController.RotateCorner]": "Drag to rotate corner",
-
 	
-	"Tooltip.LABEL[NodeController.SlopePickMainPair]": "Click another segment end to set main road pair",
-	"Tooltip.LABEL[NodeController.SlopePickMainEnd]": "Click to pick as main road end",
-	"Tooltip.LABEL[NodeController.SlopeAltMainRoad]": "Alt+Click: set main road direction",
-	
-	"Tooltip.LABEL[NodeController.MainDirSelectEnd]": "Drag a main road end to change slope direction",
-	"Tooltip.LABEL[NodeController.MainDirDragEnd]": "Drag to move this end to another segment",
-	"Tooltip.LABEL[NodeController.MainDirSelectTarget]": "Drag to a segment end to set as new main pair",
-	"Tooltip.LABEL[NodeController.MainDirDropEnd]": "Release to set as new main slope direction",
-
-
-
-	"Tooltip.LABEL[NodeController.GradeMatchPickSource]": "Click a segment end to copy its approach grade",
-	"Tooltip.LABEL[NodeController.GradeMatchPickTarget]": "Click another segment end to apply the grade",
-
-	"Tooltip.LABEL[NodeController.AlignSelectSource]": "Click a road edge to select alignment source",
-	"Tooltip.LABEL[NodeController.AlignClickAlign]": "Click to align road edges",
-	"Tooltip.LABEL[NodeController.AlignShiftAll]": "Shift+Click to align ALL targets",
 
 	"Tooltip.LABEL[NodeController.Panel.Underground]": "Toggle underground view",
 	"Tooltip.LABEL[NodeController.Panel.Reset]": "Reset node to vanilla defaults",
@@ -99,8 +111,41 @@
 	"Tooltip.LABEL[NodeController.Panel.MakeStraight]": "Make the ends of each road straight",
 	"Tooltip.LABEL[NodeController.Panel.CrosswalkToggleAll]": "Toggle all crosswalks off / auto",
 	"Tooltip.LABEL[NodeController.Panel.CrosswalkCycle]": "Click to cycle: Auto → On → Off",
+
+	"Common.ACTION[NodeController.HintTooltip.Common.Exit]": "Exit tool",
+	"Common.ACTION[NodeController.HintTooltip.Common.GoBack]": "Go back",
+	"Common.ACTION[NodeController.HintTooltip.Common.Cancel]": "Cancel",
+
+	"Common.ACTION[NodeController.HintTooltip.Select.Click]": "Click to edit",
+
+	"Common.ACTION[NodeController.HintTooltip.Edit.DragMoveSegEnd]": "Drag to move segment end",
+	"Common.ACTION[NodeController.HintTooltip.Edit.DragRotateSegEnd]": "Drag to rotate segment end",
+	"Common.ACTION[NodeController.HintTooltip.Edit.AltMainRoad]": "Change main road mode",
+
 	
-	
+
+	"Common.ACTION[NodeController.HintTooltip.DragEnd.ShiftVertical]": "Hold Shift + control to lock vertical movement",
+	"Common.ACTION[NodeController.HintTooltip.DragEnd.CtrlLock]": "Hold Control to lock movement along road direction",
+	"Common.ACTION[NodeController.HintTooltip.DragEnd.AltLock]": "Hold Alt to lock movement across road direction",
+
+	"Common.ACTION[NodeController.HintTooltip.Rotate.PreciseRotation]": "Precise rotation",
+	"Common.ACTION[NodeController.HintTooltip.Rotate.DragSegEnd]": "Drag to rotate segment end",
+	"Common.ACTION[NodeController.HintTooltip.RotateCorner.Drag]": "Drag to rotate corner",
+	"Common.ACTION[NodeController.HintTooltip.Rotate.ShiftSnap]": "Hold Shift for 10° snapping",
+	"Common.ACTION[NodeController.HintTooltip.Rotate.CtrlSnap]": "Hold Ctrl for 0.1° snapping",
+
+	"Common.ACTION[NodeController.HintTooltip.Drag.Move]": "Drag to move segment end",
+	"Common.ACTION[NodeController.HintTooltip.Drag.MoveShiftSnap]": "Hold Shift for 1m snapping",
+	"Common.ACTION[NodeController.HintTooltip.Drag.MoveFreeForm]": "Drag to move segment end (0.1m snap)",
+
+	"Common.ACTION[NodeController.HintTooltip.Align.SelectSource]": "Click to select alignment source",
+	"Common.ACTION[NodeController.HintTooltip.Align.Apply]": "Click to align road edges",
+
+	"Common.ACTION[NodeController.HintTooltip.MainDir.SelectEnd]": "Click a main road end to choose the source",
+	"Common.ACTION[NodeController.HintTooltip.MainDir.SelectTarget]": "Click a segment end to set the new main pair",
+	"Common.ACTION[NodeController.HintTooltip.MainDir.DropEnd]": "Click to set the new main slope direction",
+
+
 	"NodeController.TYPE[NodeController.Middle]": "Middle",
 	"NodeController.TYPE[NodeController.Bend]": "Bend",
 	"NodeController.TYPE[NodeController.Stretch]": "Stretch",
@@ -108,22 +153,21 @@
 	"NodeController.TYPE[NodeController.Uturn]": "Uturn",
 	"NodeController.TYPE[NodeController.Custom]": "Custom",
 	"NodeController.TYPE[NodeController.End]": "End",
-	
+
 	"NodeController.MODE[NodeController.Flat]": "Flat",
 	"NodeController.MODE[NodeController.Slope]": "Slope",
 	"NodeController.MODE[NodeController.FreeForm]": "FreeForm",
-	
+
 	"NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.None]": "Auto",
 	"NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.On]": "On",
 	"NodeController.CROSSWALK_MODE[NodeController.CrosswalkMode.Off]": "Off",
-	
+
 	"NodeController.Parameters[NodeController.Offset]": "Offset",
 	"NodeController.Parameters[NodeController.Shift]": "Shift",
 	"NodeController.Parameters[NodeController.Rotate]": "Rotate",
-	"NodeController.Parameters[NodeController.Height]": "Height",
 	"NodeController.Parameters[NodeController.Stretch]": "Stretch",
 	"NodeController.Parameters[NodeController.Crosswalk]": "Crosswalk",
-	
+
 	"NodeController.Column[NodeController.All]": "All",
 	"NodeController.Row[NodeController.Type]": "Type",
 	"NodeController.Row[NodeController.Mode]": "Mode"

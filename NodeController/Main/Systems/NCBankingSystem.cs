@@ -16,63 +16,63 @@ namespace NodeController.Main.Systems
 	/// Because we derive orientation from c2 — not from the existing c0/c1 — there is no
 	/// accumulation: the result is identical every frame regardless of what BatchDataSystem wrote.
 	/// </summary>
-	public partial class NCBankingSystem : GameSystemBase
+	public partial class NcBankingSystem : GameSystemBase
 	{
-		private BatchManagerSystem m_BatchManagerSystem;
-		private EntityQuery m_TwistedEdgeQuery;
+		private BatchManagerSystem _mBatchManagerSystem;
+		private EntityQuery _mTwistedEdgeQuery;
 
-		private ComponentLookup<NC_Twist> m_TwistLookup;
-		private ComponentLookup<TrackLane>      m_TrackLaneLookup;
-		private BufferLookup<SubLane>           m_SubLaneLookup;
-		private BufferLookup<MeshBatch>         m_MeshBatchLookup;
+		private ComponentLookup<NcTwist> _mTwistLookup;
+		private ComponentLookup<TrackLane>      _mTrackLaneLookup;
+		private BufferLookup<SubLane>           _mSubLaneLookup;
+		private BufferLookup<MeshBatch>         _mMeshBatchLookup;
 
 		protected override void OnCreate()
 		{
 			base.OnCreate();
-			m_BatchManagerSystem = World.GetOrCreateSystemManaged<BatchManagerSystem>();
+			_mBatchManagerSystem = World.GetOrCreateSystemManaged<BatchManagerSystem>();
 
-			m_TwistedEdgeQuery = GetEntityQuery(
-				ComponentType.ReadOnly<NC_Twist>(),
+			_mTwistedEdgeQuery = GetEntityQuery(
+				ComponentType.ReadOnly<NcTwist>(),
 				ComponentType.ReadOnly<SubLane>()
 			);
 
-			m_TwistLookup = GetComponentLookup<NC_Twist>(isReadOnly: true);
-			m_TrackLaneLookup   = GetComponentLookup<TrackLane>(isReadOnly: true);
-			m_SubLaneLookup     = GetBufferLookup<SubLane>(isReadOnly: true);
-			m_MeshBatchLookup   = GetBufferLookup<MeshBatch>(isReadOnly: true);
+			_mTwistLookup = GetComponentLookup<NcTwist>(isReadOnly: true);
+			_mTrackLaneLookup   = GetComponentLookup<TrackLane>(isReadOnly: true);
+			_mSubLaneLookup     = GetBufferLookup<SubLane>(isReadOnly: true);
+			_mMeshBatchLookup   = GetBufferLookup<MeshBatch>(isReadOnly: true);
 		}
 
 		protected override void OnUpdate()
 		{
-			if (m_TwistedEdgeQuery.IsEmptyIgnoreFilter)
+			if (_mTwistedEdgeQuery.IsEmptyIgnoreFilter)
 				return;
 
-			m_TwistLookup.Update(ref CheckedStateRef);
-			m_TrackLaneLookup.Update(ref CheckedStateRef);
-			m_SubLaneLookup.Update(ref CheckedStateRef);
-			m_MeshBatchLookup.Update(ref CheckedStateRef);
+			_mTwistLookup.Update(ref CheckedStateRef);
+			_mTrackLaneLookup.Update(ref CheckedStateRef);
+			_mSubLaneLookup.Update(ref CheckedStateRef);
+			_mMeshBatchLookup.Update(ref CheckedStateRef);
 
 			// Acquire write access; complete any outstanding readers/writers first
-			var batchInstances = m_BatchManagerSystem.GetNativeBatchInstances(readOnly: false, out var deps);
+			var batchInstances = _mBatchManagerSystem.GetNativeBatchInstances(readOnly: false, out var deps);
 			deps.Complete();
 
 			var writer = batchInstances.AsParallelInstanceWriter();
 
-			using var edges = m_TwistedEdgeQuery.ToEntityArray(Allocator.Temp);
+			using var edges = _mTwistedEdgeQuery.ToEntityArray(Allocator.Temp);
 			foreach (var edge in edges)
 			{
-				if (!m_TwistLookup.TryGetComponent(edge, out var twist))
+				if (!_mTwistLookup.TryGetComponent(edge, out var twist))
 					continue;
 
-				bool anyTwist = math.abs(twist.m_StartTwist) > 0.0005f
-				             || math.abs(twist.m_EndTwist)   > 0.0005f;
+				bool anyTwist = math.abs(twist.MStartTwist) > 0.0005f
+				             || math.abs(twist.MEndTwist)   > 0.0005f;
 				if (!anyTwist)
 					continue;
 
-				if (!m_SubLaneLookup.TryGetBuffer(edge, out var subLanes))
+				if (!_mSubLaneLookup.TryGetBuffer(edge, out var subLanes))
 					continue;
 
-				float twistDeg = (twist.m_StartTwist + twist.m_EndTwist) * 0.5f;
+				float twistDeg = (twist.MStartTwist + twist.MEndTwist) * 0.5f;
 				float rollAngle = math.radians(twistDeg);
 				float cosR = math.cos(rollAngle);
 				float sinR = math.sin(rollAngle);
@@ -81,10 +81,10 @@ namespace NodeController.Main.Systems
 				{
 					var laneEntity = subLanes[s].m_SubLane;
 
-					if (!m_TrackLaneLookup.HasComponent(laneEntity))
+					if (!_mTrackLaneLookup.HasComponent(laneEntity))
 						continue;
 
-					if (!m_MeshBatchLookup.TryGetBuffer(laneEntity, out var meshBatches))
+					if (!_mMeshBatchLookup.TryGetBuffer(laneEntity, out var meshBatches))
 						continue;
 
 					for (int i = 0; i < meshBatches.Length; i++)
@@ -105,7 +105,7 @@ namespace NodeController.Main.Systems
 				}
 			}
 
-			m_BatchManagerSystem.AddNativeBatchInstancesWriter(base.Dependency);
+			_mBatchManagerSystem.AddNativeBatchInstancesWriter(base.Dependency);
 		}
 
 		/// <summary>

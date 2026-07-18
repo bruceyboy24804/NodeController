@@ -9,9 +9,9 @@
 
 		private SegmentEndData GetSegEndByIndex(int index)
 		{
-			if (tool.SelectedNode == Entity.Null) return null;
-			var segEnds = tool.Manager
-				.GetSegmentEnds(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return null;
+			var segEnds = _tool.Manager
+				.GetSegmentEnds(_tool.SelectedNode);
 			if (segEnds == null || index < 0 || index >= segEnds.Count)
 				return null;
 			return segEnds[index];
@@ -21,9 +21,9 @@
 		{
 			if (segIndex == -1)
 			{
-				if (tool.SelectedNode == Entity.Null) return;
-				var segEnds = tool.Manager
-					.GetSegmentEnds(tool.SelectedNode);
+				if (_tool.SelectedNode == Entity.Null) return;
+				var segEnds = _tool.Manager
+					.GetSegmentEnds(_tool.SelectedNode);
 				if (segEnds == null) return;
 				for (int i = 0; i < segEnds.Count; i++)
 					action(segEnds[i]);
@@ -39,7 +39,7 @@
 		{
 			var seg = GetSegEndByIndex(segIndex);
 			if (seg != null)
-				tool.ResetSegmentEnd(seg.SegmentEntity);
+				_tool.ResetSegmentEnd(seg.SegmentEntity);
 		}
 
 		private void SetSegmentMode(int segIndex, int modeValue)
@@ -48,8 +48,8 @@
 			if (seg == null) return;
 
 			seg.Mode = (Mode)modeValue;
-			tool.Manager.RecalculateNode(tool.SelectedNode);
-			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+			_tool.Manager.RecalculateNode(_tool.SelectedNode);
+			_tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode);
 		}
 
 
@@ -64,47 +64,47 @@
 			var seg = GetSegEndByIndex(segIndex);
 			if (seg == null) return;
 			seg.CrosswalkMode = crosswalkMode;
-			tool.ApplyCrosswalkToECS(seg);
+			_tool.ApplyCrosswalkToEcs(seg);
 		}
 
 		private void SetAllCrosswalks(int mode)
 		{
-			if (tool.SelectedNode == Entity.Null) return;
+			if (_tool.SelectedNode == Entity.Null) return;
 			var crosswalkMode = (CrosswalkMode)mode;
-			var segEnds = tool.Manager
-				.GetSegmentEnds(tool.SelectedNode);
+			var segEnds = _tool.Manager
+				.GetSegmentEnds(_tool.SelectedNode);
 			if (segEnds == null) return;
 			foreach (var seg in segEnds)
 			{
 				seg.CrosswalkMode = crosswalkMode;
-				tool.ApplyCrosswalkToECS(seg);
+				_tool.ApplyCrosswalkToEcs(seg);
 			}
 		}
 
 
 		private void SetNodeShift(float value)
 		{
-			if (tool.SelectedNode == Entity.Null) return;
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return;
+			var nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			nodeData.Shift = math.clamp(value, NodeData.MinShift, NodeData.MaxShift);
-			tool.Manager.RecalculateNode(tool.SelectedNode);
-			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+			_tool.Manager.RecalculateNode(_tool.SelectedNode);
+			_tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode);
 		}
 
 		private void SetNodeStyleType(string typeName)
 		{
-			if (tool.SelectedNode == Entity.Null) return;
+			if (_tool.SelectedNode == Entity.Null) return;
 			if (!System.Enum.TryParse<NodeStyleType>(typeName, out var styleType)) return;
-			var nodeData = tool.Manager.GetOrCreateNodeData(tool.SelectedNode);
+			var nodeData = _tool.Manager.GetOrCreateNodeData(_tool.SelectedNode);
 			if (!nodeData.IsPossibleType(styleType)) return;
 			nodeData.StyleType = styleType;
-			tool.Manager.RecalculateNode(tool.SelectedNode);
+			_tool.Manager.RecalculateNode(_tool.SelectedNode);
 		}
 
 		private void SetNodeMode(int modeValue)
 		{
-			if (tool.SelectedNode == Entity.Null) return;
+			if (_tool.SelectedNode == Entity.Null) return;
 			var newMode = (Mode)modeValue;
 
 			if (newMode == Mode.Slope)
@@ -119,12 +119,12 @@
 				return;
 			}
 
-			var nodeData = tool.Manager
-				.GetOrCreateNodeData(tool.SelectedNode);
+			var nodeData = _tool.Manager
+				.GetOrCreateNodeData(_tool.SelectedNode);
 			nodeData.Mode = newMode;
 
-			var segEnds = tool.Manager
-				.GetSegmentEnds(tool.SelectedNode);
+			var segEnds = _tool.Manager
+				.GetSegmentEnds(_tool.SelectedNode);
 			if (segEnds != null)
 			{
 				foreach (var seg in segEnds)
@@ -134,19 +134,18 @@
 
 		private void SlopeNode()
 		{
-			var node = tool.SelectedNode;
-			var nodeData = tool.Manager.GetOrCreateNodeData(node);
+			var node = _tool.SelectedNode;
+			var nodeData = _tool.Manager.GetOrCreateNodeData(node);
 			nodeData.Mode = Mode.Slope;
 
-			var segEnds = tool.Manager.GetSegmentEnds(node);
+			var segEnds = _tool.Manager.GetSegmentEnds(node);
 			if (segEnds == null || segEnds.Count == 0) return;
 
 			float weightedSum = 0f;
 			float totalInvLen = 0f;
 
-			for (int i = 0; i < segEnds.Count; i++)
+			foreach (var seg in segEnds)
 			{
-				var seg = segEnds[i];
 				var segEntity = seg.SegmentEntity;
 				if (!EntityManager.HasComponent<Curve>(segEntity))
 					continue;
@@ -154,25 +153,24 @@
 				var bezier = EntityManager
 					.GetComponentData<Curve>(segEntity).m_Bezier;
 				var nearEnd = seg.IsStartNode ? bezier.a : bezier.d;
-				var neighborPos = tool.GetNeighborNodePosition(
+				var neighborPos = _tool.GetNeighborNodePosition(
 					segEntity, node);
 
 				var edgeLenXZ = math.distance(
 					nearEnd.xz, neighborPos.xz);
 				if (edgeLenXZ < 0.01f) continue;
 
-				float w = 1f / edgeLenXZ;
+				var w = 1f / edgeLenXZ;
 				weightedSum += neighborPos.y * w;
 				totalInvLen += w;
 			}
 
-			float targetY = totalInvLen > 0f
+			var targetY = totalInvLen > 0f
 				? weightedSum / totalInvLen
 				: nodeData.Position.y;
 
-			for (int i = 0; i < segEnds.Count; i++)
+			foreach (var seg in segEnds)
 			{
-				var seg = segEnds[i];
 				seg.Mode = Mode.Slope;
 
 				var segEntity = seg.SegmentEntity;
@@ -188,7 +186,7 @@
 				var ctrlPt = isStart ? bezier.b : bezier.c;
 				var farEnd = isStart ? bezier.d : bezier.a;
 
-				var neighborPos = tool.GetNeighborNodePosition(
+				var neighborPos = _tool.GetNeighborNodePosition(
 					segEntity, node);
 
 				var edgeLenXZ = math.distance(
@@ -212,25 +210,24 @@
 						targetY, neighborPos.y, ratio);
 				}
 
-				curve.m_Bezier = bezier;
-				EntityManager.SetComponentData(segEntity, curve);
+				_tool.WriteCurveAll(seg, bezier);
 
 				seg.Endpoint = isStart ? bezier.a : bezier.d;
 				seg.ControlPoint = isStart ? bezier.b : bezier.c;
 			}
 
-			tool.MarkEdgeAndNodeUpdated(node);
+			_tool.MarkEdgeAndNodeUpdated(node);
 		}
 
 		private void FlattenNode()
 		{
-			var node = tool.SelectedNode;
-			var nodeData = tool.Manager.GetOrCreateNodeData(node);
-			float nodeY = nodeData.Position.y;
+			var node = _tool.SelectedNode;
+			var nodeData = _tool.Manager.GetOrCreateNodeData(node);
+			var nodeY = nodeData.Position.y;
 
 			nodeData.Mode = Mode.Flat;
 
-			var segEnds = tool.Manager.GetSegmentEnds(node);
+			var segEnds = _tool.Manager.GetSegmentEnds(node);
 			if (segEnds == null) return;
 
 			foreach (var segEnd in segEnds)
@@ -256,8 +253,7 @@
 					bezier.c.y = nodeY;
 				}
 
-				curve.m_Bezier = bezier;
-				EntityManager.SetComponentData(segEntity, curve);
+				_tool.WriteCurveAll(segEnd, bezier);
 
 				segEnd.Endpoint = segEnd.IsStartNode
 					? bezier.a : bezier.d;
@@ -265,7 +261,7 @@
 					? bezier.b : bezier.c;
 			}
 
-			tool.MarkEdgeAndNodeUpdated(node);
+			_tool.MarkEdgeAndNodeUpdated(node);
 		}
 
 
@@ -303,14 +299,14 @@
 		private void SetShift(SegmentEndData seg, float value)
 		{
 			GetSegmentDirs(seg, out var tangent, out var perp);
-			float currentOffset = math.dot(seg.EndpointDelta, tangent);
-			float3 newDelta = new float3(
+			var currentOffset = math.dot(seg.EndpointDelta, tangent);
+			var newDelta = new float3(
 				tangent.x * currentOffset + perp.x * value,
 				0,
 				tangent.z * currentOffset + perp.z * value);
 			seg.Endpoint = seg.OriginalEndpoint + newDelta;
 
-			float3 lateralDelta = perp * value;
+			var lateralDelta = perp * value;
 			seg.ControlPoint = seg.OriginalControlPoint + lateralDelta;
 
 			seg.RawShiftValue = value;
@@ -320,8 +316,8 @@
 
 		private void SetShiftAll(float value)
 		{
-			if (tool.SelectedNode == Entity.Null) return;
-			var segEnds = tool.Manager.GetSegmentEnds(tool.SelectedNode);
+			if (_tool.SelectedNode == Entity.Null) return;
+			var segEnds = _tool.Manager.GetSegmentEnds(_tool.SelectedNode);
 			if (segEnds == null || segEnds.Count == 0) return;
 
 			GetSegmentDirs(segEnds[0], out _, out var canonicalPerp);
@@ -329,11 +325,11 @@
 			foreach (var seg in segEnds)
 			{
 				GetSegmentDirs(seg, out var tangent, out var perp);
-				float dot = math.dot(perp, canonicalPerp);
-				float effectiveValue = dot >= 0f ? value : -value;
+				var dot = math.dot(perp, canonicalPerp);
+				var effectiveValue = dot >= 0f ? value : -value;
 
-				float currentOffset = math.dot(seg.EndpointDelta, tangent);
-				float3 newDelta = new float3(
+				var currentOffset = math.dot(seg.EndpointDelta, tangent);
+				var newDelta = new float3(
 					tangent.x * currentOffset + perp.x * effectiveValue,
 					0,
 					tangent.z * currentOffset + perp.z * effectiveValue);
@@ -351,23 +347,23 @@
 			if (!EntityManager.HasComponent<Curve>(seg.SegmentEntity)) return;
 			seg.RawRotateValue = degrees;
 
-			float3 origEndpoint = seg.OriginalEndpoint;
-			float3 origHandle = seg.OriginalControlPoint;
+			var origEndpoint = seg.OriginalEndpoint;
+			var origHandle = seg.OriginalControlPoint;
 
-			float3 baseVec = origHandle - origEndpoint;
-			float dist = math.length(baseVec);
-			float3 baseTan = math.normalizesafe(baseVec);
+			var baseVec = origHandle - origEndpoint;
+			var dist = math.length(baseVec);
+			var baseTan = math.normalizesafe(baseVec);
 
-			float rad = math.radians(degrees);
-			float cosR = math.cos(rad);
-			float sinR = math.sin(rad);
-			float3 rotatedDir = new float3(
+			var rad = math.radians(degrees);
+			var cosR = math.cos(rad);
+			var sinR = math.sin(rad);
+			var rotatedDir = new float3(
 				baseTan.x * cosR - baseTan.z * sinR,
 				baseTan.y,
 				baseTan.x * sinR + baseTan.z * cosR);
 
-			float3 endDelta = seg.Endpoint - origEndpoint;
-			float3 rotatedDelta = new float3(
+			var endDelta = seg.Endpoint - origEndpoint;
+			var rotatedDelta = new float3(
 				endDelta.x * cosR - endDelta.z * sinR,
 				endDelta.y,
 				endDelta.x * sinR + endDelta.z * cosR);
@@ -380,39 +376,39 @@
 		private void SetStretch(SegmentEndData seg, float value)
 		{
 			seg.Stretch = math.clamp(value, 0.01f, 5f);
-			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+			_tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode);
 		}
 
 		private void SetTwist(SegmentEndData seg, float value)
 		{
 			seg.Twist = math.clamp(value, -60f, 60f);
-			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+			_tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode);
 		}
 
 		private void SetSlope(SegmentEndData seg, float value)
 		{
 			seg.SlopeAngle = math.clamp(value, -60f, 60f);
-			tool.Manager.RecalculateNode(tool.SelectedNode);
-			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+			_tool.Manager.RecalculateNode(_tool.SelectedNode);
+			_tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode);
 		}
 
 		private void SetFollowSlope(SegmentEndData seg, bool value)
 		{
 			seg.FollowSlope = value;
-			tool.Manager.RecalculateNode(tool.SelectedNode);
-			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+			_tool.Manager.RecalculateNode(_tool.SelectedNode);
+			_tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode);
 		}
 
 		private void SetDeltaHeight(SegmentEndData seg, float value)
 		{
 			seg.DeltaHeight = math.clamp(value, -10f, 10f);
-			tool.Manager.RecalculateNode(tool.SelectedNode);
-			tool.SyncAllSegmentEndsToECS(tool.SelectedNode);
+			_tool.Manager.RecalculateNode(_tool.SelectedNode);
+			_tool.SyncAllSegmentEndsToEcs(_tool.SelectedNode);
 		}
 
 		private void WriteCurveAndMark(SegmentEndData seg)
 		{
-			tool.WriteCurveAndMark(seg);
+			_tool.WriteCurveAndMark(seg);
 		}
 	}
 }

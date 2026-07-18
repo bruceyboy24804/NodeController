@@ -1,7 +1,11 @@
-﻿namespace NodeController.Main.Tools.ToolModes {
-	using System.Linq;
+using System.Collections.Generic;
+using Game.Input;
+using Game.UI.Tooltip;
+
+namespace NodeController.Main.Tools.ToolModes {
 	using Colossal.Mathematics;
 	using Game.Net;
+	using Game.Rendering;
 	using Unity.Entities;
 	using Unity.Mathematics;
 	using UnityEngine;
@@ -15,29 +19,26 @@
 		public override bool ShowPanel => false;
 
 		private float CircleRadius => SegmentEndData.CenterRadius + 0.5f;
+		private float TargetRadius => SegmentEndData.CircleRadius - 0.5f;
 
-		private SegmentEndData m_hoveredMain;
-		private SegmentEndData m_anchor;
-		private SegmentEndData m_hoveredTarget;
+		private SegmentEndData _mHoveredMain;
+		private SegmentEndData _mHoveredTarget;
+		private Entity _mAnchorEntity;
+		private Entity _mSourceMainEntity;
 
-		private bool IsAnchored => m_anchor != null;
+		private bool IsAnchored => _mAnchorEntity != Entity.Null;
 
 		protected override void Reset(NodeControllerToolMode prevMode)
 		{
-			m_hoveredMain = null;
-			m_anchor = null;
-			m_hoveredTarget = null;
+			_mHoveredMain = null;
+			_mHoveredTarget = null;
+			_mAnchorEntity = Entity.Null;
+			_mSourceMainEntity = Entity.Null;
 		}
 
 		public override void OnToolUpdate()
 		{
 			if (Tool.SelectedNode == Entity.Null)
-			{
-				Tool.SetDefaultMode();
-				return;
-			}
-
-			if (!AltHeld)
 			{
 				Tool.SetDefaultMode();
 				return;
@@ -56,103 +57,88 @@
 
 			if (!IsAnchored)
 			{
-				var prevHovered = m_hoveredMain;
-				m_hoveredMain = null;
-				float bestT = float.MaxValue;
+				var prevHovered = _mHoveredMain;
+				_mHoveredMain = Tool.TryCustomSegmentEndRaycast(nodeData, CircleRadius, out _);
 
-				var first = nodeData.FirstMainSegmentEnd;
-				var second = nodeData.SecondMainSegmentEnd;
-
-				if (first != null && Tool.RaySphereTest(first.Position, CircleRadius, out var t1) && t1 < bestT)
-				{
-					bestT = t1;
-					m_hoveredMain = first;
-				}
-				if (second != null && Tool.RaySphereTest(second.Position, CircleRadius, out var t2) && t2 < bestT)
-				{
-					m_hoveredMain = second;
-				}
-
-				if (m_hoveredMain != null && m_hoveredMain != prevHovered)
+				if (_mHoveredMain != null && _mHoveredMain != prevHovered)
 					Tool.PlayHoverSound();
 			}
 			else
 			{
-				var prevTarget = m_hoveredTarget;
-				m_hoveredTarget = null;
-				float bestT = float.MaxValue;
-				var targetRadius = SegmentEndData.CircleRadius - 0.5f;
+				var prevTarget = _mHoveredTarget;
+				_mHoveredTarget = Tool.TryCustomSegmentEndRaycast(
+					segEnds,
+					TargetRadius,
+					out _,
+					excludedSegEntity: _mAnchorEntity);
 
-				foreach (var seg in segEnds)
-				{
-					if (ReferenceEquals(seg, m_anchor)) continue;
-					if (!seg.HasOverlayData) continue;
-
-					if (Tool.RaySphereTest(seg.Position, targetRadius, out var t) && t < bestT)
-					{
-						bestT = t;
-						m_hoveredTarget = seg;
-					}
-				}
-
-				if (m_hoveredTarget != null && m_hoveredTarget != prevTarget)
+				if (_mHoveredTarget != null && _mHoveredTarget != prevTarget)
 					Tool.PlayHoverSound();
 			}
 		}
 
-		public override void OnMouseDown()
+		public override void OnPrimaryMouseClicked()
 		{
-			if (!IsAnchored && m_hoveredMain != null)
+			if (Tool.SelectedNode == Entity.Null)
 			{
-				var nodeData = Manager.GetOrCreateNodeData(Tool.SelectedNode);
-				m_anchor = ReferenceEquals(m_hoveredMain, nodeData.FirstMainSegmentEnd)
-					? nodeData.SecondMainSegmentEnd
-					: nodeData.FirstMainSegmentEnd;
+				Tool.SetDefaultMode();
+				return;
 			}
-		}
 
-		public override void OnMouseUp()
-		{
-			if (IsAnchored && m_hoveredTarget != null)
+			if (!IsAnchored)
 			{
+				if (_mHoveredMain == null) return;
+
 				var nodeData = Manager.GetOrCreateNodeData(Tool.SelectedNode);
-				nodeData.SetMain(m_anchor, m_hoveredTarget);
+				if (nodeData.FirstMainSegmentEnd == null || nodeData.SecondMainSegmentEnd == null)
+				{
+					Tool.SetDefaultMode();
+					return;
+				}
 
-				Manager.RecalculateNode(Tool.SelectedNode);
-
+				_mSourceMainEntity = _mHoveredMain.SegmentEntity;
+				_mAnchorEntity = _mSourceMainEntity;
 				Tool.PlaySelectSound();
+				return;
 			}
 
-			Tool.SetDefaultMode();
+			if (_mHoveredTarget != null)
+			{
+				ApplyChangeMain(_mHoveredTarget);
+				_mSourceMainEntity = _mHoveredTarget.SegmentEntity;
+			}
 		}
 
 		public override void OnSecondaryMouseClicked()
 		{
+			if (IsAnchored)
+			{
+				_mHoveredTarget = null;
+				_mAnchorEntity = Entity.Null;
+				_mSourceMainEntity = Entity.Null;
+				Tool.PlayCancelSound();
+				return;
+			}
+
 			Tool.PlayCancelSound();
 			Tool.SetDefaultMode();
 		}
 
-		public override string GetToolInfo()
+		public override IReadOnlyList<ITooltipEntry> GetHintTooltips(ProxyAction leftMouse, ProxyAction rightMouse)
 		{
-			if (!IsAnchored)
+			var actionKey = !IsAnchored
+				? "NodeController.HintTooltip.MainDir.SelectEnd"
+				: (_mHoveredTarget != null
+					? "NodeController.HintTooltip.MainDir.DropEnd"
+					: "NodeController.HintTooltip.MainDir.SelectTarget");
+			return new List<HintTooltipEntry>
 			{
-				if (m_hoveredMain != null)
-					return LocaleHelper.GetTooltip("MainDirDragEnd")
-						+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
-				return LocaleHelper.GetTooltip("MainDirSelectEnd")
-					+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
-			}
-			else
-			{
-				if (m_hoveredTarget != null)
-					return LocaleHelper.GetTooltip("MainDirDropEnd")
-						+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
-				return LocaleHelper.GetTooltip("MainDirSelectTarget")
-					+ "\n" + LocaleHelper.GetTooltip("RightClickCancel");
-			}
+				new (actionKey, leftMouse),
+				new ("NodeController.HintTooltip.Common.Cancel", rightMouse),
+			};
 		}
 
-		public override void RenderOverlay(NCOverlayRenderSystem renderer)
+		public override void RenderOverlay(NcOverlayRenderSystem renderer)
 		{
 			var selectedNode = Tool.SelectedNode;
 			if (selectedNode == Entity.Null) return;
@@ -161,117 +147,98 @@
 			var segEnds = Manager.GetSegmentEnds(selectedNode);
 			if (segEnds == null) return;
 
-			var yellow = new Color(1f, 0.73f, 0.2f, 0.9f);
-			var yellowFaded = new Color(1f, 0.73f, 0.2f, 0.5f);
-			var white = Color.white;
-			var circleWidth = CircleRadius * 2f;
-			var bezierWidth = CircleRadius * 2f;
-
-			if (!IsAnchored)
+			for (int i = 0; i < segEnds.Count; i++)
 			{
-				var first = nodeData.FirstMainSegmentEnd;
-				var second = nodeData.SecondMainSegmentEnd;
+				var seg = segEnds[i];
+				if (!seg.HasOverlayData) continue;
 
-				if (first != null && second != null && first.HasOverlayData && second.HasOverlayData)
+				var isMainLinked = ReferenceEquals(seg, nodeData.FirstMainSegmentEnd)
+					|| ReferenceEquals(seg, nodeData.SecondMainSegmentEnd);
+				var contourColor = isMainLinked ? (Color)Colors.Green : new Color(0.2f, 1f, 0.2f, 0.9f);
+				var isHovered = (!IsAnchored && ReferenceEquals(seg, _mHoveredMain))
+					|| (IsAnchored && ReferenceEquals(seg, _mHoveredTarget));
+				var isAnchor = Equals(seg.SegmentEntity, _mAnchorEntity);
+
+				if (isAnchor)
 				{
-					var firstPos = (float3)first.Position;
-					var firstDir = (float3)(Vector3)first.CalculatedDirection;
-					var secondPos = (float3)second.Position;
-					var secondDir = (float3)(Vector3)second.CalculatedDirection;
-					var mainBezier = NetUtils.FitCurve(
-						new Line3.Segment(firstPos, firstPos + firstDir * 2f),
-						new Line3.Segment(secondPos, secondPos + secondDir * 2f));
-
-					renderer.DrawCurve(yellowFaded, yellowFaded, 0.15f, 0,
-						mainBezier, bezierWidth, new float2(1f, 1f));
+					contourColor = Colors.Purple;
+					seg.Render(renderer,
+						new OverlayData { Color = contourColor, Width = 0.35f },
+						new OverlayData { Color = contourColor },
+						new OverlayData { Color = contourColor });
+					continue;
 				}
 
-				for (int i = 0; i < segEnds.Count; i++)
+				if (isHovered)
 				{
-					if (!segEnds[i].HasOverlayData) continue;
-					segEnds[i].RenderCircle(renderer, new OverlayData
-					{
-						Color = (Color)Colors.GetOverlayColor(i)
-					});
+					contourColor = new Color(0f, 0.9f, 1f, 1f);
 				}
 
-				if (first != null && first.HasOverlayData)
-				{
-					var col = ReferenceEquals(first, m_hoveredMain) ? white : yellow;
-					renderer.DrawCircle(col, col, 0f, 0,
-						new float2(0f, 1f), first.Position, circleWidth);
-				}
-				if (second != null && second.HasOverlayData)
-				{
-					var col = ReferenceEquals(second, m_hoveredMain) ? white : yellow;
-					renderer.DrawCircle(col, col, 0f, 0,
-						new float2(0f, 1f), second.Position, circleWidth);
-				}
+				RenderSegmentEndContour(renderer, seg, contourColor, !isMainLinked, isHovered);
+			}
+		}
+
+		private static void RenderSegmentEndContour(
+			NcOverlayRenderSystem renderer,
+			SegmentEndData seg,
+			Color color,
+			bool dashed,
+			bool highlight)
+		{
+			var contourWidth = highlight ? 0.35f : 0.3f;
+			if (dashed)
+			{
+				renderer.DrawDashedCurve(color, color, 0f, 0,
+					seg.LeftFullCurve, contourWidth, 1.2f, 0.55f);
+				renderer.DrawDashedCurve(color, color, 0f, 0,
+					seg.RightFullCurve, contourWidth, 1.2f, 0.55f);
+				var lineColor = color;
+				renderer.DrawDashedLine(lineColor, lineColor, 0f, 0,
+					new Line3.Segment(seg.LeftCornerPos, seg.RightCornerPos), contourWidth, 1.2f, 0.55f);
+				renderer.DrawDashedLine(lineColor, lineColor, 0f, 0,
+					new Line3.Segment(seg.LeftFullCurve.d, seg.RightFullCurve.d), contourWidth, 1.2f, 0.55f);
 			}
 			else
 			{
-
-				if (m_anchor.HasOverlayData)
-				{
-					renderer.DrawCircle(yellow, yellow, 0f, 0,
-						new float2(0f, 1f), m_anchor.Position, circleWidth);
-				}
-
-				if (m_anchor.HasOverlayData)
-				{
-					var anchorPos = (float3)m_anchor.Position;
-					var anchorDir = (float3)(Vector3)m_anchor.CalculatedDirection;
-					var anchorSegment = new Line3.Segment(anchorPos, anchorPos + anchorDir * 2f);
-
-					if (m_hoveredTarget != null && m_hoveredTarget.HasOverlayData)
-					{
-						var targetPos = (float3)m_hoveredTarget.Position;
-						var targetDir = (float3)(Vector3)m_hoveredTarget.CalculatedDirection;
-						var preview = NetUtils.FitCurve(
-							anchorSegment,
-							new Line3.Segment(targetPos, targetPos + targetDir * 2f));
-						renderer.DrawCurve(yellow, yellow, 0.15f, 0,
-							preview, bezierWidth, new float2(1f, 1f));
-					}
-					else if (TryGetRaycast(out var hit) != Entity.Null)
-					{
-						var mousePos = hit.m_Position;
-						mousePos.y = anchorPos.y;
-
-						if (math.distancesq(mousePos.xz, anchorPos.xz) >= 1f)
-						{
-							float3 nodeCenter = anchorPos;
-							if (EntityManager.HasComponent<Node>(Tool.SelectedNode))
-								nodeCenter = EntityManager.GetComponentData<Node>(Tool.SelectedNode).m_Position;
-
-							var preview = NetUtils.FitCurve(
-								anchorSegment,
-								new Line3.Segment(mousePos, nodeCenter));
-
-							renderer.DrawCurve(yellow, yellow, 0.15f, 0,
-								preview, bezierWidth, new float2(1f, 1f));
-						}
-					}
-				}
-
-				for (int i = 0; i < segEnds.Count; i++)
-				{
-					var seg = segEnds[i];
-					if (ReferenceEquals(seg, m_anchor)) continue;
-					if (!seg.HasOverlayData) continue;
-
-					var col = ReferenceEquals(seg, m_hoveredTarget)
-						? white
-						: (Color)Colors.GetOverlayColor(i);
-					seg.RenderCircle(renderer, new OverlayData { Color = col });
-				}
-
-				if (m_hoveredTarget != null && m_hoveredTarget.HasOverlayData)
-				{
-					renderer.DrawCircle(yellow, yellow, 0f, 0,
-						new float2(0f, 1f), m_hoveredTarget.Position, circleWidth);
-				}
+				seg.RenderContour(renderer,
+					new OverlayData { Color = color, Width = contourWidth },
+					fullCrossbar: true);
 			}
+
+			seg.RenderCenter(renderer,
+				new OverlayData { Color = color, Width = highlight ? 1.25f : 1f });
+			if (!seg.IsNarrow)
+			{
+				seg.RenderCircle(renderer,
+					new OverlayData { Color = color, Width = highlight ? 1.15f : 1f });
+			}
+		}
+
+		private SegmentEndData FindSegmentEnd(IReadOnlyList<SegmentEndData> segEnds, Entity segEntity)
+		{
+			if (segEntity == Entity.Null || segEnds == null) return null;
+			for (int i = 0; i < segEnds.Count; i++)
+			{
+				if (segEnds[i].SegmentEntity == segEntity)
+					return segEnds[i];
+			}
+			return null;
+		}
+
+		private void ApplyChangeMain(SegmentEndData target)
+		{
+			if (target == null || Tool.SelectedNode == Entity.Null) return;
+
+			var segEnds = Manager.GetSegmentEnds(Tool.SelectedNode);
+			var anchor = FindSegmentEnd(segEnds, _mAnchorEntity);
+			if (anchor == null || ReferenceEquals(anchor, target)) return;
+
+			var nodeData = Manager.GetOrCreateNodeData(Tool.SelectedNode);
+			nodeData.SetMain(anchor, target);
+
+			Manager.RecalculateNode(Tool.SelectedNode);
+			Tool.MarkEdgeAndNodeUpdated(Tool.SelectedNode);
+			Tool.PlaySelectSound();
 		}
 	}
 }

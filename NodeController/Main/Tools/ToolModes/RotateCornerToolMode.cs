@@ -1,46 +1,46 @@
-﻿namespace NodeController.Main.Tools.ToolModes {
-	using Game.Input;
-	using Game.Net;
-	using Game.Rendering;
-	using Colossal.Mathematics;
-	using Unity.Entities;
-	using Unity.Mathematics;
-	using UnityEngine.InputSystem;
-	using UnityEngine;
-	using NodeController.Domain.Common;
-	using NodeController.Extensions;
-	using NodeController.Main.Rendering;
+using System.Collections.Generic;
+using Game.Input;
+using Game.Net;
+using Colossal.Mathematics;
+using Unity.Entities;
+using Unity.Mathematics;
+using UnityEngine.InputSystem;
+using UnityEngine;
+using NodeController.Domain.Common;
+using NodeController.Extensions;
+using NodeController.Main.Rendering;
+
+namespace NodeController.Main.Tools.ToolModes {
 
 	public class RotateCornerToolMode : NodeControllerToolMode
 	{
 		public override ToolModeType Type => ToolModeType.RotateCorner;
 
 		public SegmentEndData SegmentEnd { get; private set; }
-		public SideType Corner { get; private set; }
+		public SideType       Corner     { get; private set; }
 
-		private const float SmoothSpeed = 15f;
-
+		private const float SmoothSpeed    = 15f;
 		private const float NudgeStepNormal = 1f;
-		private const float NudgeStepShift = 10f;
+		private const float NudgeStepShift  = 10f;
 		private float NudgeStep => ShiftHeld ? NudgeStepShift : NudgeStepNormal;
-		private const float HoldDelay = 0.4f;
+		private const float HoldDelay  = 0.4f;
 		private const float RepeatRate = 0.05f;
-		private float holdDir;
-		private float holdTimer;
 
-		private float dragBaseAngle;
-		private float dragStartMouseAngle;
-		private float smoothedAngle;
+		private float _holdDir;
+		private float _holdTimer;
+		private float _dragBaseAngle;
+		private float _dragStartMouseAngle;
+		private float _smoothedAngle;
 
-		private float3 startEndpoint;
-		private float3 startControlPoint;
+		private float3 _startEndpoint;
+		private float3 _startControlPoint;
 
 		private float SnapStep
 		{
 			get
 			{
 				if (ShiftHeld && !CtrlHeld && !AltHeld) return 10f;
-				if (CtrlHeld && !ShiftHeld && !AltHeld) return 1f;
+				if (CtrlHeld  && !ShiftHeld && !AltHeld) return 1f;
 				return 0f;
 			}
 		}
@@ -50,7 +50,7 @@
 			if (prevMode is EditNodeToolMode editMode)
 			{
 				SegmentEnd = editMode.HoverCornerCircle;
-				Corner = editMode.HoverCorner;
+				Corner     = editMode.HoverCorner;
 			}
 			else
 				SegmentEnd = null;
@@ -65,17 +65,16 @@
 			}
 
 			SegmentEnd.UpdateOverlayPositions(EntityManager);
-			dragBaseAngle = 0f;
-			dragStartMouseAngle = GetCurrentMouseAngle();
-			smoothedAngle = 0f;
-			holdDir = 0f;
-			holdTimer = 0f;
+			_dragBaseAngle      = 0f;
+			_dragStartMouseAngle = GetCurrentMouseAngle();
+			_smoothedAngle      = 0f;
+			_holdDir            = 0f;
+			_holdTimer          = 0f;
 
-			var bezier = EntityManager.GetComponentData<Curve>(segEntity)
-				.m_Bezier;
+			var bezier = EntityManager.GetComponentData<Curve>(segEntity).m_Bezier;
 			bool isStart = SegmentEnd.IsStartNode;
-			startEndpoint = isStart ? bezier.a : bezier.d;
-			startControlPoint = isStart ? bezier.b : bezier.c;
+			_startEndpoint     = isStart ? bezier.a : bezier.d;
+			_startControlPoint = isStart ? bezier.b : bezier.c;
 
 			Tool.PlayDragStartSound();
 		}
@@ -84,152 +83,141 @@
 		{
 			if (SegmentEnd == null) return;
 
-			var rotL = Mod.m_RotateLeftAction;
-			var rotR = Mod.m_RotateRightAction;
-			var kb = Keyboard.current;
+			var rotL = Tool.RotateLeftAction;
+			var rotR = Tool.RotateRightAction;
+			var kb   = Keyboard.current;
 			if ((rotL == null || rotR == null) && kb == null) return;
 
-			bool pressedLeft = rotL?.WasPerformedThisFrame() == true
+			bool pressedLeft  = rotL?.WasPerformedThisFrame() == true
 				|| (ShiftHeld && kb != null && kb.leftArrowKey.wasPressedThisFrame);
 			bool pressedRight = rotR?.WasPerformedThisFrame() == true
 				|| (ShiftHeld && kb != null && kb.rightArrowKey.wasPressedThisFrame);
-			bool heldLeft = rotL?.IsPressed() == true
+			bool heldLeft  = rotL?.IsPressed() == true
 				|| (ShiftHeld && kb != null && kb.leftArrowKey.isPressed);
 			bool heldRight = rotR?.IsPressed() == true
 				|| (ShiftHeld && kb != null && kb.rightArrowKey.isPressed);
 
 			if (pressedLeft)
 			{
-				holdDir = -1f;
-				holdTimer = HoldDelay;
+				_holdDir   = -1f;
+				_holdTimer = HoldDelay;
 				ApplyNudge(-NudgeStep);
 			}
 			else if (pressedRight)
 			{
-				holdDir = 1f;
-				holdTimer = HoldDelay;
+				_holdDir   = 1f;
+				_holdTimer = HoldDelay;
 				ApplyNudge(NudgeStep);
 			}
-			else if (holdDir != 0f)
+			else if (_holdDir != 0f)
 			{
-				bool held = (holdDir < 0 && heldLeft)
-					|| (holdDir > 0 && heldRight);
-
+				bool held = (_holdDir < 0 && heldLeft) || (_holdDir > 0 && heldRight);
 				if (held)
 				{
-					holdTimer -= Time.deltaTime;
-					if (holdTimer <= 0f)
+					_holdTimer -= UnityEngine.Time.deltaTime;
+					if (_holdTimer <= 0f)
 					{
-						holdTimer = RepeatRate;
-						ApplyNudge(holdDir * NudgeStep);
+						_holdTimer = RepeatRate;
+						ApplyNudge(_holdDir * NudgeStep);
 					}
 				}
 				else
-					holdDir = 0f;
+					_holdDir = 0f;
 			}
 		}
 
 		private void ApplyNudge(float degrees)
 		{
-			smoothedAngle += degrees;
-			dragBaseAngle = smoothedAngle;
-			dragStartMouseAngle = GetCurrentMouseAngle();
-			var rotation = quaternion.RotateY(
-				math.radians(-smoothedAngle));
-			var armOffset = startControlPoint - startEndpoint;
-			var newCtrl = startEndpoint
-				+ math.mul(rotation, armOffset);
-			ApplyModification(SegmentEnd, startEndpoint, newCtrl);
+			_smoothedAngle      += degrees;
+			_dragBaseAngle       = _smoothedAngle;
+			_dragStartMouseAngle = GetCurrentMouseAngle();
+			CommitRotation(_smoothedAngle);
 			Tool.PlaySelectSound();
 		}
 
 		public override void OnMouseDrag(float3 mouseWorldPos)
 		{
 			if (SegmentEnd == null) return;
-			if (Mod.m_Setting != null && !Mod.m_Setting.EnableMouseRotation)
-				return;
+			if (Mod.MSetting != null && !Mod.MSetting.EnableMouseRotation) return;
 
 			var targetAngle = ComputeDeltaAngle();
-
 			var snap = SnapStep;
-			if (snap > 0f)
-				targetAngle = RoundToNearest(targetAngle, snap);
+			if (snap > 0f) targetAngle = RoundToNearest(targetAngle, snap);
 
-			var dt = Time.deltaTime;
-			smoothedAngle = math.lerp(smoothedAngle, targetAngle,
+			var dt = UnityEngine.Time.deltaTime;
+			_smoothedAngle = math.lerp(_smoothedAngle, targetAngle,
 				1f - math.exp(-SmoothSpeed * dt));
 
-			var rotation = quaternion.RotateY(
-				math.radians(-smoothedAngle));
-			var armOffset = startControlPoint - startEndpoint;
-			var newCtrl = startEndpoint
-				+ math.mul(rotation, armOffset);
+			CommitRotation(_smoothedAngle);
+		}
 
-			ApplyModification(SegmentEnd, startEndpoint, newCtrl);
+		private void CommitRotation(float angle)
+		{
+			var rotation  = quaternion.RotateY(math.radians(-angle));
+			var armOffset = _startControlPoint - _startEndpoint;
+			var newCtrl   = _startEndpoint + math.mul(rotation, armOffset);
+			ApplyModification(SegmentEnd, _startEndpoint, newCtrl);
 		}
 
 		private float ComputeDeltaAngle()
 		{
-			var pos = SegmentEnd.Position;
-			var mousePos = GetRayPosition(pos.y);
-			var toMouse = mousePos - pos;
+			var pos      = SegmentEnd.Position;
+			var mousePos = GetRayPosition(((float3)pos).y);
+			var toMouse  = mousePos - (float3)pos;
 
 			if (math.length(new float2(toMouse.x, toMouse.z)) < 1f)
-				return dragBaseAngle;
+				return _dragBaseAngle;
 
-			var currentMouseAngle = math.degrees(math.atan2(toMouse.x, toMouse.z));
-			return dragBaseAngle
-				+ NormalizeAngleDegrees(currentMouseAngle - dragStartMouseAngle);
+			var currentAngle = math.degrees(math.atan2(toMouse.x, toMouse.z));
+			return _dragBaseAngle + NormalizeAngleDegrees(currentAngle - _dragStartMouseAngle);
 		}
 
 		private float GetCurrentMouseAngle()
 		{
-			var pos = SegmentEnd.Position;
-			var mousePos = GetRayPosition(pos.y);
-			var toMouse = mousePos - pos;
+			var pos      = SegmentEnd?.Position ?? default;
+			var mousePos = GetRayPosition(((float3)pos).y);
+			var toMouse  = mousePos - (float3)pos;
 			return math.degrees(math.atan2(toMouse.x, toMouse.z));
 		}
 
 		private static float NormalizeAngleDegrees(float angle)
 		{
 			angle %= 360f;
-			if (angle > 180f) return angle - 360f;
+			if (angle >  180f) return angle - 360f;
 			if (angle < -180f) return angle + 360f;
 			return angle;
 		}
 
+		private static float RoundToNearest(float value, float step)
+			=> math.round(value / step) * step;
+
 		public override void OnPrimaryMouseClicked() => ReturnToEdit();
-		public override void OnMouseUp() => ReturnToEdit();
+		public override void OnMouseUp()             => ReturnToEdit();
 
-		private void ReturnToEdit()
+		private void ReturnToEdit() => Tool.SetMode(ToolModeType.Edit);
+
+		public override void OnSecondaryMouseClicked()
 		{
-			Tool.SetMode(ToolModeType.Edit);
+			Tool.PlayCancelSound();
+			Tool.SetDefaultMode();
 		}
 
-		public override string GetToolInfo()
+		public override IReadOnlyList<ITooltipEntry> GetHintTooltips(
+			ProxyAction leftMouse, ProxyAction rightMouse, ProxyAction preciseRotation)
 		{
-			return LocaleHelper.GetTooltip("RotateCorner");
-		}
-
-		public override string[] GetModifierHints()
-		{
-			return new[]
+			return new ITooltipEntry[]
 			{
-				LocaleHelper.GetTooltip("ShiftSnap10"),
-				LocaleHelper.GetTooltip("CtrlSnap1"),
+				TooltipEntry.FromLocale("NodeController.HintTooltip.Rotate.ShiftSnap"),
+				TooltipEntry.FromLocale("NodeController.HintTooltip.Rotate.CtrlSnap"),
+				new HintTooltipEntry("NodeController.HintTooltip.RotateCorner.Drag", leftMouse),
+				new HintTooltipEntry("NodeController.HintTooltip.Common.Cancel", rightMouse),
 			};
 		}
 
-		public override ProxyAction[] GetHintActions()
-		{
-			return new[]
-			{
-				Mod.m_RotateLeftAction,
-				Mod.m_RotateRightAction,
-			};
-		}
+		public override ProxyAction[] GetActions()
+			=> new[] { Tool.RotateLeftAction, Tool.RotateRightAction };
 
-		public override void RenderOverlay(NCOverlayRenderSystem renderer)
+		public override void RenderOverlay(NcOverlayRenderSystem renderer)
 		{
 			if (SegmentEnd == null) return;
 
@@ -238,15 +226,14 @@
 
 			SegmentEnd.UpdateOverlayPositions(EntityManager);
 
-			var segColor = (Color)Colors.GetOverlayColor(0);
+			var segColor    = (Color)Colors.GetOverlayColor(0);
 			var yellowColor = (Color)Colors.Yellow;
+			var transparent = new Color(0f, 0f, 0f, 0f);
 
-			var contourData = new OverlayData { Color = segColor, Width = 0.3f };
-			SegmentEnd.RenderContour(renderer, contourData);
+			SegmentEnd.RenderContour(renderer, new OverlayData { Color = segColor, Width = 0.3f });
 
 			var cornerPos = Corner == SideType.Left
 				? SegmentEnd.LeftCornerPos : SegmentEnd.RightCornerPos;
-			var transparent = new Color(0f, 0f, 0f, 0f);
 			renderer.DrawCircle(yellowColor, transparent,
 				SegmentEndData.CornerCircleRadius * 0.3f, 0,
 				new float2(0f, 1f), cornerPos,
@@ -257,23 +244,21 @@
 			out string text, out Color color, out float size,
 			out float3 position, out float3 direction)
 		{
-			size = 2f;
-			position = SegmentEnd.Position
-				+ SegmentEnd.Direction * SegmentEndData.CircleRadius;
+			if (SegmentEnd == null)
+			{
+				text = null; color = default; size = 0f;
+				position = default; direction = default;
+				return false;
+			}
+			size      = 2f;
+			position  = SegmentEnd.Position + SegmentEnd.Direction * SegmentEndData.CircleRadius;
 			direction = SegmentEnd.Direction;
-
-			var snap = SnapStep;
-			var displayAngle = snap > 0f
-				? RoundToNearest(smoothedAngle, snap)
-				: smoothedAngle;
-			text = $"{displayAngle:0.0}°";
+			var snap         = SnapStep;
+			var displayAngle = snap > 0f ? RoundToNearest(_smoothedAngle, snap) : _smoothedAngle;
+			text  = $"{displayAngle:0.0}°";
 			color = (Color)Colors.Yellow;
 			return true;
 		}
-
-		private static float RoundToNearest(float value, float step)
-		{
-			return math.round(value / step) * step;
-		}
 	}
 }
+

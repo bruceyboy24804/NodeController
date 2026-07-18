@@ -21,75 +21,75 @@ using SubNet = Game.Prefabs.SubNet;
 
 namespace NodeController.Main.Systems
 {
-    public partial class NCGeometrySystem : GameSystemBase
+    public partial class NcGeometrySystem : GameSystemBase
     {
         [BurstCompile]
 		private struct InitializeNodeGeometryJob : IJobChunk
 		{
 			[ReadOnly]
-			public EntityTypeHandle m_EntityType;
+			public EntityTypeHandle MEntityType;
 
 			[ReadOnly]
-			public ComponentTypeHandle<Node> m_NodeType;
+			public ComponentTypeHandle<Node> MNodeType;
 
 			[ReadOnly]
-			public ComponentTypeHandle<Temp> m_TempType;
+			public ComponentTypeHandle<Temp> MTempType;
 
 			[ReadOnly]
-			public ComponentTypeHandle<PrefabRef> m_PrefabRefType;
+			public ComponentTypeHandle<PrefabRef> MPrefabRefType;
 
-			public ComponentTypeHandle<NodeGeometry> m_NodeGeometryType;
-
-			[ReadOnly]
-			public ComponentLookup<Updated> m_UpdatedData;
+			public ComponentTypeHandle<NodeGeometry> MNodeGeometryType;
 
 			[ReadOnly]
-			public ComponentLookup<Edge> m_EdgeDataFromEntity;
+			public ComponentLookup<Updated> MUpdatedData;
 
 			[ReadOnly]
-			public ComponentLookup<Owner> m_OwnerData;
+			public ComponentLookup<Edge> MEdgeDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Composition> m_CompositionDataFromEntity;
+			public ComponentLookup<Owner> MOwnerData;
 
 			[ReadOnly]
-			public ComponentLookup<Curve> m_CurveDataFromEntity;
+			public ComponentLookup<Composition> MCompositionDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Temp> m_TempData;
+			public ComponentLookup<Curve> MCurveDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Hidden> m_HiddenData;
+			public ComponentLookup<Temp> MTempData;
 
 			[ReadOnly]
-			public ComponentLookup<PrefabRef> m_PrefabRefDataFromEntity;
+			public ComponentLookup<Hidden> MHiddenData;
 
 			[ReadOnly]
-			public ComponentLookup<NetGeometryData> m_PrefabGeometryData;
+			public ComponentLookup<PrefabRef> MPrefabRefDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<NetCompositionData> m_PrefabCompositionData;
+			public ComponentLookup<NetGeometryData> MPrefabGeometryData;
 
 			[ReadOnly]
-			public BufferLookup<ConnectedEdge> m_Edges;
+			public ComponentLookup<NetCompositionData> MPrefabCompositionData;
 
 			[ReadOnly]
-			public bool m_Loaded;
+			public BufferLookup<ConnectedEdge> MEdges;
+
+			[ReadOnly]
+			public bool MLoaded;
 
 			public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
 			{
-				NativeArray<Entity> nativeArray = chunk.GetNativeArray(m_EntityType);
-				NativeArray<Node> nativeArray2 = chunk.GetNativeArray(ref m_NodeType);
-				NativeArray<NodeGeometry> nativeArray3 = chunk.GetNativeArray(ref m_NodeGeometryType);
-				NativeArray<PrefabRef> nativeArray4 = chunk.GetNativeArray(ref m_PrefabRefType);
-				bool flag = chunk.Has(ref m_TempType);
+				NativeArray<Entity> nativeArray = chunk.GetNativeArray(MEntityType);
+				NativeArray<Node> nativeArray2 = chunk.GetNativeArray(ref MNodeType);
+				NativeArray<NodeGeometry> nativeArray3 = chunk.GetNativeArray(ref MNodeGeometryType);
+				NativeArray<PrefabRef> nativeArray4 = chunk.GetNativeArray(ref MPrefabRefType);
+				bool flag = chunk.Has(ref MTempType);
 				for (int i = 0; i < nativeArray2.Length; i++)
 				{
 					Entity node = nativeArray[i];
 					Node node2 = nativeArray2[i];
 					NodeGeometry value = nativeArray3[i];
 					PrefabRef prefabRef = nativeArray4[i];
-					NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
+					NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
 					float2 @float = 0f;
 					int num = 0;
 					float2 float2 = 0f;
@@ -98,38 +98,38 @@ namespace NodeController.Main.Systems
 					bool flag3 = false;
 					bool flag4 = false;
 					bool flag5 = false;
-					EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, m_Edges, m_EdgeDataFromEntity, m_TempData, m_HiddenData);
+					EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, MEdges, MEdgeDataFromEntity, MTempData, MHiddenData);
 					EdgeIteratorValue value2;
 					while (edgeIterator.GetNext(out value2))
 					{
-						PrefabRef prefabRef2 = m_PrefabRefDataFromEntity[value2.m_Edge];
-						NetGeometryData netGeometryData2 = m_PrefabGeometryData[prefabRef2.m_Prefab];
-						if (!m_Loaded && (!flag || m_TempData.HasComponent(value2.m_Edge)))
+						PrefabRef prefabRef2 = MPrefabRefDataFromEntity[value2.m_Edge];
+						NetGeometryData netGeometryData2 = MPrefabGeometryData[prefabRef2.m_Prefab];
+						if (!MLoaded && (!flag || MTempData.HasComponent(value2.m_Edge)))
 						{
-							flag5 |= !m_UpdatedData.HasComponent(value2.m_Edge);
+							flag5 |= !MUpdatedData.HasComponent(value2.m_Edge);
 						}
 						if ((netGeometryData.m_MergeLayers & netGeometryData2.m_MergeLayers) == 0)
 						{
 							continue;
 						}
-						Composition composition = m_CompositionDataFromEntity[value2.m_Edge];
-						NetCompositionData netCompositionData = m_PrefabCompositionData[value2.m_End ? composition.m_EndNode : composition.m_StartNode];
+						Composition composition = MCompositionDataFromEntity[value2.m_Edge];
+						NetCompositionData netCompositionData = MPrefabCompositionData[value2.m_End ? composition.m_EndNode : composition.m_StartNode];
 						flag2 |= (netCompositionData.m_Flags.m_General & CompositionFlags.General.Roundabout) != 0;
 						flag3 |= (netCompositionData.m_Flags.m_General & CompositionFlags.General.LevelCrossing) != 0;
 						flag4 |= (netCompositionData.m_Flags.m_General & CompositionFlags.General.FixedNodeSize) != 0;
 						bool flag6 = false;
 						if ((netGeometryData2.m_Flags & GeometryFlags.SmoothElevation) == 0)
 						{
-							NetCompositionData netCompositionData2 = m_PrefabCompositionData[composition.m_Edge];
+							NetCompositionData netCompositionData2 = MPrefabCompositionData[composition.m_Edge];
 							flag6 = (netCompositionData2.m_Flags.m_General & (CompositionFlags.General.Elevated | CompositionFlags.General.Tunnel)) == 0;
 							flag6 &= (netCompositionData2.m_Flags.m_Left & (CompositionFlags.Side.Raised | CompositionFlags.Side.Lowered)) == 0 || (netCompositionData2.m_Flags.m_Right & (CompositionFlags.Side.Raised | CompositionFlags.Side.Lowered)) == 0;
-							flag6 &= !m_OwnerData.HasComponent(value2.m_Edge);
+							flag6 &= !MOwnerData.HasComponent(value2.m_Edge);
 							if (!flag6)
 							{
 								continue;
 							}
 						}
-						Curve curve = m_CurveDataFromEntity[value2.m_Edge];
+						Curve curve = MCurveDataFromEntity[value2.m_Edge];
 						if (value2.m_End)
 						{
 							curve.m_Bezier = MathUtils.Invert(curve.m_Bezier);
@@ -188,102 +188,102 @@ namespace NodeController.Main.Systems
 		private struct CalculateEdgeGeometryJob : IJobParallelForDefer
 		{
 			[ReadOnly]
-			public NativeArray<Entity> m_Entities;
+			public NativeArray<Entity> MEntities;
 
 			[ReadOnly]
-			public Bounds3 m_TerrainBounds;
+			public Bounds3 MTerrainBounds;
 
 			[ReadOnly]
-			public ComponentLookup<PrefabRef> m_PrefabRefDataFromEntity;
+			public ComponentLookup<PrefabRef> MPrefabRefDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Owner> m_OwnerData;
+			public ComponentLookup<Owner> MOwnerData;
 
 			[ReadOnly]
-			public ComponentLookup<Edge> m_EdgeData;
+			public ComponentLookup<Edge> MEdgeData;
 
 			[ReadOnly]
-			public ComponentLookup<Node> m_NodeDataFromEntity;
+			public ComponentLookup<Node> MNodeDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Curve> m_CurveDataFromEntity;
+			public ComponentLookup<Curve> MCurveDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Elevation> m_ElevationData;
+			public ComponentLookup<Elevation> MElevationData;
 
 			[ReadOnly]
-			public ComponentLookup<Composition> m_CompositionDataFromEntity;
+			public ComponentLookup<Composition> MCompositionDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Game.Net.OutsideConnection> m_OutsideConnectionData;
+			public ComponentLookup<Game.Net.OutsideConnection> MOutsideConnectionData;
 
 			[ReadOnly]
-			public ComponentLookup<NodeGeometry> m_NodeGeometryData;
+			public ComponentLookup<NodeGeometry> MNodeGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<NetGeometryData> m_PrefabGeometryData;
+			public ComponentLookup<NetGeometryData> MPrefabGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<NetCompositionData> m_PrefabCompositionData;
+			public ComponentLookup<NetCompositionData> MPrefabCompositionData;
 
 			[ReadOnly]
-			public ComponentLookup<PlaceableNetData> m_PlaceableNetData;
+			public ComponentLookup<PlaceableNetData> MPlaceableNetData;
 
 			[ReadOnly]
-			public ComponentLookup<PlaceableObjectData> m_PlaceableObjectData;
+			public ComponentLookup<PlaceableObjectData> MPlaceableObjectData;
 
 			[ReadOnly]
-			public ComponentLookup<ObjectGeometryData> m_ObjectGeometryData;
+			public ComponentLookup<ObjectGeometryData> MObjectGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<NetLaneData> m_NetLaneData;
+			public ComponentLookup<NetLaneData> MNetLaneData;
 
 			[ReadOnly]
-			public ComponentLookup<Temp> m_TempData;
+			public ComponentLookup<Temp> MTempData;
 
 			[ReadOnly]
-			public ComponentLookup<Hidden> m_HiddenData;
+			public ComponentLookup<Hidden> MHiddenData;
 
 			[ReadOnly]
-			public BufferLookup<ConnectedEdge> m_Edges;
+			public BufferLookup<ConnectedEdge> MEdges;
 
 			[ReadOnly]
-			public BufferLookup<Game.Net.SubNet> m_SubNets;
+			public BufferLookup<Game.Net.SubNet> MSubNets;
 
 			[ReadOnly]
-			public BufferLookup<Game.Objects.SubObject> m_SubObjects;
+			public BufferLookup<Game.Objects.SubObject> MSubObjects;
 
 			[ReadOnly]
-			public BufferLookup<NetCompositionLane> m_PrefabCompositionLanes;
+			public BufferLookup<NetCompositionLane> MPrefabCompositionLanes;
 
 			[ReadOnly]
-			public BufferLookup<NetCompositionCrosswalk> m_PrefabCompositionCrosswalks;
+			public BufferLookup<NetCompositionCrosswalk> MPrefabCompositionCrosswalks;
 
 			[ReadOnly]
-			public BufferLookup<NetCompositionPiece> m_PrefabCompositionPieces;
+			public BufferLookup<NetCompositionPiece> MPrefabCompositionPieces;
 
 			[NativeDisableParallelForRestriction]
-			public ComponentLookup<EdgeGeometry> m_EdgeGeometryData;
-
-			[NativeDisableParallelForRestriction]
-			[WriteOnly]
-			public ComponentLookup<StartNodeGeometry> m_StartNodeGeometryData;
+			public ComponentLookup<EdgeGeometry> MEdgeGeometryData;
 
 			[NativeDisableParallelForRestriction]
 			[WriteOnly]
-			public ComponentLookup<EndNodeGeometry> m_EndNodeGeometryData;
+			public ComponentLookup<StartNodeGeometry> MStartNodeGeometryData;
+
+			[NativeDisableParallelForRestriction]
+			[WriteOnly]
+			public ComponentLookup<EndNodeGeometry> MEndNodeGeometryData;
 
 			public void Execute(int index)
 			{
-				Entity entity = m_Entities[index];
+				Entity entity = MEntities[index];
 				CalculateOffsets(entity, out var startOffsets, out var endOffsets, out var startMiddleRadius, out var endMiddleRadius, out var startLeftTarget, out var startRightTarget, out var endRightTarget, out var endLeftTarget, out var leftStartCurve, out var rightStartCurve, out var leftEndCurve, out var rightEndCurve, out var startTangent, out var endTangent, out var edge, out var curve, out var nodeGeometryStart, out var nodeGeometryEnd, out var edgeCompositionData, out var startCompositionData, out var endCompositionData, out var edgePrefabGeometryData);
 				Entity entity2 = entity;
-				if (m_OwnerData.TryGetComponent(entity, out var componentData) && m_EdgeData.HasComponent(componentData.m_Owner))
+				if (MOwnerData.TryGetComponent(entity, out var componentData) && MEdgeData.HasComponent(componentData.m_Owner))
 				{
 					entity2 = componentData.m_Owner;
 				}
-				PrefabRef prefabRef = m_PrefabRefDataFromEntity[entity2];
-				m_PlaceableNetData.TryGetComponent(prefabRef.m_Prefab, out var componentData2);
+				PrefabRef prefabRef = MPrefabRefDataFromEntity[entity2];
+				MPlaceableNetData.TryGetComponent(prefabRef.m_Prefab, out var componentData2);
 				if ((componentData2.m_PlacementFlags & PlacementFlags.LinkAuxOffsets) != 0)
 				{
 					float startMiddleRadius2;
@@ -315,12 +315,12 @@ namespace NodeController.Main.Systems
 						startOffsets = math.max(startOffsets, startOffsets2);
 						endOffsets = math.max(endOffsets, endOffsets2);
 					}
-					if (m_SubNets.TryGetBuffer(entity2, out var bufferData))
+					if (MSubNets.TryGetBuffer(entity2, out var bufferData))
 					{
 						for (int i = 0; i < bufferData.Length; i++)
 						{
 							Entity subNet = bufferData[i].m_SubNet;
-							if (!(subNet == entity) && m_EdgeData.HasComponent(subNet))
+							if (!(subNet == entity) && MEdgeData.HasComponent(subNet))
 							{
 								CalculateOffsets(subNet, out var startOffsets3, out var endOffsets3, out endMiddleRadius2, out startMiddleRadius2, out endTangent2, out startTangent2, out endLeftTarget2, out endRightTarget2, out rightEndCurve2, out leftEndCurve2, out rightStartCurve2, out leftStartCurve2, out startRightTarget2, out startLeftTarget2, out edge2, out var curve3, out nodeGeometryEnd2, out nodeGeometryStart2, out endCompositionData2, out startCompositionData2, out edgeCompositionData2, out edgePrefabGeometryData2);
 								if (math.dot(curve.m_Bezier.d.xz - curve.m_Bezier.a.xz, curve3.m_Bezier.d.xz - curve3.m_Bezier.a.xz) < 0f)
@@ -426,7 +426,7 @@ namespace NodeController.Main.Systems
 				}
 				if (nodeGeometryStart.m_Bounds.min.x != 0f || nodeGeometryEnd.m_Bounds.min.x != 0f)
 				{
-					EdgeGeometry edgeGeometry = m_EdgeGeometryData[entity];
+					EdgeGeometry edgeGeometry = MEdgeGeometryData[entity];
 					if (nodeGeometryStart.m_Bounds.min.x != 0f)
 					{
 						value.m_Start.m_Left.b.y += edgeGeometry.m_Start.m_Left.a.y - value.m_Start.m_Left.a.y;
@@ -442,31 +442,31 @@ namespace NodeController.Main.Systems
 						value.m_End.m_Right.d.y = edgeGeometry.m_End.m_Right.d.y;
 					}
 				}
-				m_EdgeGeometryData[entity] = value;
-				m_StartNodeGeometryData[entity] = value2;
-				m_EndNodeGeometryData[entity] = value3;
+				MEdgeGeometryData[entity] = value;
+				MStartNodeGeometryData[entity] = value2;
+				MEndNodeGeometryData[entity] = value3;
 			}
 
 			public void CalculateOffsets(Entity entity, out float2 startOffsets, out float2 endOffsets, out float startMiddleRadius, out float endMiddleRadius, out float3 startLeftTarget, out float3 startRightTarget, out float3 endRightTarget, out float3 endLeftTarget, out Bezier4x3 leftStartCurve, out Bezier4x3 rightStartCurve, out Bezier4x3 leftEndCurve, out Bezier4x3 rightEndCurve, out float3 startTangent, out float3 endTangent, out Edge edge, out Curve curve, out NodeGeometry nodeGeometryStart, out NodeGeometry nodeGeometryEnd, out NetCompositionData edgeCompositionData, out NetCompositionData startCompositionData, out NetCompositionData endCompositionData, out NetGeometryData edgePrefabGeometryData)
 			{
-				edge = m_EdgeData[entity];
-				curve = m_CurveDataFromEntity[entity];
-				Composition composition = m_CompositionDataFromEntity[entity];
-				PrefabRef prefabRef = m_PrefabRefDataFromEntity[entity];
-				PrefabRef prefabRef2 = m_PrefabRefDataFromEntity[edge.m_Start];
-				PrefabRef prefabRef3 = m_PrefabRefDataFromEntity[edge.m_End];
-				edgePrefabGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
-				NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef2.m_Prefab];
-				NetGeometryData netGeometryData2 = m_PrefabGeometryData[prefabRef3.m_Prefab];
-				edgeCompositionData = m_PrefabCompositionData[composition.m_Edge];
-				startCompositionData = m_PrefabCompositionData[composition.m_StartNode];
-				endCompositionData = m_PrefabCompositionData[composition.m_EndNode];
-				DynamicBuffer<NetCompositionLane> nodeCompositionLanes = m_PrefabCompositionLanes[composition.m_Edge];
-				DynamicBuffer<NetCompositionCrosswalk> nodeCompositionCrosswalks = m_PrefabCompositionCrosswalks[composition.m_StartNode];
-				DynamicBuffer<NetCompositionCrosswalk> nodeCompositionCrosswalks2 = m_PrefabCompositionCrosswalks[composition.m_EndNode];
-				if (m_OwnerData.TryGetComponent(entity, out var componentData) && m_CompositionDataFromEntity.TryGetComponent(componentData.m_Owner, out var componentData2))
+				edge = MEdgeData[entity];
+				curve = MCurveDataFromEntity[entity];
+				Composition composition = MCompositionDataFromEntity[entity];
+				PrefabRef prefabRef = MPrefabRefDataFromEntity[entity];
+				PrefabRef prefabRef2 = MPrefabRefDataFromEntity[edge.m_Start];
+				PrefabRef prefabRef3 = MPrefabRefDataFromEntity[edge.m_End];
+				edgePrefabGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
+				NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef2.m_Prefab];
+				NetGeometryData netGeometryData2 = MPrefabGeometryData[prefabRef3.m_Prefab];
+				edgeCompositionData = MPrefabCompositionData[composition.m_Edge];
+				startCompositionData = MPrefabCompositionData[composition.m_StartNode];
+				endCompositionData = MPrefabCompositionData[composition.m_EndNode];
+				DynamicBuffer<NetCompositionLane> nodeCompositionLanes = MPrefabCompositionLanes[composition.m_Edge];
+				DynamicBuffer<NetCompositionCrosswalk> nodeCompositionCrosswalks = MPrefabCompositionCrosswalks[composition.m_StartNode];
+				DynamicBuffer<NetCompositionCrosswalk> nodeCompositionCrosswalks2 = MPrefabCompositionCrosswalks[composition.m_EndNode];
+				if (MOwnerData.TryGetComponent(entity, out var componentData) && MCompositionDataFromEntity.TryGetComponent(componentData.m_Owner, out var componentData2))
 				{
-					edgeCompositionData.m_NodeOffset = math.max(y: m_PrefabCompositionData[componentData2.m_Edge].m_NodeOffset, x: edgeCompositionData.m_NodeOffset);
+					edgeCompositionData.m_NodeOffset = math.max(y: MPrefabCompositionData[componentData2.m_Edge].m_NodeOffset, x: edgeCompositionData.m_NodeOffset);
 				}
 				float roundaboutSize = 0f;
 				float roundaboutSize2 = 0f;
@@ -477,11 +477,11 @@ namespace NodeController.Main.Systems
 				CutCurve(edge, ref curve, flag, flag2);
 				float t = NetUtils.FindMiddleTangentPos(curve.m_Bezier.xz, new float2(0f, 1f));
 				MathUtils.Divide(curve.m_Bezier, out var output, out var output2, t);
-				nodeGeometryStart = m_NodeGeometryData[edge.m_Start];
-				nodeGeometryEnd = m_NodeGeometryData[edge.m_End];
+				nodeGeometryStart = MNodeGeometryData[edge.m_Start];
+				nodeGeometryEnd = MNodeGeometryData[edge.m_End];
 				if ((startCompositionData.m_Flags.m_General & CompositionFlags.General.Roundabout) != 0)
 				{
-					DynamicBuffer<NetCompositionPiece> pieces = m_PrefabCompositionPieces[composition.m_Edge];
+					DynamicBuffer<NetCompositionPiece> pieces = MPrefabCompositionPieces[composition.m_Edge];
 					roundaboutSize = NetCompositionHelpers.CalculateRoundaboutSize(startCompositionData, pieces).x;
 					startMiddleRadius = CalculateMiddleRadius(edge.m_Start, edgePrefabGeometryData);
 				}
@@ -500,7 +500,7 @@ namespace NodeController.Main.Systems
 				}
 				if ((endCompositionData.m_Flags.m_General & CompositionFlags.General.Roundabout) != 0)
 				{
-					DynamicBuffer<NetCompositionPiece> pieces2 = m_PrefabCompositionPieces[composition.m_Edge];
+					DynamicBuffer<NetCompositionPiece> pieces2 = MPrefabCompositionPieces[composition.m_Edge];
 					roundaboutSize2 = NetCompositionHelpers.CalculateRoundaboutSize(endCompositionData, pieces2).y;
 					endMiddleRadius = CalculateMiddleRadius(edge.m_End, edgePrefabGeometryData);
 				}
@@ -549,26 +549,26 @@ namespace NodeController.Main.Systems
 				endOffsets = CalculateCornerOffset(entity, edge.m_End, slopeSteepness, useEdgeWidth2, curve, MathUtils.Invert(rightEndCurve), MathUtils.Invert(leftEndCurve), MathUtils.Invert(rightStartCurve), MathUtils.Invert(leftStartCurve), prefabRef, edgePrefabGeometryData, edgeCompositionData, endCompositionData, nodeCompositionLanes, nodeCompositionCrosswalks2, endMiddleRadius, roundaboutSize2, nodeGeometryEnd.m_Offset, isEnd: true, out endRightTarget, out endLeftTarget).yx;
 				if (math.any(math.abs(float2 - @float) > 0.001f) || math.any(math.abs(float3 - @float) > 0.001f))
 				{
-					Bezier4x3 bezier4x = NetUtils.OffsetCurveLeftSmooth(output, float2.x);
-					Bezier4x3 bezier4x2 = NetUtils.OffsetCurveLeftSmooth(output, float2.y);
-					Bezier4x3 bezier4x3 = NetUtils.OffsetCurveLeftSmooth(output2, float3.x);
-					Bezier4x3 bezier4x4 = NetUtils.OffsetCurveLeftSmooth(output2, float3.y);
-					startOffsets = math.max(startOffsets, CalculateCornerOffset(entity, edge.m_Start, y, useEdgeWidth, curve, bezier4x, bezier4x2, bezier4x3, bezier4x4, prefabRef, edgePrefabGeometryData, edgeCompositionData, startCompositionData, nodeCompositionLanes, nodeCompositionCrosswalks, 0f, 0f, nodeGeometryStart.m_Offset, isEnd: false, out var leftTarget, out var rightTarget));
-					endOffsets = math.max(endOffsets, CalculateCornerOffset(entity, edge.m_End, slopeSteepness, useEdgeWidth2, curve, MathUtils.Invert(bezier4x4), MathUtils.Invert(bezier4x3), MathUtils.Invert(bezier4x2), MathUtils.Invert(bezier4x), prefabRef, edgePrefabGeometryData, edgeCompositionData, endCompositionData, nodeCompositionLanes, nodeCompositionCrosswalks2, 0f, 0f, nodeGeometryEnd.m_Offset, isEnd: true, out rightTarget, out leftTarget).yx);
+					Bezier4x3 bezier4X = NetUtils.OffsetCurveLeftSmooth(output, float2.x);
+					Bezier4x3 bezier4X2 = NetUtils.OffsetCurveLeftSmooth(output, float2.y);
+					Bezier4x3 bezier4X3 = NetUtils.OffsetCurveLeftSmooth(output2, float3.x);
+					Bezier4x3 bezier4X4 = NetUtils.OffsetCurveLeftSmooth(output2, float3.y);
+					startOffsets = math.max(startOffsets, CalculateCornerOffset(entity, edge.m_Start, y, useEdgeWidth, curve, bezier4X, bezier4X2, bezier4X3, bezier4X4, prefabRef, edgePrefabGeometryData, edgeCompositionData, startCompositionData, nodeCompositionLanes, nodeCompositionCrosswalks, 0f, 0f, nodeGeometryStart.m_Offset, isEnd: false, out var leftTarget, out var rightTarget));
+					endOffsets = math.max(endOffsets, CalculateCornerOffset(entity, edge.m_End, slopeSteepness, useEdgeWidth2, curve, MathUtils.Invert(bezier4X4), MathUtils.Invert(bezier4X3), MathUtils.Invert(bezier4X2), MathUtils.Invert(bezier4X), prefabRef, edgePrefabGeometryData, edgeCompositionData, endCompositionData, nodeCompositionLanes, nodeCompositionCrosswalks2, 0f, 0f, nodeGeometryEnd.m_Offset, isEnd: true, out rightTarget, out leftTarget).yx);
 				}
 			}
 
 			private float2 CalculateFixedOffsets(Entity edge, Entity node, bool isStart, NetGeometryData prefabGeometryData, float3 startTangent, Bezier4x3 leftStartCurve, Bezier4x3 rightStartCurve, Bezier4x3 leftEndCurve, Bezier4x3 rightEndCurve, out float3 leftSnapPos, out float3 rightSnapPos)
 			{
 				float num = GetFixedNodeOffset(node, prefabGeometryData);
-				if (m_OwnerData.TryGetComponent(edge, out var componentData) && m_EdgeData.TryGetComponent(componentData.m_Owner, out var componentData2))
+				if (MOwnerData.TryGetComponent(edge, out var componentData) && MEdgeData.TryGetComponent(componentData.m_Owner, out var componentData2))
 				{
 					num = math.max(num, GetFixedNodeOffset(isStart ? componentData2.m_Start : componentData2.m_End, prefabGeometryData));
 				}
 				startTangent *= num;
 				leftSnapPos = leftStartCurve.a;
 				rightSnapPos = rightStartCurve.a;
-				if (m_NodeDataFromEntity.TryGetComponent(node, out var componentData3))
+				if (MNodeDataFromEntity.TryGetComponent(node, out var componentData3))
 				{
 					float3 @float = (leftSnapPos + rightSnapPos) * 0.5f;
 					leftSnapPos += componentData3.m_Position - @float;
@@ -603,11 +603,11 @@ namespace NodeController.Main.Systems
 				float4 float2 = (leftEndCurve.y.abcd + rightEndCurve.y.abcd) * 0.5f;
 				float2 float3 = 0f;
 				float2 float4 = new float2(@float.x, float2.w);
-				if (m_ElevationData.TryGetComponent(edge.m_Start, out var componentData))
+				if (MElevationData.TryGetComponent(edge.m_Start, out var componentData))
 				{
 					float3.x = math.csum(componentData.m_Elevation) * 0.5f;
 				}
-				if (m_ElevationData.TryGetComponent(edge.m_End, out var componentData2))
+				if (MElevationData.TryGetComponent(edge.m_End, out var componentData2))
 				{
 					float3.y = math.csum(componentData2.m_Elevation) * 0.5f;
 				}
@@ -641,8 +641,8 @@ namespace NodeController.Main.Systems
 
 			private void CutCurve(Edge edge, ref Curve curve, bool useStartNodeHeight, bool useEndNodeHeight)
 			{
-				Node node = m_NodeDataFromEntity[edge.m_Start];
-				Node node2 = m_NodeDataFromEntity[edge.m_End];
+				Node node = MNodeDataFromEntity[edge.m_Start];
+				Node node2 = MNodeDataFromEntity[edge.m_End];
 				MathUtils.Distance(curve.m_Bezier.xz, node.m_Position.xz, out var t);
 				MathUtils.Distance(curve.m_Bezier.xz, node2.m_Position.xz, out var t2);
 				if (t < 0.001f)
@@ -678,12 +678,12 @@ namespace NodeController.Main.Systems
 			private float CalculateMiddleRadius(Entity node, NetGeometryData netGeometryData)
 			{
 				float num = 0f;
-				if (m_SubObjects.TryGetBuffer(node, out var bufferData))
+				if (MSubObjects.TryGetBuffer(node, out var bufferData))
 				{
 					for (int i = 0; i < bufferData.Length; i++)
 					{
-						PrefabRef prefabRef = m_PrefabRefDataFromEntity[bufferData[i].m_SubObject];
-						if (m_PlaceableObjectData.TryGetComponent(prefabRef.m_Prefab, out var componentData) && m_ObjectGeometryData.TryGetComponent(prefabRef.m_Prefab, out var componentData2) && (componentData.m_Flags & Game.Objects.PlacementFlags.RoadNode) != 0)
+						PrefabRef prefabRef = MPrefabRefDataFromEntity[bufferData[i].m_SubObject];
+						if (MPlaceableObjectData.TryGetComponent(prefabRef.m_Prefab, out var componentData) && MObjectGeometryData.TryGetComponent(prefabRef.m_Prefab, out var componentData2) && (componentData.m_Flags & Game.Objects.PlacementFlags.RoadNode) != 0)
 						{
 							float num2 = math.cmax(componentData2.m_Size.xz) * 0.5f;
 							if ((componentData2.m_Flags & Game.Objects.GeometryFlags.Standing) != 0)
@@ -700,12 +700,12 @@ namespace NodeController.Main.Systems
 			private float GetFixedNodeOffset(Entity node, NetGeometryData netGeometryData)
 			{
 				float num = 0f;
-				if (m_SubObjects.TryGetBuffer(node, out var bufferData))
+				if (MSubObjects.TryGetBuffer(node, out var bufferData))
 				{
 					for (int i = 0; i < bufferData.Length; i++)
 					{
-						PrefabRef prefabRef = m_PrefabRefDataFromEntity[bufferData[i].m_SubObject];
-						if (m_PlaceableObjectData.TryGetComponent(prefabRef.m_Prefab, out var componentData) && (componentData.m_Flags & Game.Objects.PlacementFlags.RoadNode) != 0)
+						PrefabRef prefabRef = MPrefabRefDataFromEntity[bufferData[i].m_SubObject];
+						if (MPlaceableObjectData.TryGetComponent(prefabRef.m_Prefab, out var componentData) && (componentData.m_Flags & Game.Objects.PlacementFlags.RoadNode) != 0)
 						{
 							num = math.max(num, componentData.m_PlacementOffset.z);
 						}
@@ -839,7 +839,7 @@ namespace NodeController.Main.Systems
 				float num2 = math.max(edgeCompositionData.m_NodeOffset, nodeCompositionData.m_NodeOffset);
 				float num3 = num2 + math.abs(slopeSteepness) * nodeCompositionData.m_Width * 0.25f;
 				bool flag2 = true;
-				EdgeIterator edgeIterator = new EdgeIterator(edge, node, m_Edges, m_EdgeData, m_TempData, m_HiddenData);
+				EdgeIterator edgeIterator = new EdgeIterator(edge, node, MEdges, MEdgeData, MTempData, MHiddenData);
 				EdgeIteratorValue value4;
 				float2 float7 = default(float2);
 				Bezier4x2 nodeCurve = default(Bezier4x2);
@@ -849,33 +849,33 @@ namespace NodeController.Main.Systems
 					{
 						continue;
 					}
-					PrefabRef prefabRef2 = m_PrefabRefDataFromEntity[value4.m_Edge];
-					NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef2.m_Prefab];
+					PrefabRef prefabRef2 = MPrefabRefDataFromEntity[value4.m_Edge];
+					NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef2.m_Prefab];
 					if ((netGeometryData.m_IntersectLayers & prefabGeometryData.m_IntersectLayers) == 0)
 					{
 						continue;
 					}
-					Edge edge2 = m_EdgeData[value4.m_Edge];
-					Curve curve = m_CurveDataFromEntity[value4.m_Edge];
-					Composition composition = m_CompositionDataFromEntity[value4.m_Edge];
-					NetCompositionData edgeCompositionData2 = m_PrefabCompositionData[composition.m_Edge];
-					DynamicBuffer<NetCompositionLane> prefabCompositionLanes = m_PrefabCompositionLanes[composition.m_Edge];
+					Edge edge2 = MEdgeData[value4.m_Edge];
+					Curve curve = MCurveDataFromEntity[value4.m_Edge];
+					Composition composition = MCompositionDataFromEntity[value4.m_Edge];
+					NetCompositionData edgeCompositionData2 = MPrefabCompositionData[composition.m_Edge];
+					DynamicBuffer<NetCompositionLane> prefabCompositionLanes = MPrefabCompositionLanes[composition.m_Edge];
 					NetCompositionData netCompositionData;
 					DynamicBuffer<NetCompositionCrosswalk> prefabCompositionCrosswalks;
 					if (value4.m_End)
 					{
-						netCompositionData = m_PrefabCompositionData[composition.m_EndNode];
-						prefabCompositionCrosswalks = m_PrefabCompositionCrosswalks[composition.m_EndNode];
+						netCompositionData = MPrefabCompositionData[composition.m_EndNode];
+						prefabCompositionCrosswalks = MPrefabCompositionCrosswalks[composition.m_EndNode];
 						edgeCompositionData2.m_MiddleOffset = 0f - edgeCompositionData2.m_MiddleOffset;
 					}
 					else
 					{
-						netCompositionData = m_PrefabCompositionData[composition.m_StartNode];
-						prefabCompositionCrosswalks = m_PrefabCompositionCrosswalks[composition.m_StartNode];
+						netCompositionData = MPrefabCompositionData[composition.m_StartNode];
+						prefabCompositionCrosswalks = MPrefabCompositionCrosswalks[composition.m_StartNode];
 					}
-					if (m_OwnerData.TryGetComponent(value4.m_Edge, out var componentData) && m_CompositionDataFromEntity.TryGetComponent(componentData.m_Owner, out var componentData2))
+					if (MOwnerData.TryGetComponent(value4.m_Edge, out var componentData) && MCompositionDataFromEntity.TryGetComponent(componentData.m_Owner, out var componentData2))
 					{
-						NetCompositionData netCompositionData2 = m_PrefabCompositionData[componentData2.m_Edge];
+						NetCompositionData netCompositionData2 = MPrefabCompositionData[componentData2.m_Edge];
 						edgeCompositionData2.m_WidthOffset = math.max(edgeCompositionData2.m_WidthOffset, netCompositionData2.m_WidthOffset);
 						netCompositionData.m_WidthOffset = math.max(netCompositionData.m_WidthOffset, netCompositionData2.m_WidthOffset);
 					}
@@ -885,9 +885,9 @@ namespace NodeController.Main.Systems
 					if (value4.m_End)
 					{
 						curve.m_Bezier = MathUtils.Invert(curve.m_Bezier);
-						Bezier4x3 bezier4x = MathUtils.Invert(output);
+						Bezier4x3 bezier4X = MathUtils.Invert(output);
 						output = MathUtils.Invert(output2);
-						output2 = bezier4x;
+						output2 = bezier4X;
 					}
 					curve.m_Bezier.a.y = curveData.m_Bezier.a.y;
 					output.a.y = curveData.m_Bezier.a.y;
@@ -898,7 +898,7 @@ namespace NodeController.Main.Systems
 						num = math.max(num, netGeometryData.m_MinNodeOffset);
 						if (middleRadius > 0f)
 						{
-							DynamicBuffer<NetCompositionPiece> pieces = m_PrefabCompositionPieces[composition.m_Edge];
+							DynamicBuffer<NetCompositionPiece> pieces = MPrefabCompositionPieces[composition.m_Edge];
 							float2 float6 = NetCompositionHelpers.CalculateRoundaboutSize(netCompositionData, pieces);
 							roundaboutSize = math.max(roundaboutSize, math.select(float6.x, float6.y, value4.m_End));
 						}
@@ -994,9 +994,9 @@ namespace NodeController.Main.Systems
 						}
 					}
 					Bezier4x3 curve2 = NetUtils.OffsetCurveLeftSmooth(output, float14.x);
-					Bezier4x3 bezier4x2 = NetUtils.OffsetCurveLeftSmooth(output2, float14.x);
+					Bezier4x3 bezier4X2 = NetUtils.OffsetCurveLeftSmooth(output2, float14.x);
 					Bezier4x3 curve3 = NetUtils.OffsetCurveLeftSmooth(output, float14.y);
-					Bezier4x3 bezier4x3 = NetUtils.OffsetCurveLeftSmooth(output2, float14.y);
+					Bezier4x3 bezier4X3 = NetUtils.OffsetCurveLeftSmooth(output2, float14.y);
 					float2 value6 = MathUtils.StartTangent(curve2).xz;
 					float2 value7 = MathUtils.StartTangent(curve3).xz;
 					MathUtils.TryNormalize(ref value6);
@@ -1009,15 +1009,15 @@ namespace NodeController.Main.Systems
 						nodeCurve.b = curve2.a.xz - value6 * (float16.x * 1.33333337f);
 						nodeCurve.c = curve3.a.xz - value7 * (float16.y * 1.33333337f);
 						nodeCurve.d = curve3.a.xz;
-						float2 float17 = Intersect(leftStartCurve.xz, leftEndCurve.xz, nodeCurve, curve3.xz, bezier4x3.xz);
-						float2 float18 = Intersect(rightStartCurve.xz, rightEndCurve.xz, nodeCurve, curve2.xz, bezier4x2.xz);
+						float2 float17 = Intersect(leftStartCurve.xz, leftEndCurve.xz, nodeCurve, curve3.xz, bezier4X3.xz);
+						float2 float18 = Intersect(rightStartCurve.xz, rightEndCurve.xz, nodeCurve, curve2.xz, bezier4X2.xz);
 						if (float17.x > 0f)
 						{
 							if (float17.x > @float.x)
 							{
 								@float.x = float17.x;
 							}
-							value7 = Tangent(curve3.xz, bezier4x3.xz, float17.y);
+							value7 = Tangent(curve3.xz, bezier4X3.xz, float17.y);
 							MathUtils.TryNormalize(ref value7);
 						}
 						if (float18.x > 0f)
@@ -1026,7 +1026,7 @@ namespace NodeController.Main.Systems
 							{
 								@float.y = float18.x;
 							}
-							value6 = Tangent(curve2.xz, bezier4x2.xz, float18.y);
+							value6 = Tangent(curve2.xz, bezier4X2.xz, float18.y);
 							MathUtils.TryNormalize(ref value6);
 						}
 					}
@@ -1077,7 +1077,7 @@ namespace NodeController.Main.Systems
 					if (middleRadius > 0f)
 					{
 						float num8 = middleRadius + roundaboutSize;
-						float3 position = m_NodeDataFromEntity[node].m_Position;
+						float3 position = MNodeDataFromEntity[node].m_Position;
 						float2 float19 = default(float2);
 						float19.x = math.dot(position.xz - leftStartCurve.a.xz, value);
 						float19.y = math.dot(position.xz - rightStartCurve.a.xz, value2);
@@ -1128,7 +1128,7 @@ namespace NodeController.Main.Systems
 					leftTarget = default(float3);
 					rightTarget = default(float3);
 				}
-				if (m_OutsideConnectionData.HasComponent(node))
+				if (MOutsideConnectionData.HasComponent(node))
 				{
 					float2 float20 = default(float2);
 					float20.x = IntersectBounds(leftStartCurve, leftEndCurve);
@@ -1148,11 +1148,11 @@ namespace NodeController.Main.Systems
 			{
 				Entity result = Entity.Null;
 				Owner componentData;
-				while (m_OwnerData.TryGetComponent(entity, out componentData))
+				while (MOwnerData.TryGetComponent(entity, out componentData))
 				{
 					entity = componentData.m_Owner;
 					result = entity;
-					if (m_TempData.TryGetComponent(entity, out var componentData2) && componentData2.m_Original != Entity.Null)
+					if (MTempData.TryGetComponent(entity, out var componentData2) && componentData2.m_Original != Entity.Null)
 					{
 						entity = componentData2.m_Original;
 						result = entity;
@@ -1164,35 +1164,35 @@ namespace NodeController.Main.Systems
 			private float IntersectBounds(Bezier4x3 startCurve, Bezier4x3 endCurve)
 			{
 				float num = 0f;
-				if (MathUtils.Intersect(startCurve.x, m_TerrainBounds.min.x, out var t, 4))
+				if (MathUtils.Intersect(startCurve.x, MTerrainBounds.min.x, out var t, 4))
 				{
 					num = math.max(num, t);
 				}
-				if (MathUtils.Intersect(startCurve.x, m_TerrainBounds.max.x, out t, 4))
+				if (MathUtils.Intersect(startCurve.x, MTerrainBounds.max.x, out t, 4))
 				{
 					num = math.max(num, t);
 				}
-				if (MathUtils.Intersect(startCurve.z, m_TerrainBounds.min.z, out t, 4))
+				if (MathUtils.Intersect(startCurve.z, MTerrainBounds.min.z, out t, 4))
 				{
 					num = math.max(num, t);
 				}
-				if (MathUtils.Intersect(startCurve.z, m_TerrainBounds.max.z, out t, 4))
+				if (MathUtils.Intersect(startCurve.z, MTerrainBounds.max.z, out t, 4))
 				{
 					num = math.max(num, t);
 				}
-				if (MathUtils.Intersect(endCurve.x, m_TerrainBounds.min.x, out t, 4))
+				if (MathUtils.Intersect(endCurve.x, MTerrainBounds.min.x, out t, 4))
 				{
 					num = math.max(num, 1f + t);
 				}
-				if (MathUtils.Intersect(endCurve.x, m_TerrainBounds.max.x, out t, 4))
+				if (MathUtils.Intersect(endCurve.x, MTerrainBounds.max.x, out t, 4))
 				{
 					num = math.max(num, 1f + t);
 				}
-				if (MathUtils.Intersect(endCurve.z, m_TerrainBounds.min.z, out t, 4))
+				if (MathUtils.Intersect(endCurve.z, MTerrainBounds.min.z, out t, 4))
 				{
 					num = math.max(num, 1f + t);
 				}
-				if (MathUtils.Intersect(endCurve.z, m_TerrainBounds.max.z, out t, 4))
+				if (MathUtils.Intersect(endCurve.z, MTerrainBounds.max.z, out t, 4))
 				{
 					num = math.max(num, 1f + t);
 				}
@@ -1346,7 +1346,7 @@ namespace NodeController.Main.Systems
 					{
 						if ((netCompositionLane.m_Flags & LaneFlags.Master) != 0)
 						{
-							if (m_NetLaneData.TryGetComponent(netCompositionLane.m_Lane, out var componentData))
+							if (MNetLaneData.TryGetComponent(netCompositionLane.m_Lane, out var componentData))
 							{
 								if ((netCompositionLane.m_Flags & LaneFlags.Twoway) != 0)
 								{
@@ -1431,37 +1431,37 @@ namespace NodeController.Main.Systems
 
 		private struct EdgeData
 		{
-			public float3 m_Left;
+			public float3 MLeft;
 
-			public float3 m_Right;
+			public float3 MRight;
 
-			public Layer m_Layers;
+			public Layer MLayers;
 
-			public Entity m_Entity;
+			public Entity MEntity;
 
-			public float2 m_Changes;
+			public float2 MChanges;
 
-			public float m_MaxSlope;
+			public float MMaxSlope;
 
-			public bool m_IsEnd;
+			public bool MIsEnd;
 
-			public bool m_IsTemp;
+			public bool MIsTemp;
 		}
 
 		[BurstCompile]
 		private struct AllocateBuffersJob : IJob
 		{
 			[ReadOnly]
-			public NativeList<Entity> m_Entities;
+			public NativeList<Entity> MEntities;
 
-			public NativeList<IntersectionData> m_IntersectionData;
+			public NativeList<IntersectionData> MIntersectionData;
 
-			public NativeParallelHashMap<int2, float4> m_EdgeHeightMap;
+			public NativeParallelHashMap<int2, float4> MEdgeHeightMap;
 
 			public void Execute()
 			{
-				m_IntersectionData.ResizeUninitialized(m_Entities.Length);
-				m_EdgeHeightMap.Capacity = m_Entities.Length * 2;
+				MIntersectionData.ResizeUninitialized(MEntities.Length);
+				MEdgeHeightMap.Capacity = MEntities.Length * 2;
 			}
 		}
 
@@ -1469,43 +1469,43 @@ namespace NodeController.Main.Systems
 		private struct FlattenNodeGeometryJob : IJobChunk
 		{
 			[ReadOnly]
-			public EntityTypeHandle m_EntityType;
+			public EntityTypeHandle MEntityType;
 
 			[ReadOnly]
-			public ComponentTypeHandle<NodeGeometry> m_NodeGeometryType;
+			public ComponentTypeHandle<NodeGeometry> MNodeGeometryType;
 
 			[ReadOnly]
-			public ComponentTypeHandle<Temp> m_TempType;
+			public ComponentTypeHandle<Temp> MTempType;
 
 			[ReadOnly]
-			public ComponentLookup<Edge> m_EdgeDataFromEntity;
+			public ComponentLookup<Edge> MEdgeDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<EdgeGeometry> m_EdgeGeometryData;
+			public ComponentLookup<EdgeGeometry> MEdgeGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<Temp> m_TempData;
+			public ComponentLookup<Temp> MTempData;
 
 			[ReadOnly]
-			public ComponentLookup<Hidden> m_HiddenData;
+			public ComponentLookup<Hidden> MHiddenData;
 
 			[ReadOnly]
-			public ComponentLookup<PrefabRef> m_PrefabRefDataFromEntity;
+			public ComponentLookup<PrefabRef> MPrefabRefDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<NetGeometryData> m_PrefabGeometryData;
+			public ComponentLookup<NetGeometryData> MPrefabGeometryData;
 
 			[ReadOnly]
-			public BufferLookup<ConnectedEdge> m_Edges;
+			public BufferLookup<ConnectedEdge> MEdges;
 
-			public NativeParallelHashMap<int2, float4>.ParallelWriter m_EdgeHeightMap;
+			public NativeParallelHashMap<int2, float4>.ParallelWriter MEdgeHeightMap;
 
 			public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
 			{
-				NativeArray<Entity> nativeArray = chunk.GetNativeArray(m_EntityType);
-				NativeArray<NodeGeometry> nativeArray2 = chunk.GetNativeArray(ref m_NodeGeometryType);
+				NativeArray<Entity> nativeArray = chunk.GetNativeArray(MEntityType);
+				NativeArray<NodeGeometry> nativeArray2 = chunk.GetNativeArray(ref MNodeGeometryType);
 				NativeList<EdgeData> nativeList = new NativeList<EdgeData>(10, Allocator.Temp);
-				bool flag = chunk.Has(ref m_TempType);
+				bool flag = chunk.Has(ref MTempType);
 				float2 float7 = default(float2);
 				for (int i = 0; i < nativeArray2.Length; i++)
 				{
@@ -1516,26 +1516,26 @@ namespace NodeController.Main.Systems
 						continue;
 					}
 					bool flag2 = true;
-					EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, m_Edges, m_EdgeDataFromEntity, m_TempData, m_HiddenData);
+					EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, MEdges, MEdgeDataFromEntity, MTempData, MHiddenData);
 					EdgeIteratorValue value;
 					while (edgeIterator.GetNext(out value))
 					{
-						PrefabRef prefabRef = m_PrefabRefDataFromEntity[value.m_Edge];
-						NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
+						PrefabRef prefabRef = MPrefabRefDataFromEntity[value.m_Edge];
+						NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
 						if (netGeometryData.m_MergeLayers != 0)
 						{
-							EdgeGeometry edgeGeometry = m_EdgeGeometryData[value.m_Edge];
-							bool flag3 = m_TempData.HasComponent(value.m_Edge);
+							EdgeGeometry edgeGeometry = MEdgeGeometryData[value.m_Edge];
+							bool flag3 = MTempData.HasComponent(value.m_Edge);
 							flag2 = flag2 && flag3;
 							EdgeData value2 = new EdgeData
 							{
-								m_Left = (value.m_End ? edgeGeometry.m_End.m_Left.d : edgeGeometry.m_Start.m_Right.a),
-								m_Right = (value.m_End ? edgeGeometry.m_End.m_Right.d : edgeGeometry.m_Start.m_Left.a),
-								m_Layers = netGeometryData.m_MergeLayers,
-								m_Entity = value.m_Edge,
-								m_MaxSlope = netGeometryData.m_MaxSlopeSteepness,
-								m_IsEnd = value.m_End,
-								m_IsTemp = flag3
+								MLeft = (value.m_End ? edgeGeometry.m_End.m_Left.d : edgeGeometry.m_Start.m_Right.a),
+								MRight = (value.m_End ? edgeGeometry.m_End.m_Right.d : edgeGeometry.m_Start.m_Left.a),
+								MLayers = netGeometryData.m_MergeLayers,
+								MEntity = value.m_Edge,
+								MMaxSlope = netGeometryData.m_MaxSlopeSteepness,
+								MIsEnd = value.m_End,
+								MIsTemp = flag3
 							};
 							nativeList.Add(in value2);
 						}
@@ -1545,17 +1545,17 @@ namespace NodeController.Main.Systems
 						for (int j = 0; j < nativeList.Length; j++)
 						{
 							EdgeData edgeData = nativeList[j];
-							if (!edgeData.m_IsTemp)
+							if (!edgeData.MIsTemp)
 							{
 								continue;
 							}
-							Temp temp = m_TempData[edgeData.m_Entity];
-							if (m_EdgeGeometryData.TryGetComponent(temp.m_Original, out var componentData))
+							Temp temp = MTempData[edgeData.MEntity];
+							if (MEdgeGeometryData.TryGetComponent(temp.m_Original, out var componentData))
 							{
-								EdgeGeometry edgeGeometry2 = m_EdgeGeometryData[edgeData.m_Entity];
-								int2 key = new int2(edgeData.m_Entity.Index, math.select(0, 1, edgeData.m_IsEnd));
+								EdgeGeometry edgeGeometry2 = MEdgeGeometryData[edgeData.MEntity];
+								int2 key = new int2(edgeData.MEntity.Index, math.select(0, 1, edgeData.MIsEnd));
 								float4 item;
-								if (edgeData.m_IsEnd)
+								if (edgeData.MIsEnd)
 								{
 									item = new float4(componentData.m_End.m_Left.d.yy, componentData.m_End.m_Right.d.yy);
 									item.x += edgeGeometry2.m_End.m_Left.c.y - edgeGeometry2.m_End.m_Left.d.y;
@@ -1567,7 +1567,7 @@ namespace NodeController.Main.Systems
 									item.x += edgeGeometry2.m_Start.m_Right.b.y - edgeGeometry2.m_Start.m_Right.a.y;
 									item.z += edgeGeometry2.m_Start.m_Left.b.y - edgeGeometry2.m_Start.m_Left.a.y;
 								}
-								m_EdgeHeightMap.TryAdd(key, item);
+								MEdgeHeightMap.TryAdd(key, item);
 							}
 						}
 					}
@@ -1583,15 +1583,15 @@ namespace NodeController.Main.Systems
 								for (int m = 0; m < l; m++)
 								{
 									ref EdgeData reference2 = ref nativeList.ElementAt(m);
-									if ((reference.m_Layers & reference2.m_Layers) == 0)
+									if ((reference.MLayers & reference2.MLayers) == 0)
 									{
 										continue;
 									}
-									float3 @float = reference2.m_Right - reference.m_Left;
-									float3 float2 = reference2.m_Left - reference.m_Right;
+									float3 @float = reference2.MRight - reference.MLeft;
+									float3 float2 = reference2.MLeft - reference.MRight;
 									float2 float3 = new float2(math.lengthsq(@float.xz), math.lengthsq(float2.xz));
 									float2 float4 = new float2(@float.y, float2.y);
-									float num = reference.m_MaxSlope + reference2.m_MaxSlope;
+									float num = reference.MMaxSlope + reference2.MMaxSlope;
 									if (math.any(float4 * float4 > float3 * (num * num * 1.0001f)))
 									{
 										float3 = math.sqrt(float3);
@@ -1611,26 +1611,26 @@ namespace NodeController.Main.Systems
 										}
 										if (num2 >= 0f)
 										{
-											float7.x = math.max(reference.m_Left.y, reference.m_Right.y);
-											float7.y = math.min(reference2.m_Left.y, reference2.m_Right.y);
+											float7.x = math.max(reference.MLeft.y, reference.MRight.y);
+											float7.y = math.min(reference2.MLeft.y, reference2.MRight.y);
 											float7 = nodeGeometry.m_Position - float7;
 											float7.x = math.max(0f, float7.x);
 											float7.y = math.min(0f, float7.y);
 										}
 										else
 										{
-											float7.x = math.min(reference.m_Left.y, reference.m_Right.y);
-											float7.y = math.max(reference2.m_Left.y, reference2.m_Right.y);
+											float7.x = math.min(reference.MLeft.y, reference.MRight.y);
+											float7.y = math.max(reference2.MLeft.y, reference2.MRight.y);
 											float7 = nodeGeometry.m_Position - float7;
 											float7.x = math.min(0f, float7.x);
 											float7.y = math.max(0f, float7.y);
 										}
-										float7 = math.select(float7, 0f, flag != new bool2(reference.m_IsTemp, reference2.m_IsTemp));
+										float7 = math.select(float7, 0f, flag != new bool2(reference.MIsTemp, reference2.MIsTemp));
 										float6 = float7 * math.min(1f, math.abs(num2) / math.max(0.001f, math.csum(math.abs(float7))));
-										reference.m_Changes.x = math.min(reference.m_Changes.x, float6.x);
-										reference.m_Changes.y = math.max(reference.m_Changes.y, float6.x);
-										reference2.m_Changes.x = math.min(reference2.m_Changes.x, float6.y);
-										reference2.m_Changes.y = math.max(reference2.m_Changes.y, float6.y);
+										reference.MChanges.x = math.min(reference.MChanges.x, float6.x);
+										reference.MChanges.y = math.max(reference.MChanges.y, float6.x);
+										reference2.MChanges.x = math.min(reference2.MChanges.x, float6.y);
+										reference2.MChanges.y = math.max(reference2.MChanges.y, float6.y);
 										flag5 = true;
 									}
 								}
@@ -1642,10 +1642,10 @@ namespace NodeController.Main.Systems
 							for (int n = 0; n < nativeList.Length; n++)
 							{
 								ref EdgeData reference3 = ref nativeList.ElementAt(n);
-								float num3 = math.csum(reference3.m_Changes);
-								reference3.m_Left.y += num3;
-								reference3.m_Right.y += num3;
-								reference3.m_Changes = 0f;
+								float num3 = math.csum(reference3.MChanges);
+								reference3.MLeft.y += num3;
+								reference3.MRight.y += num3;
+								reference3.MChanges = 0f;
 							}
 							flag4 = true;
 						}
@@ -1654,12 +1654,12 @@ namespace NodeController.Main.Systems
 							for (int num4 = 0; num4 < nativeList.Length; num4++)
 							{
 								EdgeData edgeData2 = nativeList[num4];
-								if (flag == edgeData2.m_IsTemp)
+								if (flag == edgeData2.MIsTemp)
 								{
-									EdgeGeometry edgeGeometry3 = m_EdgeGeometryData[edgeData2.m_Entity];
-									int2 key2 = new int2(edgeData2.m_Entity.Index, math.select(0, 1, edgeData2.m_IsEnd));
-									float4 item2 = new float4(edgeData2.m_Left.yy, edgeData2.m_Right.yy);
-									if (edgeData2.m_IsEnd)
+									EdgeGeometry edgeGeometry3 = MEdgeGeometryData[edgeData2.MEntity];
+									int2 key2 = new int2(edgeData2.MEntity.Index, math.select(0, 1, edgeData2.MIsEnd));
+									float4 item2 = new float4(edgeData2.MLeft.yy, edgeData2.MRight.yy);
+									if (edgeData2.MIsEnd)
 									{
 										item2.x += edgeGeometry3.m_End.m_Left.c.y - edgeGeometry3.m_End.m_Left.d.y;
 										item2.z += edgeGeometry3.m_End.m_Right.c.y - edgeGeometry3.m_End.m_Right.d.y;
@@ -1669,7 +1669,7 @@ namespace NodeController.Main.Systems
 										item2.x += edgeGeometry3.m_Start.m_Right.b.y - edgeGeometry3.m_Start.m_Right.a.y;
 										item2.z += edgeGeometry3.m_Start.m_Left.b.y - edgeGeometry3.m_Start.m_Left.a.y;
 									}
-									m_EdgeHeightMap.TryAdd(key2, item2);
+									MEdgeHeightMap.TryAdd(key2, item2);
 								}
 							}
 						}
@@ -1689,48 +1689,48 @@ namespace NodeController.Main.Systems
 		private struct FinishEdgeGeometryJob : IJobParallelForDefer
 		{
 			[ReadOnly]
-			public NativeArray<Entity> m_Entities;
+			public NativeArray<Entity> MEntities;
 
 			[ReadOnly]
-			public TerrainHeightData m_TerrainHeightData;
+			public TerrainHeightData MTerrainHeightData;
 
 			[ReadOnly]
-			public ComponentLookup<PrefabRef> m_PrefabRefDataFromEntity;
+			public ComponentLookup<PrefabRef> MPrefabRefDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Owner> m_OwnerData;
+			public ComponentLookup<Owner> MOwnerData;
 
 			[ReadOnly]
-			public ComponentLookup<Composition> m_CompositionDataFromEntity;
+			public ComponentLookup<Composition> MCompositionDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<NetGeometryData> m_PrefabGeometryData;
+			public ComponentLookup<NetGeometryData> MPrefabGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<NetCompositionData> m_PrefabCompositionData;
+			public ComponentLookup<NetCompositionData> MPrefabCompositionData;
 
 			[NativeDisableParallelForRestriction]
-			public ComponentLookup<EdgeGeometry> m_EdgeGeometryData;
+			public ComponentLookup<EdgeGeometry> MEdgeGeometryData;
 
 			[ReadOnly]
-			public NativeParallelHashMap<int2, float4> m_EdgeHeightMap;
+			public NativeParallelHashMap<int2, float4> MEdgeHeightMap;
 
 			public void Execute(int index)
 			{
-				Entity entity = m_Entities[index];
-				Composition composition = m_CompositionDataFromEntity[entity];
-				PrefabRef prefabRef = m_PrefabRefDataFromEntity[entity];
-				NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
-				NetCompositionData netCompositionData = m_PrefabCompositionData[composition.m_Edge];
-				EdgeGeometry value = m_EdgeGeometryData[entity];
-				if (m_EdgeHeightMap.TryGetValue(new int2(entity.Index, 0), out var item))
+				Entity entity = MEntities[index];
+				Composition composition = MCompositionDataFromEntity[entity];
+				PrefabRef prefabRef = MPrefabRefDataFromEntity[entity];
+				NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
+				NetCompositionData netCompositionData = MPrefabCompositionData[composition.m_Edge];
+				EdgeGeometry value = MEdgeGeometryData[entity];
+				if (MEdgeHeightMap.TryGetValue(new int2(entity.Index, 0), out var item))
 				{
 					value.m_Start.m_Right.b.y = item.x;
 					value.m_Start.m_Right.a.y = item.y;
 					value.m_Start.m_Left.b.y = item.z;
 					value.m_Start.m_Left.a.y = item.w;
 				}
-				if (m_EdgeHeightMap.TryGetValue(new int2(entity.Index, 1), out var item2))
+				if (MEdgeHeightMap.TryGetValue(new int2(entity.Index, 1), out var item2))
 				{
 					value.m_End.m_Left.c.y = item2.x;
 					value.m_End.m_Left.d.y = item2.y;
@@ -1739,7 +1739,7 @@ namespace NodeController.Main.Systems
 				}
 				if ((netGeometryData.m_Flags & GeometryFlags.SmoothSlopes) == 0)
 				{
-					if (!(((netCompositionData.m_Flags.m_General & (CompositionFlags.General.Elevated | CompositionFlags.General.Tunnel)) == 0) & ((netCompositionData.m_Flags.m_Left & (CompositionFlags.Side.Raised | CompositionFlags.Side.Lowered)) == 0 || (netCompositionData.m_Flags.m_Right & (CompositionFlags.Side.Raised | CompositionFlags.Side.Lowered)) == 0) & !m_OwnerData.HasComponent(entity)))
+					if (!(((netCompositionData.m_Flags.m_General & (CompositionFlags.General.Elevated | CompositionFlags.General.Tunnel)) == 0) & ((netCompositionData.m_Flags.m_Left & (CompositionFlags.Side.Raised | CompositionFlags.Side.Lowered)) == 0 || (netCompositionData.m_Flags.m_Right & (CompositionFlags.Side.Raised | CompositionFlags.Side.Lowered)) == 0) & !MOwnerData.HasComponent(entity)))
 					{
 						StraightenMiddleHeights(ref value.m_Start.m_Left, ref value.m_End.m_Left);
 						StraightenMiddleHeights(ref value.m_Start.m_Right, ref value.m_End.m_Right);
@@ -1774,7 +1774,7 @@ namespace NodeController.Main.Systems
 						value.m_Bounds.max.y = math.max(value.m_Bounds.max.y, bounds.max);
 					}
 				}
-				m_EdgeGeometryData[entity] = value;
+				MEdgeGeometryData[entity] = value;
 			}
 
 			private Bounds1 SampleTerrain(Bezier4x3 curve)
@@ -1782,7 +1782,7 @@ namespace NodeController.Main.Systems
 				Bounds1 result = new Bounds1(float.MaxValue, float.MinValue);
 				for (int i = 0; i <= 8; i++)
 				{
-					result |= TerrainUtils.SampleHeight(ref m_TerrainHeightData, MathUtils.Position(curve, (float)i * 0.125f));
+					result |= TerrainUtils.SampleHeight(ref MTerrainHeightData, MathUtils.Position(curve, (float)i * 0.125f));
 				}
 				return result;
 			}
@@ -1831,81 +1831,81 @@ namespace NodeController.Main.Systems
 		private struct CalculateNodeGeometryJob : IJobParallelForDefer
 		{
 			[ReadOnly]
-			public ComponentLookup<PrefabRef> m_PrefabRefDataFromEntity;
+			public ComponentLookup<PrefabRef> MPrefabRefDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Node> m_NodeDataFromEntity;
+			public ComponentLookup<Node> MNodeDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Edge> m_EdgeDataFromEntity;
+			public ComponentLookup<Edge> MEdgeDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Composition> m_CompositionDataFromEntity;
+			public ComponentLookup<Composition> MCompositionDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Game.Net.OutsideConnection> m_OutsideConnectionData;
+			public ComponentLookup<Game.Net.OutsideConnection> MOutsideConnectionData;
 
 			[ReadOnly]
-			public ComponentLookup<EdgeGeometry> m_GeometryDataFromEntity;
+			public ComponentLookup<EdgeGeometry> MGeometryDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<NodeGeometry> m_NodeGeometryData;
+			public ComponentLookup<NodeGeometry> MNodeGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<NetGeometryData> m_PrefabGeometryData;
+			public ComponentLookup<NetGeometryData> MPrefabGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<NetCompositionData> m_PrefabCompositionData;
+			public ComponentLookup<NetCompositionData> MPrefabCompositionData;
 
 			[ReadOnly]
-			public ComponentLookup<PlaceableObjectData> m_PlaceableObjectData;
+			public ComponentLookup<PlaceableObjectData> MPlaceableObjectData;
 
 			[ReadOnly]
-			public ComponentLookup<Temp> m_TempData;
+			public ComponentLookup<Temp> MTempData;
 
 			[ReadOnly]
-			public ComponentLookup<Hidden> m_HiddenData;
+			public ComponentLookup<Hidden> MHiddenData;
 
 			[ReadOnly]
-			public BufferLookup<ConnectedEdge> m_Edges;
+			public BufferLookup<ConnectedEdge> MEdges;
 
 			[ReadOnly]
-			public BufferLookup<Game.Objects.SubObject> m_SubObjects;
+			public BufferLookup<Game.Objects.SubObject> MSubObjects;
 
 			[ReadOnly]
-			public BufferLookup<NetCompositionPiece> m_PrefabCompositionPieces;
+			public BufferLookup<NetCompositionPiece> MPrefabCompositionPieces;
 
 			[NativeDisableParallelForRestriction]
-			public ComponentLookup<StartNodeGeometry> m_StartNodeGeometryData;
+			public ComponentLookup<StartNodeGeometry> MStartNodeGeometryData;
 
 			[NativeDisableParallelForRestriction]
-			public ComponentLookup<EndNodeGeometry> m_EndNodeGeometryData;
+			public ComponentLookup<EndNodeGeometry> MEndNodeGeometryData;
 
 			[ReadOnly]
-			public int m_IterationIndex;
+			public int MIterationIndex;
 
 			[ReadOnly]
-			public NativeArray<Entity> m_Entities;
+			public NativeArray<Entity> MEntities;
 
 			public void Execute(int index)
 			{
-				Entity entity = m_Entities[index];
-				StartNodeGeometry value = m_StartNodeGeometryData[entity];
-				EndNodeGeometry value2 = m_EndNodeGeometryData[entity];
-				if (m_IterationIndex == 1 && value.m_Geometry.m_Left.m_Length.x >= 0f && value.m_Geometry.m_Right.m_Length.x >= 0f && value2.m_Geometry.m_Left.m_Length.x >= 0f && value2.m_Geometry.m_Right.m_Length.x >= 0f)
+				Entity entity = MEntities[index];
+				StartNodeGeometry value = MStartNodeGeometryData[entity];
+				EndNodeGeometry value2 = MEndNodeGeometryData[entity];
+				if (MIterationIndex == 1 && value.m_Geometry.m_Left.m_Length.x >= 0f && value.m_Geometry.m_Right.m_Length.x >= 0f && value2.m_Geometry.m_Left.m_Length.x >= 0f && value2.m_Geometry.m_Right.m_Length.x >= 0f)
 				{
 					return;
 				}
-				Edge edge = m_EdgeDataFromEntity[entity];
-				Composition composition = m_CompositionDataFromEntity[entity];
-				EdgeGeometry edgeGeometry = m_GeometryDataFromEntity[entity];
-				PrefabRef prefabRef = m_PrefabRefDataFromEntity[entity];
-				NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
-				NetCompositionData edgeCompositionData = m_PrefabCompositionData[composition.m_Edge];
-				NetCompositionData netCompositionData = m_PrefabCompositionData[composition.m_StartNode];
-				NetCompositionData netCompositionData2 = m_PrefabCompositionData[composition.m_EndNode];
-				NodeGeometry nodeGeometry = m_NodeGeometryData[edge.m_Start];
-				NodeGeometry nodeGeometry2 = m_NodeGeometryData[edge.m_End];
+				Edge edge = MEdgeDataFromEntity[entity];
+				Composition composition = MCompositionDataFromEntity[entity];
+				EdgeGeometry edgeGeometry = MGeometryDataFromEntity[entity];
+				PrefabRef prefabRef = MPrefabRefDataFromEntity[entity];
+				NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
+				NetCompositionData edgeCompositionData = MPrefabCompositionData[composition.m_Edge];
+				NetCompositionData netCompositionData = MPrefabCompositionData[composition.m_StartNode];
+				NetCompositionData netCompositionData2 = MPrefabCompositionData[composition.m_EndNode];
+				NodeGeometry nodeGeometry = MNodeGeometryData[edge.m_Start];
+				NodeGeometry nodeGeometry2 = MNodeGeometryData[edge.m_End];
 				float3 @float = FindMiddleNodePos(entity, edge.m_Start);
 				@float.y = nodeGeometry.m_Position;
 				float3 float2 = FindMiddleNodePos(entity, edge.m_End);
@@ -1936,7 +1936,7 @@ namespace NodeController.Main.Systems
 				float2 rightDivPos;
 				if (value.m_Geometry.m_MiddleRadius > 0f)
 				{
-					float3 position = m_NodeDataFromEntity[edge.m_Start].m_Position;
+					float3 position = MNodeDataFromEntity[edge.m_Start].m_Position;
 					position.y = nodeGeometry.m_Position;
 					leftRadius = value.m_Geometry.m_MiddleRadius + roundaboutSize;
 					rightRadius = leftRadius;
@@ -1958,7 +1958,7 @@ namespace NodeController.Main.Systems
 					}
 					else if (middleConnect.x)
 					{
-						if (m_IterationIndex == 0)
+						if (MIterationIndex == 0)
 						{
 							value.m_Geometry.m_Left.m_Length = -1f;
 							leftDivPos = -1f;
@@ -1980,7 +1980,7 @@ namespace NodeController.Main.Systems
 					}
 					else if (middleConnect.y)
 					{
-						if (m_IterationIndex == 0)
+						if (MIterationIndex == 0)
 						{
 							value.m_Geometry.m_Right.m_Length = -1f;
 							rightDivPos = -1f;
@@ -2000,7 +2000,7 @@ namespace NodeController.Main.Systems
 				float2 rightDivPos2;
 				if (value2.m_Geometry.m_MiddleRadius > 0f)
 				{
-					float3 position2 = m_NodeDataFromEntity[edge.m_End].m_Position;
+					float3 position2 = MNodeDataFromEntity[edge.m_End].m_Position;
 					position2.y = nodeGeometry2.m_Position;
 					leftRadius2 = value2.m_Geometry.m_MiddleRadius + roundaboutSize2;
 					rightRadius2 = leftRadius2;
@@ -2022,7 +2022,7 @@ namespace NodeController.Main.Systems
 					}
 					else if (middleConnect2.x)
 					{
-						if (m_IterationIndex == 0)
+						if (MIterationIndex == 0)
 						{
 							value2.m_Geometry.m_Left.m_Length = -1f;
 							leftDivPos2 = -1f;
@@ -2044,7 +2044,7 @@ namespace NodeController.Main.Systems
 					}
 					else if (middleConnect2.y)
 					{
-						if (m_IterationIndex == 0)
+						if (MIterationIndex == 0)
 						{
 							value2.m_Geometry.m_Right.m_Length = -1f;
 							rightDivPos2 = -1f;
@@ -2064,41 +2064,41 @@ namespace NodeController.Main.Systems
 				float2 float4 = netCompositionData2.m_Width * 0.5f + new float2(netCompositionData2.m_MiddleOffset, 0f - netCompositionData2.m_MiddleOffset);
 				if (value.m_Geometry.m_MiddleRadius > 0f)
 				{
-					float3 position3 = m_NodeDataFromEntity[edge.m_Start].m_Position;
+					float3 position3 = MNodeDataFromEntity[edge.m_Start].m_Position;
 					position3.y = nodeGeometry.m_Position;
 					value.m_Geometry.m_SyncVertexTargetsLeft = CalculateVertexSyncTarget(ref value.m_Geometry.m_Right, position3, leftRadius, isRight: false, float3.x, distances.x, netCompositionData.m_SyncVertexOffsetsLeft, syncVertexOffsetsLeft, leftDivPos.y);
 					value.m_Geometry.m_SyncVertexTargetsRight = CalculateVertexSyncTarget(ref value.m_Geometry.m_Right, position3, rightRadius, isRight: true, float3.y, distances.y, netCompositionData.m_SyncVertexOffsetsRight, syncVertexOffsetsRight, rightDivPos.x);
 				}
-				else if (!math.any(middleConnect) || m_IterationIndex != 0)
+				else if (!math.any(middleConnect) || MIterationIndex != 0)
 				{
 					value.m_Geometry.m_SyncVertexTargetsLeft = CalculateVertexSyncTarget(ref value.m_Geometry.m_Left, float3.x, distances.x, netCompositionData.m_SyncVertexOffsetsLeft, syncVertexOffsetsLeft, leftDivPos.y, isRight: false);
 					value.m_Geometry.m_SyncVertexTargetsRight = CalculateVertexSyncTarget(ref value.m_Geometry.m_Right, float3.y, distances.y, netCompositionData.m_SyncVertexOffsetsRight, syncVertexOffsetsRight, rightDivPos.x, isRight: true);
 				}
 				if (value2.m_Geometry.m_MiddleRadius > 0f)
 				{
-					float3 position4 = m_NodeDataFromEntity[edge.m_End].m_Position;
+					float3 position4 = MNodeDataFromEntity[edge.m_End].m_Position;
 					position4.y = nodeGeometry2.m_Position;
 					value2.m_Geometry.m_SyncVertexTargetsLeft = CalculateVertexSyncTarget(ref value2.m_Geometry.m_Right, position4, leftRadius2, isRight: false, float4.x, distances2.x, netCompositionData2.m_SyncVertexOffsetsLeft, syncVertexOffsetsLeft2, leftDivPos2.y);
 					value2.m_Geometry.m_SyncVertexTargetsRight = CalculateVertexSyncTarget(ref value2.m_Geometry.m_Right, position4, rightRadius2, isRight: true, float4.y, distances2.y, netCompositionData2.m_SyncVertexOffsetsRight, syncVertexOffsetsRight2, rightDivPos2.x);
 				}
-				else if (!math.any(middleConnect2) || m_IterationIndex != 0)
+				else if (!math.any(middleConnect2) || MIterationIndex != 0)
 				{
 					value2.m_Geometry.m_SyncVertexTargetsLeft = CalculateVertexSyncTarget(ref value2.m_Geometry.m_Left, float4.x, distances2.x, netCompositionData2.m_SyncVertexOffsetsLeft, syncVertexOffsetsLeft2, leftDivPos2.y, isRight: false);
 					value2.m_Geometry.m_SyncVertexTargetsRight = CalculateVertexSyncTarget(ref value2.m_Geometry.m_Right, float4.y, distances2.y, netCompositionData2.m_SyncVertexOffsetsRight, syncVertexOffsetsRight2, rightDivPos2.x, isRight: true);
 				}
-				m_StartNodeGeometryData[entity] = value;
-				m_EndNodeGeometryData[entity] = value2;
+				MStartNodeGeometryData[entity] = value;
+				MEndNodeGeometryData[entity] = value2;
 			}
 
 			private float GetStraightNodeLength(Entity node, NetGeometryData netGeometryData)
 			{
 				float num = -1f;
-				if (m_SubObjects.TryGetBuffer(node, out var bufferData))
+				if (MSubObjects.TryGetBuffer(node, out var bufferData))
 				{
 					for (int i = 0; i < bufferData.Length; i++)
 					{
-						PrefabRef prefabRef = m_PrefabRefDataFromEntity[bufferData[i].m_SubObject];
-						if (m_PlaceableObjectData.TryGetComponent(prefabRef.m_Prefab, out var componentData) && (componentData.m_Flags & Game.Objects.PlacementFlags.RoadNode) != 0)
+						PrefabRef prefabRef = MPrefabRefDataFromEntity[bufferData[i].m_SubObject];
+						if (MPlaceableObjectData.TryGetComponent(prefabRef.m_Prefab, out var componentData) && (componentData.m_Flags & Game.Objects.PlacementFlags.RoadNode) != 0)
 						{
 							num = math.max(num, componentData.m_PlacementOffset.z);
 						}
@@ -2227,13 +2227,13 @@ namespace NodeController.Main.Systems
 			{
 				float3 @float = new float3(1E+09f, 1E+09f, 1E+09f);
 				float3 float2 = new float3(-1E+09f, -1E+09f, -1E+09f);
-				EdgeIterator edgeIterator = new EdgeIterator(edge, node, m_Edges, m_EdgeDataFromEntity, m_TempData, m_HiddenData);
+				EdgeIterator edgeIterator = new EdgeIterator(edge, node, MEdges, MEdgeDataFromEntity, MTempData, MHiddenData);
 				EdgeIteratorValue value;
 				while (edgeIterator.GetNext(out value))
 				{
-					EdgeGeometry edgeGeometry = m_GeometryDataFromEntity[value.m_Edge];
-					Composition composition = m_CompositionDataFromEntity[value.m_Edge];
-					NetCompositionData netCompositionData = m_PrefabCompositionData[composition.m_Edge];
+					EdgeGeometry edgeGeometry = MGeometryDataFromEntity[value.m_Edge];
+					Composition composition = MCompositionDataFromEntity[value.m_Edge];
+					NetCompositionData netCompositionData = MPrefabCompositionData[composition.m_Edge];
 					float3 y;
 					if (value.m_End)
 					{
@@ -2305,7 +2305,7 @@ namespace NodeController.Main.Systems
 				float bestDistance2 = bestDistance;
 				float bestT2 = bestT;
 				bool2 bestStartEnd2 = bestStartEnd;
-				EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, m_Edges, m_EdgeDataFromEntity, m_TempData, m_HiddenData, includeMiddleConnections: true);
+				EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, MEdges, MEdgeDataFromEntity, MTempData, MHiddenData, includeMiddleConnections: true);
 				EdgeIteratorValue value;
 				while (edgeIterator.GetNext(out value))
 				{
@@ -2313,24 +2313,24 @@ namespace NodeController.Main.Systems
 					{
 						return;
 					}
-					PrefabRef prefabRef = m_PrefabRefDataFromEntity[value.m_Edge];
-					NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
+					PrefabRef prefabRef = MPrefabRefDataFromEntity[value.m_Edge];
+					NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
 					if ((edgePrefabGeometryData.m_MergeLayers & netGeometryData.m_MergeLayers) == 0)
 					{
 						continue;
 					}
-					Composition composition = m_CompositionDataFromEntity[value.m_Edge];
+					Composition composition = MCompositionDataFromEntity[value.m_Edge];
 					EdgeNodeGeometry geometry;
 					NetCompositionData netCompositionData;
 					if (value.m_End)
 					{
-						geometry = m_EndNodeGeometryData[value.m_Edge].m_Geometry;
-						netCompositionData = m_PrefabCompositionData[composition.m_EndNode];
+						geometry = MEndNodeGeometryData[value.m_Edge].m_Geometry;
+						netCompositionData = MPrefabCompositionData[composition.m_EndNode];
 					}
 					else
 					{
-						geometry = m_StartNodeGeometryData[value.m_Edge].m_Geometry;
-						netCompositionData = m_PrefabCompositionData[composition.m_StartNode];
+						geometry = MStartNodeGeometryData[value.m_Edge].m_Geometry;
+						netCompositionData = MPrefabCompositionData[composition.m_StartNode];
 					}
 					if (!(math.any(geometry.m_Left.m_Length > 0.05f) | math.any(geometry.m_Right.m_Length > 0.05f)))
 					{
@@ -2401,8 +2401,8 @@ namespace NodeController.Main.Systems
 				distances = 0f;
 				roundaboutSize = 0f;
 				sideConnect = false;
-				bool flag = m_OutsideConnectionData.HasComponent(node);
-				EdgeIterator edgeIterator = new EdgeIterator(edge, node, m_Edges, m_EdgeDataFromEntity, m_TempData, m_HiddenData, includeMiddleConnections: true);
+				bool flag = MOutsideConnectionData.HasComponent(node);
+				EdgeIterator edgeIterator = new EdgeIterator(edge, node, MEdges, MEdgeDataFromEntity, MTempData, MHiddenData, includeMiddleConnections: true);
 				EdgeIteratorValue value;
 				while (edgeIterator.GetNext(out value))
 				{
@@ -2412,11 +2412,11 @@ namespace NodeController.Main.Systems
 						{
 							continue;
 						}
-						PrefabRef prefabRef = m_PrefabRefDataFromEntity[value.m_Edge];
-						NetGeometryData edgePrefabGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
-						EdgeGeometry edgeGeometry = m_GeometryDataFromEntity[value.m_Edge];
-						Composition composition = m_CompositionDataFromEntity[value.m_Edge];
-						NetCompositionData netCompositionData = m_PrefabCompositionData[composition.m_Edge];
+						PrefabRef prefabRef = MPrefabRefDataFromEntity[value.m_Edge];
+						NetGeometryData edgePrefabGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
+						EdgeGeometry edgeGeometry = MGeometryDataFromEntity[value.m_Edge];
+						Composition composition = MCompositionDataFromEntity[value.m_Edge];
+						NetCompositionData netCompositionData = MPrefabCompositionData[composition.m_Edge];
 						if (netCompositionData.m_SideConnectionOffset.x != 0f)
 						{
 							edgeGeometry.m_Start.m_Left = NetUtils.OffsetCurveLeftSmooth(edgeGeometry.m_Start.m_Left, netCompositionData.m_SideConnectionOffset.x);
@@ -2439,9 +2439,9 @@ namespace NodeController.Main.Systems
 						CheckBestCurve(edgeGeometry.m_Start.m_Right, middlePos, isRight: true, isEnd: false, ref bestCurve, ref bestDistance, ref bestT, ref bestStartEnd);
 						CheckBestCurve(edgeGeometry.m_End.m_Left, middlePos, isRight: false, isEnd: true, ref bestCurve, ref bestDistance, ref bestT, ref bestStartEnd);
 						CheckBestCurve(edgeGeometry.m_End.m_Right, middlePos, isRight: true, isEnd: true, ref bestCurve, ref bestDistance, ref bestT, ref bestStartEnd);
-						if (m_IterationIndex == 1 && math.any(bestStartEnd))
+						if (MIterationIndex == 1 && math.any(bestStartEnd))
 						{
-							Edge edge2 = m_EdgeDataFromEntity[value.m_Edge];
+							Edge edge2 = MEdgeDataFromEntity[value.m_Edge];
 							if (bestStartEnd.x)
 							{
 								CheckNodeCurves(edge2.m_Start, middlePos, edgePrefabGeometryData, isEnd: false, ref bestCurve, ref bestDistance, ref bestT, ref bestStartEnd);
@@ -2477,20 +2477,20 @@ namespace NodeController.Main.Systems
 						{
 							continue;
 						}
-						Composition composition2 = m_CompositionDataFromEntity[value.m_Edge];
-						EdgeGeometry edgeGeometry2 = m_GeometryDataFromEntity[value.m_Edge];
-						NetCompositionData edgeCompositionData = m_PrefabCompositionData[composition2.m_Edge];
+						Composition composition2 = MCompositionDataFromEntity[value.m_Edge];
+						EdgeGeometry edgeGeometry2 = MGeometryDataFromEntity[value.m_Edge];
+						NetCompositionData edgeCompositionData = MPrefabCompositionData[composition2.m_Edge];
 						Segment segment;
 						NetCompositionData netCompositionData2;
 						if (value.m_End)
 						{
 							segment = Invert(edgeGeometry2.m_End);
-							netCompositionData2 = m_PrefabCompositionData[composition2.m_EndNode];
+							netCompositionData2 = MPrefabCompositionData[composition2.m_EndNode];
 						}
 						else
 						{
 							segment = edgeGeometry2.m_Start;
-							netCompositionData2 = m_PrefabCompositionData[composition2.m_StartNode];
+							netCompositionData2 = MPrefabCompositionData[composition2.m_StartNode];
 						}
 						netCompositionData2.m_MiddleOffset = 0f - netCompositionData2.m_MiddleOffset;
 						AdjustSegmentWidth(ref segment, edgeCompositionData, netCompositionData2, value.m_End);
@@ -2533,8 +2533,8 @@ namespace NodeController.Main.Systems
 						}
 						else
 						{
-							PrefabRef prefabRef2 = m_PrefabRefDataFromEntity[value.m_Edge];
-							NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef2.m_Prefab];
+							PrefabRef prefabRef2 = MPrefabRefDataFromEntity[value.m_Edge];
+							NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef2.m_Prefab];
 							if ((netGeometryData.m_MergeLayers & prefabGeometryData.m_MergeLayers) == 0)
 							{
 								if ((prefabGeometryData.m_MergeLayers & (Layer.Pathway | Layer.MarkerPathway)) == 0 || (netGeometryData.m_MergeLayers & Layer.Road) == 0)
@@ -2580,7 +2580,7 @@ namespace NodeController.Main.Systems
 								distances.y = netCompositionData2.m_Width * 0.5f - netCompositionData2.m_MiddleOffset;
 							}
 						}
-						DynamicBuffer<NetCompositionPiece> pieces = m_PrefabCompositionPieces[composition2.m_Edge];
+						DynamicBuffer<NetCompositionPiece> pieces = MPrefabCompositionPieces[composition2.m_Edge];
 						float2 float5 = NetCompositionHelpers.CalculateRoundaboutSize(netCompositionData2, pieces);
 						roundaboutSize = math.max(roundaboutSize, math.select(float5.x, float5.y, value.m_End));
 					}
@@ -2588,9 +2588,9 @@ namespace NodeController.Main.Systems
 				middleConnect = new bool2(edgeIteratorValue.m_Middle, edgeIteratorValue2.m_Middle);
 				if (edgeIteratorValue.m_Edge != Entity.Null && !sideConnect.x && !edgeIteratorValue.m_Middle)
 				{
-					Composition composition3 = m_CompositionDataFromEntity[edgeIteratorValue.m_Edge];
+					Composition composition3 = MCompositionDataFromEntity[edgeIteratorValue.m_Edge];
 					Entity entity = (edgeIteratorValue.m_End ? composition3.m_EndNode : composition3.m_StartNode);
-					syncVertexOffsetsLeft = 1f - m_PrefabCompositionData[entity].m_SyncVertexOffsetsRight.wzyx;
+					syncVertexOffsetsLeft = 1f - MPrefabCompositionData[entity].m_SyncVertexOffsetsRight.wzyx;
 				}
 				else
 				{
@@ -2598,9 +2598,9 @@ namespace NodeController.Main.Systems
 				}
 				if (edgeIteratorValue2.m_Edge != Entity.Null && !sideConnect.y && !edgeIteratorValue2.m_Middle)
 				{
-					Composition composition4 = m_CompositionDataFromEntity[edgeIteratorValue2.m_Edge];
+					Composition composition4 = MCompositionDataFromEntity[edgeIteratorValue2.m_Edge];
 					Entity entity2 = (edgeIteratorValue2.m_End ? composition4.m_EndNode : composition4.m_StartNode);
-					syncVertexOffsetsRight = 1f - m_PrefabCompositionData[entity2].m_SyncVertexOffsetsLeft.wzyx;
+					syncVertexOffsetsRight = 1f - MPrefabCompositionData[entity2].m_SyncVertexOffsetsLeft.wzyx;
 				}
 				else
 				{
@@ -2805,83 +2805,83 @@ namespace NodeController.Main.Systems
 
 		private struct IntersectionData
 		{
-			public Bezier4x3 m_StartMiddle;
+			public Bezier4x3 MStartMiddle;
 
-			public Bezier4x3 m_EndMiddle;
+			public Bezier4x3 MEndMiddle;
 
-			public Bounds3 m_StartBounds;
+			public Bounds3 MStartBounds;
 
-			public Bounds3 m_EndBounds;
+			public Bounds3 MEndBounds;
 		}
 
 		[BurstCompile]
 		private struct CalculateIntersectionGeometryJob : IJobParallelForDefer
 		{
 			[ReadOnly]
-			public NativeArray<Entity> m_Entities;
+			public NativeArray<Entity> MEntities;
 
 			[ReadOnly]
-			public TerrainHeightData m_TerrainHeightData;
+			public TerrainHeightData MTerrainHeightData;
 
 			[ReadOnly]
-			public ComponentLookup<Node> m_NodeDataFromEntity;
+			public ComponentLookup<Node> MNodeDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<Edge> m_EdgeDataFromEntity;
+			public ComponentLookup<Edge> MEdgeDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<NodeGeometry> m_NodeGeometryData;
+			public ComponentLookup<NodeGeometry> MNodeGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<Composition> m_CompositionData;
+			public ComponentLookup<Composition> MCompositionData;
 
 			[ReadOnly]
-			public ComponentLookup<StartNodeGeometry> m_StartGeometryDataFromEntity;
+			public ComponentLookup<StartNodeGeometry> MStartGeometryDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<EndNodeGeometry> m_EndGeometryDataFromEntity;
+			public ComponentLookup<EndNodeGeometry> MEndGeometryDataFromEntity;
 
 			[ReadOnly]
-			public ComponentLookup<PrefabRef> m_PrefabRefData;
+			public ComponentLookup<PrefabRef> MPrefabRefData;
 
 			[ReadOnly]
-			public ComponentLookup<NetGeometryData> m_PrefabGeometryData;
+			public ComponentLookup<NetGeometryData> MPrefabGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<NetCompositionData> m_PrefabCompositionData;
+			public ComponentLookup<NetCompositionData> MPrefabCompositionData;
 
 			[ReadOnly]
-			public ComponentLookup<Temp> m_TempData;
+			public ComponentLookup<Temp> MTempData;
 
 			[ReadOnly]
-			public ComponentLookup<Hidden> m_HiddenData;
+			public ComponentLookup<Hidden> MHiddenData;
 
 			[ReadOnly]
-			public BufferLookup<ConnectedEdge> m_Edges;
+			public BufferLookup<ConnectedEdge> MEdges;
 
 			[NativeDisableParallelForRestriction]
-			public NativeList<IntersectionData> m_BufferedData;
+			public NativeList<IntersectionData> MBufferedData;
 
 			public void Execute(int index)
 			{
-				Entity entity = m_Entities[index];
-				Edge edge = m_EdgeDataFromEntity[entity];
-				Composition composition = m_CompositionData[entity];
-				StartNodeGeometry startNodeGeometry = m_StartGeometryDataFromEntity[entity];
-				EndNodeGeometry endNodeGeometry = m_EndGeometryDataFromEntity[entity];
-				PrefabRef prefabRef = m_PrefabRefData[entity];
-				NetGeometryData prefabGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
-				NetCompositionData netCompositionData = m_PrefabCompositionData[composition.m_StartNode];
-				NetCompositionData netCompositionData2 = m_PrefabCompositionData[composition.m_EndNode];
+				Entity entity = MEntities[index];
+				Edge edge = MEdgeDataFromEntity[entity];
+				Composition composition = MCompositionData[entity];
+				StartNodeGeometry startNodeGeometry = MStartGeometryDataFromEntity[entity];
+				EndNodeGeometry endNodeGeometry = MEndGeometryDataFromEntity[entity];
+				PrefabRef prefabRef = MPrefabRefData[entity];
+				NetGeometryData prefabGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
+				NetCompositionData netCompositionData = MPrefabCompositionData[composition.m_StartNode];
+				NetCompositionData netCompositionData2 = MPrefabCompositionData[composition.m_EndNode];
 				IntersectionData value = default(IntersectionData);
-				NodeGeometry nodeGeometry = m_NodeGeometryData[edge.m_Start];
-				NodeGeometry nodeGeometry2 = m_NodeGeometryData[edge.m_End];
+				NodeGeometry nodeGeometry = MNodeGeometryData[edge.m_Start];
+				NodeGeometry nodeGeometry2 = MNodeGeometryData[edge.m_End];
 				bool flag = (netCompositionData.m_Flags.m_General & (CompositionFlags.General.Roundabout | CompositionFlags.General.LevelCrossing | CompositionFlags.General.FixedNodeSize)) != 0;
 				bool flag2 = (netCompositionData2.m_Flags.m_General & (CompositionFlags.General.Roundabout | CompositionFlags.General.LevelCrossing | CompositionFlags.General.FixedNodeSize)) != 0;
 				float3 @float;
 				if (startNodeGeometry.m_Geometry.m_MiddleRadius > 0f)
 				{
-					@float = m_NodeDataFromEntity[edge.m_Start].m_Position;
+					@float = MNodeDataFromEntity[edge.m_Start].m_Position;
 					@float.y = nodeGeometry.m_Position;
 				}
 				else
@@ -2896,7 +2896,7 @@ namespace NodeController.Main.Systems
 				float3 float2;
 				if (endNodeGeometry.m_Geometry.m_MiddleRadius > 0f)
 				{
-					float2 = m_NodeDataFromEntity[edge.m_End].m_Position;
+					float2 = MNodeDataFromEntity[edge.m_End].m_Position;
 					float2.y = nodeGeometry2.m_Position;
 				}
 				else
@@ -2911,31 +2911,31 @@ namespace NodeController.Main.Systems
 				if (startNodeGeometry.m_Geometry.m_MiddleRadius > 0f)
 				{
 					float t = netCompositionData.m_MiddleOffset / math.max(0.01f, netCompositionData.m_Width) + 0.5f;
-					value.m_StartMiddle = MathUtils.Lerp(startNodeGeometry.m_Geometry.m_Left.m_Left, startNodeGeometry.m_Geometry.m_Left.m_Right, t);
-					MoveEndTo(ref value.m_StartMiddle, @float);
+					value.MStartMiddle = MathUtils.Lerp(startNodeGeometry.m_Geometry.m_Left.m_Left, startNodeGeometry.m_Geometry.m_Left.m_Right, t);
+					MoveEndTo(ref value.MStartMiddle, @float);
 				}
 				else
 				{
 					bool num = math.all(startNodeGeometry.m_Geometry.m_Middle.d.xy != 0f);
-					value.m_StartMiddle = MathUtils.Lerp(startNodeGeometry.m_Geometry.m_Left.m_Right, startNodeGeometry.m_Geometry.m_Right.m_Left, 0.5f);
+					value.MStartMiddle = MathUtils.Lerp(startNodeGeometry.m_Geometry.m_Left.m_Right, startNodeGeometry.m_Geometry.m_Right.m_Left, 0.5f);
 					if (!num)
 					{
-						value.m_StartMiddle.d = @float;
+						value.MStartMiddle.d = @float;
 					}
 				}
 				if (endNodeGeometry.m_Geometry.m_MiddleRadius > 0f)
 				{
 					float t2 = netCompositionData2.m_MiddleOffset / math.max(0.01f, netCompositionData2.m_Width) + 0.5f;
-					value.m_EndMiddle = MathUtils.Lerp(endNodeGeometry.m_Geometry.m_Left.m_Left, endNodeGeometry.m_Geometry.m_Left.m_Right, t2);
-					MoveEndTo(ref value.m_EndMiddle, float2);
+					value.MEndMiddle = MathUtils.Lerp(endNodeGeometry.m_Geometry.m_Left.m_Left, endNodeGeometry.m_Geometry.m_Left.m_Right, t2);
+					MoveEndTo(ref value.MEndMiddle, float2);
 				}
 				else
 				{
 					bool num2 = math.all(endNodeGeometry.m_Geometry.m_Middle.d.xy != 0f);
-					value.m_EndMiddle = MathUtils.Lerp(endNodeGeometry.m_Geometry.m_Left.m_Right, endNodeGeometry.m_Geometry.m_Right.m_Left, 0.5f);
+					value.MEndMiddle = MathUtils.Lerp(endNodeGeometry.m_Geometry.m_Left.m_Right, endNodeGeometry.m_Geometry.m_Right.m_Left, 0.5f);
 					if (!num2)
 					{
-						value.m_EndMiddle.d = float2;
+						value.MEndMiddle.d = float2;
 					}
 				}
 				if (prefabGeometryData.m_MergeLayers == Layer.None)
@@ -2944,22 +2944,22 @@ namespace NodeController.Main.Systems
 					float num4 = netCompositionData2.m_Width * 0.5f;
 					float3 float3 = math.lerp(startNodeGeometry.m_Geometry.m_Left.m_Left.a, startNodeGeometry.m_Geometry.m_Right.m_Right.a, 0.5f);
 					float3 float4 = math.lerp(endNodeGeometry.m_Geometry.m_Left.m_Left.a, endNodeGeometry.m_Geometry.m_Right.m_Right.a, 0.5f);
-					value.m_StartBounds = MathUtils.Bounds(float3, float3);
-					value.m_EndBounds = MathUtils.Bounds(float4, float4);
-					value.m_StartBounds.min.xz -= num3;
-					value.m_StartBounds.max.xz += num3;
-					value.m_EndBounds.min.xz -= num4;
-					value.m_EndBounds.max.xz += num4;
+					value.MStartBounds = MathUtils.Bounds(float3, float3);
+					value.MEndBounds = MathUtils.Bounds(float4, float4);
+					value.MStartBounds.min.xz -= num3;
+					value.MStartBounds.max.xz += num3;
+					value.MEndBounds.min.xz -= num4;
+					value.MEndBounds.max.xz += num4;
 				}
 				else
 				{
-					value.m_StartBounds = MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Left.m_Left) | MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Left.m_Right) | MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Right.m_Left) | MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Right.m_Right) | MathUtils.TightBounds(value.m_StartMiddle);
-					value.m_EndBounds = MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Left.m_Left) | MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Left.m_Right) | MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Right.m_Left) | MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Right.m_Right) | MathUtils.TightBounds(value.m_EndMiddle);
+					value.MStartBounds = MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Left.m_Left) | MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Left.m_Right) | MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Right.m_Left) | MathUtils.TightBounds(startNodeGeometry.m_Geometry.m_Right.m_Right) | MathUtils.TightBounds(value.MStartMiddle);
+					value.MEndBounds = MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Left.m_Left) | MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Left.m_Right) | MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Right.m_Left) | MathUtils.TightBounds(endNodeGeometry.m_Geometry.m_Right.m_Right) | MathUtils.TightBounds(value.MEndMiddle);
 				}
-				value.m_StartBounds.min.y += netCompositionData.m_HeightRange.min;
-				value.m_StartBounds.max.y += netCompositionData.m_HeightRange.max;
-				value.m_EndBounds.min.y += netCompositionData2.m_HeightRange.min;
-				value.m_EndBounds.max.y += netCompositionData2.m_HeightRange.max;
+				value.MStartBounds.min.y += netCompositionData.m_HeightRange.min;
+				value.MStartBounds.max.y += netCompositionData.m_HeightRange.max;
+				value.MEndBounds.min.y += netCompositionData2.m_HeightRange.min;
+				value.MEndBounds.max.y += netCompositionData2.m_HeightRange.max;
 				if ((netCompositionData.m_State & (CompositionState.LowerToTerrain | CompositionState.RaiseToTerrain)) != 0)
 				{
 					Bounds1 bounds = SampleTerrain(startNodeGeometry.m_Geometry.m_Left.m_Left) | SampleTerrain(startNodeGeometry.m_Geometry.m_Right.m_Right);
@@ -2969,11 +2969,11 @@ namespace NodeController.Main.Systems
 					}
 					if ((netCompositionData.m_State & CompositionState.LowerToTerrain) != 0)
 					{
-						value.m_StartBounds.min.y = math.min(value.m_StartBounds.min.y, bounds.min);
+						value.MStartBounds.min.y = math.min(value.MStartBounds.min.y, bounds.min);
 					}
 					if ((netCompositionData.m_State & CompositionState.RaiseToTerrain) != 0)
 					{
-						value.m_StartBounds.max.y = math.max(value.m_StartBounds.max.y, bounds.max);
+						value.MStartBounds.max.y = math.max(value.MStartBounds.max.y, bounds.max);
 					}
 				}
 				if ((netCompositionData2.m_State & (CompositionState.LowerToTerrain | CompositionState.RaiseToTerrain)) != 0)
@@ -2985,14 +2985,14 @@ namespace NodeController.Main.Systems
 					}
 					if ((netCompositionData2.m_State & CompositionState.LowerToTerrain) != 0)
 					{
-						value.m_EndBounds.min.y = math.min(value.m_EndBounds.min.y, bounds2.min);
+						value.MEndBounds.min.y = math.min(value.MEndBounds.min.y, bounds2.min);
 					}
 					if ((netCompositionData2.m_State & CompositionState.RaiseToTerrain) != 0)
 					{
-						value.m_EndBounds.max.y = math.max(value.m_EndBounds.max.y, bounds2.max);
+						value.MEndBounds.max.y = math.max(value.MEndBounds.max.y, bounds2.max);
 					}
 				}
-				m_BufferedData[index] = value;
+				MBufferedData[index] = value;
 			}
 
 			private Bounds1 SampleTerrain(Bezier4x3 curve)
@@ -3000,7 +3000,7 @@ namespace NodeController.Main.Systems
 				Bounds1 result = new Bounds1(float.MaxValue, float.MinValue);
 				for (int i = 0; i <= 8; i++)
 				{
-					result |= TerrainUtils.SampleHeight(ref m_TerrainHeightData, MathUtils.Position(curve, (float)i * 0.125f));
+					result |= TerrainUtils.SampleHeight(ref MTerrainHeightData, MathUtils.Position(curve, (float)i * 0.125f));
 				}
 				return result;
 			}
@@ -3017,15 +3017,15 @@ namespace NodeController.Main.Systems
 			{
 				float3 result = default(float3);
 				float num = 0f;
-				EdgeIterator edgeIterator = new EdgeIterator(edge, node, m_Edges, m_EdgeDataFromEntity, m_TempData, m_HiddenData);
+				EdgeIterator edgeIterator = new EdgeIterator(edge, node, MEdges, MEdgeDataFromEntity, MTempData, MHiddenData);
 				EdgeIteratorValue value;
 				while (edgeIterator.GetNext(out value))
 				{
-					EdgeNodeGeometry edgeNodeGeometry = ((!value.m_End) ? m_StartGeometryDataFromEntity[value.m_Edge].m_Geometry : m_EndGeometryDataFromEntity[value.m_Edge].m_Geometry);
+					EdgeNodeGeometry edgeNodeGeometry = ((!value.m_End) ? MStartGeometryDataFromEntity[value.m_Edge].m_Geometry : MEndGeometryDataFromEntity[value.m_Edge].m_Geometry);
 					if (value.m_Edge != edge)
 					{
-						PrefabRef prefabRef = m_PrefabRefData[value.m_Edge];
-						NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
+						PrefabRef prefabRef = MPrefabRefData[value.m_Edge];
+						NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
 						if ((prefabGeometryData.m_MergeLayers & netGeometryData.m_MergeLayers) == 0)
 						{
 							continue;
@@ -3072,29 +3072,29 @@ namespace NodeController.Main.Systems
 		private struct CopyNodeGeometryJob : IJobParallelForDefer
 		{
 			[ReadOnly]
-			public NativeArray<Entity> m_Entities;
+			public NativeArray<Entity> MEntities;
 
 			[ReadOnly]
-			public NativeList<IntersectionData> m_BufferedData;
+			public NativeList<IntersectionData> MBufferedData;
 
 			[NativeDisableParallelForRestriction]
-			public ComponentLookup<StartNodeGeometry> m_StartNodeGeometryData;
+			public ComponentLookup<StartNodeGeometry> MStartNodeGeometryData;
 
 			[NativeDisableParallelForRestriction]
-			public ComponentLookup<EndNodeGeometry> m_EndNodeGeometryData;
+			public ComponentLookup<EndNodeGeometry> MEndNodeGeometryData;
 
 			public void Execute(int index)
 			{
-				Entity entity = m_Entities[index];
-				IntersectionData intersectionData = m_BufferedData[index];
-				StartNodeGeometry value = m_StartNodeGeometryData[entity];
-				value.m_Geometry.m_Middle = intersectionData.m_StartMiddle;
-				value.m_Geometry.m_Bounds = intersectionData.m_StartBounds;
-				m_StartNodeGeometryData[entity] = value;
-				EndNodeGeometry value2 = m_EndNodeGeometryData[entity];
-				value2.m_Geometry.m_Middle = intersectionData.m_EndMiddle;
-				value2.m_Geometry.m_Bounds = intersectionData.m_EndBounds;
-				m_EndNodeGeometryData[entity] = value2;
+				Entity entity = MEntities[index];
+				IntersectionData intersectionData = MBufferedData[index];
+				StartNodeGeometry value = MStartNodeGeometryData[entity];
+				value.m_Geometry.m_Middle = intersectionData.MStartMiddle;
+				value.m_Geometry.m_Bounds = intersectionData.MStartBounds;
+				MStartNodeGeometryData[entity] = value;
+				EndNodeGeometry value2 = MEndNodeGeometryData[entity];
+				value2.m_Geometry.m_Middle = intersectionData.MEndMiddle;
+				value2.m_Geometry.m_Bounds = intersectionData.MEndBounds;
+				MEndNodeGeometryData[entity] = value2;
 			}
 		}
 
@@ -3102,53 +3102,53 @@ namespace NodeController.Main.Systems
 		private struct UpdateNodeGeometryJob : IJobChunk
 		{
 			[ReadOnly]
-			public EntityTypeHandle m_EntityType;
+			public EntityTypeHandle MEntityType;
 
 			[ReadOnly]
-			public TerrainHeightData m_TerrainHeightData;
+			public TerrainHeightData MTerrainHeightData;
 
 			[ReadOnly]
-			public ComponentTypeHandle<Node> m_NodeType;
+			public ComponentTypeHandle<Node> MNodeType;
 
 			[ReadOnly]
-			public ComponentTypeHandle<Orphan> m_OrphanType;
+			public ComponentTypeHandle<Orphan> MOrphanType;
 
 			[ReadOnly]
-			public ComponentTypeHandle<PrefabRef> m_PrefabRefType;
+			public ComponentTypeHandle<PrefabRef> MPrefabRefType;
 
 			[ReadOnly]
-			public ComponentLookup<Edge> m_EdgeData;
+			public ComponentLookup<Edge> MEdgeData;
 
 			[ReadOnly]
-			public ComponentLookup<StartNodeGeometry> m_StartNodeGeometryData;
+			public ComponentLookup<StartNodeGeometry> MStartNodeGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<EndNodeGeometry> m_EndNodeGeometryData;
+			public ComponentLookup<EndNodeGeometry> MEndNodeGeometryData;
 
 			[ReadOnly]
-			public ComponentLookup<Temp> m_TempData;
+			public ComponentLookup<Temp> MTempData;
 
 			[ReadOnly]
-			public ComponentLookup<Hidden> m_HiddenData;
+			public ComponentLookup<Hidden> MHiddenData;
 
 			[ReadOnly]
-			public ComponentLookup<NetCompositionData> m_PrefabCompositionData;
+			public ComponentLookup<NetCompositionData> MPrefabCompositionData;
 
 			[ReadOnly]
-			public ComponentLookup<NetGeometryData> m_PrefabGeometryData;
+			public ComponentLookup<NetGeometryData> MPrefabGeometryData;
 
 			[ReadOnly]
-			public BufferLookup<ConnectedEdge> m_ConnectedEdges;
+			public BufferLookup<ConnectedEdge> MConnectedEdges;
 
-			public ComponentTypeHandle<NodeGeometry> m_NodeGeometryType;
+			public ComponentTypeHandle<NodeGeometry> MNodeGeometryType;
 
 			public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
 			{
-				NativeArray<Entity> nativeArray = chunk.GetNativeArray(m_EntityType);
-				NativeArray<Node> nativeArray2 = chunk.GetNativeArray(ref m_NodeType);
-				NativeArray<Orphan> nativeArray3 = chunk.GetNativeArray(ref m_OrphanType);
-				NativeArray<NodeGeometry> nativeArray4 = chunk.GetNativeArray(ref m_NodeGeometryType);
-				NativeArray<PrefabRef> nativeArray5 = chunk.GetNativeArray(ref m_PrefabRefType);
+				NativeArray<Entity> nativeArray = chunk.GetNativeArray(MEntityType);
+				NativeArray<Node> nativeArray2 = chunk.GetNativeArray(ref MNodeType);
+				NativeArray<Orphan> nativeArray3 = chunk.GetNativeArray(ref MOrphanType);
+				NativeArray<NodeGeometry> nativeArray4 = chunk.GetNativeArray(ref MNodeGeometryType);
+				NativeArray<PrefabRef> nativeArray5 = chunk.GetNativeArray(ref MPrefabRefType);
 				for (int i = 0; i < nativeArray4.Length; i++)
 				{
 					Entity node = nativeArray[i];
@@ -3157,17 +3157,17 @@ namespace NodeController.Main.Systems
 					if (nativeArray3.Length != 0)
 					{
 						Orphan orphan = nativeArray3[i];
-						NetCompositionData netCompositionData = m_PrefabCompositionData[orphan.m_Composition];
+						NetCompositionData netCompositionData = MPrefabCompositionData[orphan.m_Composition];
 						float num = netCompositionData.m_Width * 0.5f;
 						bounds.xz = new Bounds2(node2.m_Position.xz - num, node2.m_Position.xz + num);
 						bounds.y = node2.m_Position.y + netCompositionData.m_HeightRange;
 						if ((netCompositionData.m_State & (CompositionState.LowerToTerrain | CompositionState.RaiseToTerrain)) != 0)
 						{
 							Bounds1 bounds2 = new Bounds1(float.MaxValue, float.MinValue);
-							bounds2 |= TerrainUtils.SampleHeight(ref m_TerrainHeightData, new float3(node2.m_Position.xy, bounds.min.z));
-							bounds2 |= TerrainUtils.SampleHeight(ref m_TerrainHeightData, new float3(bounds.min.x, node2.m_Position.yz));
-							bounds2 |= TerrainUtils.SampleHeight(ref m_TerrainHeightData, new float3(bounds.max.x, node2.m_Position.yz));
-							bounds2 |= TerrainUtils.SampleHeight(ref m_TerrainHeightData, new float3(node2.m_Position.xy, bounds.max.z));
+							bounds2 |= TerrainUtils.SampleHeight(ref MTerrainHeightData, new float3(node2.m_Position.xy, bounds.min.z));
+							bounds2 |= TerrainUtils.SampleHeight(ref MTerrainHeightData, new float3(bounds.min.x, node2.m_Position.yz));
+							bounds2 |= TerrainUtils.SampleHeight(ref MTerrainHeightData, new float3(bounds.max.x, node2.m_Position.yz));
+							bounds2 |= TerrainUtils.SampleHeight(ref MTerrainHeightData, new float3(node2.m_Position.xy, bounds.max.z));
 							if ((netCompositionData.m_State & CompositionState.LowerToTerrain) != 0)
 							{
 								bounds.min.y = math.min(bounds.min.y, bounds2.min);
@@ -3181,16 +3181,16 @@ namespace NodeController.Main.Systems
 					else
 					{
 						PrefabRef prefabRef = nativeArray5[i];
-						NetGeometryData netGeometryData = m_PrefabGeometryData[prefabRef.m_Prefab];
+						NetGeometryData netGeometryData = MPrefabGeometryData[prefabRef.m_Prefab];
 						float num = netGeometryData.m_DefaultWidth * 0.5f;
 						bounds.xz = new Bounds2(node2.m_Position.xz - num, node2.m_Position.xz + num);
 						bounds.y = node2.m_Position.y + netGeometryData.m_DefaultHeightRange;
 					}
-					EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, m_ConnectedEdges, m_EdgeData, m_TempData, m_HiddenData);
+					EdgeIterator edgeIterator = new EdgeIterator(Entity.Null, node, MConnectedEdges, MEdgeData, MTempData, MHiddenData);
 					EdgeIteratorValue value;
 					while (edgeIterator.GetNext(out value))
 					{
-						bounds |= ((!value.m_End) ? m_StartNodeGeometryData[value.m_Edge].m_Geometry : m_EndNodeGeometryData[value.m_Edge].m_Geometry).m_Bounds;
+						bounds |= ((!value.m_End) ? MStartNodeGeometryData[value.m_Edge].m_Geometry : MEndNodeGeometryData[value.m_Edge].m_Geometry).m_Bounds;
 					}
 					NodeGeometry value2 = nativeArray4[i];
 					value2.m_Bounds = bounds;
@@ -3206,17 +3206,17 @@ namespace NodeController.Main.Systems
 
 		
 
-		private TerrainSystem m_TerrainSystem;
+		private TerrainSystem _mTerrainSystem;
 
-		private EntityQuery m_UpdatedEdgesQuery;
+		private EntityQuery _mUpdatedEdgesQuery;
 
-		private EntityQuery m_UpdatedNodesQuery;
+		private EntityQuery _mUpdatedNodesQuery;
 
-		private EntityQuery m_AllEdgesQuery;
+		private EntityQuery _mAllEdgesQuery;
 
-		private EntityQuery m_AllNodesQuery;
+		private EntityQuery _mAllNodesQuery;
 
-		private bool m_Loaded;
+		private bool _mLoaded;
 
 		
 
@@ -3224,23 +3224,23 @@ namespace NodeController.Main.Systems
 		protected override void OnCreate()
 		{
 			base.OnCreate();
-			m_TerrainSystem = base.World.GetOrCreateSystemManaged<TerrainSystem>();
-			m_UpdatedEdgesQuery = GetEntityQuery(ComponentType.ReadWrite<EdgeGeometry>(), ComponentType.ReadOnly<Updated>());
-			m_UpdatedNodesQuery = GetEntityQuery(ComponentType.ReadWrite<NodeGeometry>(), ComponentType.ReadOnly<Updated>());
-			m_AllEdgesQuery = GetEntityQuery(ComponentType.ReadWrite<EdgeGeometry>());
-			m_AllNodesQuery = GetEntityQuery(ComponentType.ReadWrite<NodeGeometry>());
+			_mTerrainSystem = base.World.GetOrCreateSystemManaged<TerrainSystem>();
+			_mUpdatedEdgesQuery = GetEntityQuery(ComponentType.ReadWrite<EdgeGeometry>(), ComponentType.ReadOnly<Updated>());
+			_mUpdatedNodesQuery = GetEntityQuery(ComponentType.ReadWrite<NodeGeometry>(), ComponentType.ReadOnly<Updated>());
+			_mAllEdgesQuery = GetEntityQuery(ComponentType.ReadWrite<EdgeGeometry>());
+			_mAllNodesQuery = GetEntityQuery(ComponentType.ReadWrite<NodeGeometry>());
 		}
 
 		protected override void OnGameLoaded(Context serializationContext)
 		{
-			m_Loaded = true;
+			_mLoaded = true;
 		}
 
 		private bool GetLoaded()
 		{
-			if (m_Loaded)
+			if (_mLoaded)
 			{
-				m_Loaded = false;
+				_mLoaded = false;
 				return true;
 			}
 			return false;
@@ -3250,164 +3250,164 @@ namespace NodeController.Main.Systems
 		protected override void OnUpdate()
 		{
 			bool loaded = GetLoaded();
-			EntityQuery entityQuery = (loaded ? m_AllEdgesQuery : m_UpdatedEdgesQuery);
-			EntityQuery query = (loaded ? m_AllNodesQuery : m_UpdatedNodesQuery);
+			EntityQuery entityQuery = (loaded ? _mAllEdgesQuery : _mUpdatedEdgesQuery);
+			EntityQuery query = (loaded ? _mAllNodesQuery : _mUpdatedNodesQuery);
 			if (!entityQuery.IsEmptyIgnoreFilter || !query.IsEmptyIgnoreFilter)
 			{
 				JobHandle outJobHandle;
 				NativeList<Entity> nativeList = entityQuery.ToEntityListAsync(Allocator.TempJob, out outJobHandle);
 				NativeList<IntersectionData> nativeList2 = new NativeList<IntersectionData>(0, Allocator.TempJob);
 				NativeParallelHashMap<int2, float4> edgeHeightMap = new NativeParallelHashMap<int2, float4>(0, Allocator.TempJob);
-				TerrainHeightData data = m_TerrainSystem.GetHeightData();
+				TerrainHeightData data = _mTerrainSystem.GetHeightData();
 				Bounds3 bounds = TerrainUtils.GetBounds(ref data);
 				AllocateBuffersJob allocateBuffersJob = default(AllocateBuffersJob);
-				allocateBuffersJob.m_Entities = nativeList;
-				allocateBuffersJob.m_IntersectionData = nativeList2;
-				allocateBuffersJob.m_EdgeHeightMap = edgeHeightMap;
+				allocateBuffersJob.MEntities = nativeList;
+				allocateBuffersJob.MIntersectionData = nativeList2;
+				allocateBuffersJob.MEdgeHeightMap = edgeHeightMap;
 				AllocateBuffersJob jobData = allocateBuffersJob;
 				InitializeNodeGeometryJob initializeNodeGeometryJob = default(InitializeNodeGeometryJob);
-				initializeNodeGeometryJob.m_EntityType = SystemAPI.GetEntityTypeHandle();
-				initializeNodeGeometryJob.m_NodeType = SystemAPI.GetComponentTypeHandle<Node>(isReadOnly: true);
-				initializeNodeGeometryJob.m_TempType = SystemAPI.GetComponentTypeHandle<Temp>(isReadOnly: true);
-				initializeNodeGeometryJob.m_PrefabRefType = SystemAPI.GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
-				initializeNodeGeometryJob.m_NodeGeometryType = SystemAPI.GetComponentTypeHandle<NodeGeometry>(isReadOnly: false);
-				initializeNodeGeometryJob.m_UpdatedData = SystemAPI.GetComponentLookup<Updated>(isReadOnly: true);
-				initializeNodeGeometryJob.m_EdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true);
-				initializeNodeGeometryJob.m_OwnerData = SystemAPI.GetComponentLookup<Owner>(isReadOnly: true);
-				initializeNodeGeometryJob.m_CompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true);
-				initializeNodeGeometryJob.m_CurveDataFromEntity = SystemAPI.GetComponentLookup<Curve>(isReadOnly: true);
-				initializeNodeGeometryJob.m_TempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true);
-				initializeNodeGeometryJob.m_HiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true);
-				initializeNodeGeometryJob.m_PrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
-				initializeNodeGeometryJob.m_PrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
-				initializeNodeGeometryJob.m_PrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true);
-				initializeNodeGeometryJob.m_Edges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true);
-				initializeNodeGeometryJob.m_Loaded = loaded;
+				initializeNodeGeometryJob.MEntityType = SystemAPI.GetEntityTypeHandle();
+				initializeNodeGeometryJob.MNodeType = SystemAPI.GetComponentTypeHandle<Node>(isReadOnly: true);
+				initializeNodeGeometryJob.MTempType = SystemAPI.GetComponentTypeHandle<Temp>(isReadOnly: true);
+				initializeNodeGeometryJob.MPrefabRefType = SystemAPI.GetComponentTypeHandle<PrefabRef>(isReadOnly: true);
+				initializeNodeGeometryJob.MNodeGeometryType = SystemAPI.GetComponentTypeHandle<NodeGeometry>(isReadOnly: false);
+				initializeNodeGeometryJob.MUpdatedData = SystemAPI.GetComponentLookup<Updated>(isReadOnly: true);
+				initializeNodeGeometryJob.MEdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true);
+				initializeNodeGeometryJob.MOwnerData = SystemAPI.GetComponentLookup<Owner>(isReadOnly: true);
+				initializeNodeGeometryJob.MCompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true);
+				initializeNodeGeometryJob.MCurveDataFromEntity = SystemAPI.GetComponentLookup<Curve>(isReadOnly: true);
+				initializeNodeGeometryJob.MTempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true);
+				initializeNodeGeometryJob.MHiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true);
+				initializeNodeGeometryJob.MPrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
+				initializeNodeGeometryJob.MPrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
+				initializeNodeGeometryJob.MPrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true);
+				initializeNodeGeometryJob.MEdges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true);
+				initializeNodeGeometryJob.MLoaded = loaded;
 				InitializeNodeGeometryJob jobData2 = initializeNodeGeometryJob;
 				CalculateEdgeGeometryJob calculateEdgeGeometryJob = default(CalculateEdgeGeometryJob);
-				calculateEdgeGeometryJob.m_Entities = nativeList.AsDeferredJobArray();
-				calculateEdgeGeometryJob.m_TerrainBounds = bounds;
-				calculateEdgeGeometryJob.m_PrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_OwnerData = SystemAPI.GetComponentLookup<Owner>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_EdgeData = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_NodeDataFromEntity = SystemAPI.GetComponentLookup<Node>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_CurveDataFromEntity = SystemAPI.GetComponentLookup<Curve>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_ElevationData = SystemAPI.GetComponentLookup<Elevation>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_CompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_OutsideConnectionData = SystemAPI.GetComponentLookup<Game.Net.OutsideConnection>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_NodeGeometryData = SystemAPI.GetComponentLookup<NodeGeometry>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_PrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_PrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_PlaceableNetData = SystemAPI.GetComponentLookup<PlaceableNetData>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_PlaceableObjectData = SystemAPI.GetComponentLookup<PlaceableObjectData>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_ObjectGeometryData = SystemAPI.GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_NetLaneData = SystemAPI.GetComponentLookup<NetLaneData>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_TempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_HiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_Edges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_SubNets = SystemAPI.GetBufferLookup<Game.Net.SubNet>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_SubObjects = SystemAPI.GetBufferLookup<Game.Objects.SubObject>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_PrefabCompositionLanes = SystemAPI.GetBufferLookup<NetCompositionLane>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_PrefabCompositionCrosswalks = SystemAPI.GetBufferLookup<NetCompositionCrosswalk>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_PrefabCompositionPieces = SystemAPI.GetBufferLookup<NetCompositionPiece>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_EdgeGeometryData = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_StartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true);
-				calculateEdgeGeometryJob.m_EndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true);
+				calculateEdgeGeometryJob.MEntities = nativeList.AsDeferredJobArray();
+				calculateEdgeGeometryJob.MTerrainBounds = bounds;
+				calculateEdgeGeometryJob.MPrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
+				calculateEdgeGeometryJob.MOwnerData = SystemAPI.GetComponentLookup<Owner>(isReadOnly: true);
+				calculateEdgeGeometryJob.MEdgeData = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true);
+				calculateEdgeGeometryJob.MNodeDataFromEntity = SystemAPI.GetComponentLookup<Node>(isReadOnly: true);
+				calculateEdgeGeometryJob.MCurveDataFromEntity = SystemAPI.GetComponentLookup<Curve>(isReadOnly: true);
+				calculateEdgeGeometryJob.MElevationData = SystemAPI.GetComponentLookup<Elevation>(isReadOnly: true);
+				calculateEdgeGeometryJob.MCompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true);
+				calculateEdgeGeometryJob.MOutsideConnectionData = SystemAPI.GetComponentLookup<Game.Net.OutsideConnection>(isReadOnly: true);
+				calculateEdgeGeometryJob.MNodeGeometryData = SystemAPI.GetComponentLookup<NodeGeometry>(isReadOnly: true);
+				calculateEdgeGeometryJob.MPrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
+				calculateEdgeGeometryJob.MPrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true);
+				calculateEdgeGeometryJob.MPlaceableNetData = SystemAPI.GetComponentLookup<PlaceableNetData>(isReadOnly: true);
+				calculateEdgeGeometryJob.MPlaceableObjectData = SystemAPI.GetComponentLookup<PlaceableObjectData>(isReadOnly: true);
+				calculateEdgeGeometryJob.MObjectGeometryData = SystemAPI.GetComponentLookup<ObjectGeometryData>(isReadOnly: true);
+				calculateEdgeGeometryJob.MNetLaneData = SystemAPI.GetComponentLookup<NetLaneData>(isReadOnly: true);
+				calculateEdgeGeometryJob.MTempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true);
+				calculateEdgeGeometryJob.MHiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true);
+				calculateEdgeGeometryJob.MEdges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true);
+				calculateEdgeGeometryJob.MSubNets = SystemAPI.GetBufferLookup<Game.Net.SubNet>(isReadOnly: true);
+				calculateEdgeGeometryJob.MSubObjects = SystemAPI.GetBufferLookup<Game.Objects.SubObject>(isReadOnly: true);
+				calculateEdgeGeometryJob.MPrefabCompositionLanes = SystemAPI.GetBufferLookup<NetCompositionLane>(isReadOnly: true);
+				calculateEdgeGeometryJob.MPrefabCompositionCrosswalks = SystemAPI.GetBufferLookup<NetCompositionCrosswalk>(isReadOnly: true);
+				calculateEdgeGeometryJob.MPrefabCompositionPieces = SystemAPI.GetBufferLookup<NetCompositionPiece>(isReadOnly: true);
+				calculateEdgeGeometryJob.MEdgeGeometryData = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true);
+				calculateEdgeGeometryJob.MStartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true);
+				calculateEdgeGeometryJob.MEndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true);
 				CalculateEdgeGeometryJob jobData3 = calculateEdgeGeometryJob;
 				FlattenNodeGeometryJob flattenNodeGeometryJob = default(FlattenNodeGeometryJob);
-				flattenNodeGeometryJob.m_EntityType = SystemAPI.GetEntityTypeHandle();
-				flattenNodeGeometryJob.m_NodeGeometryType = SystemAPI.GetComponentTypeHandle<NodeGeometry>(isReadOnly: true);
-				flattenNodeGeometryJob.m_TempType = SystemAPI.GetComponentTypeHandle<Temp>(isReadOnly: true);
-				flattenNodeGeometryJob.m_EdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true);
-				flattenNodeGeometryJob.m_EdgeGeometryData = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true);
-				flattenNodeGeometryJob.m_TempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true);
-				flattenNodeGeometryJob.m_HiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true);
-				flattenNodeGeometryJob.m_PrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
-				flattenNodeGeometryJob.m_PrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
-				flattenNodeGeometryJob.m_Edges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true);
-				flattenNodeGeometryJob.m_EdgeHeightMap = edgeHeightMap.AsParallelWriter();
+				flattenNodeGeometryJob.MEntityType = SystemAPI.GetEntityTypeHandle();
+				flattenNodeGeometryJob.MNodeGeometryType = SystemAPI.GetComponentTypeHandle<NodeGeometry>(isReadOnly: true);
+				flattenNodeGeometryJob.MTempType = SystemAPI.GetComponentTypeHandle<Temp>(isReadOnly: true);
+				flattenNodeGeometryJob.MEdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true);
+				flattenNodeGeometryJob.MEdgeGeometryData = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true);
+				flattenNodeGeometryJob.MTempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true);
+				flattenNodeGeometryJob.MHiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true);
+				flattenNodeGeometryJob.MPrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
+				flattenNodeGeometryJob.MPrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
+				flattenNodeGeometryJob.MEdges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true);
+				flattenNodeGeometryJob.MEdgeHeightMap = edgeHeightMap.AsParallelWriter();
 				FlattenNodeGeometryJob jobData4 = flattenNodeGeometryJob;
 				FinishEdgeGeometryJob finishEdgeGeometryJob = default(FinishEdgeGeometryJob);
-				finishEdgeGeometryJob.m_Entities = nativeList.AsDeferredJobArray();
-				finishEdgeGeometryJob.m_TerrainHeightData = data;
-				finishEdgeGeometryJob.m_PrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
-				finishEdgeGeometryJob.m_OwnerData = SystemAPI.GetComponentLookup<Owner>(isReadOnly: true);
-				finishEdgeGeometryJob.m_CompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true);
-				finishEdgeGeometryJob.m_PrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
-				finishEdgeGeometryJob.m_PrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true);
-				finishEdgeGeometryJob.m_EdgeGeometryData = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true);
-				finishEdgeGeometryJob.m_EdgeHeightMap = edgeHeightMap;
+				finishEdgeGeometryJob.MEntities = nativeList.AsDeferredJobArray();
+				finishEdgeGeometryJob.MTerrainHeightData = data;
+				finishEdgeGeometryJob.MPrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true);
+				finishEdgeGeometryJob.MOwnerData = SystemAPI.GetComponentLookup<Owner>(isReadOnly: true);
+				finishEdgeGeometryJob.MCompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true);
+				finishEdgeGeometryJob.MPrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true);
+				finishEdgeGeometryJob.MPrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true);
+				finishEdgeGeometryJob.MEdgeGeometryData = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true);
+				finishEdgeGeometryJob.MEdgeHeightMap = edgeHeightMap;
 				FinishEdgeGeometryJob jobData5 = finishEdgeGeometryJob;
 				CalculateNodeGeometryJob jobData6 = new CalculateNodeGeometryJob
 				{
-					m_Entities = nativeList.AsDeferredJobArray(),
-					m_PrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true),
-					m_NodeDataFromEntity = SystemAPI.GetComponentLookup<Node>(isReadOnly: true),
-					m_EdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true),
-					m_CompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true),
-					m_OutsideConnectionData = SystemAPI.GetComponentLookup<Game.Net.OutsideConnection>(isReadOnly: true),
-					m_GeometryDataFromEntity = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true),
-					m_NodeGeometryData = SystemAPI.GetComponentLookup<NodeGeometry>(isReadOnly: true),
-					m_PrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true),
-					m_PrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true),
-					m_PlaceableObjectData = SystemAPI.GetComponentLookup<PlaceableObjectData>(isReadOnly: true),
-					m_TempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true),
-					m_HiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true),
-					m_Edges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true),
-					m_SubObjects = SystemAPI.GetBufferLookup<Game.Objects.SubObject>(isReadOnly: true),
-					m_PrefabCompositionPieces = SystemAPI.GetBufferLookup<NetCompositionPiece>(isReadOnly: true),
-					m_StartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true),
-					m_EndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true)
+					MEntities = nativeList.AsDeferredJobArray(),
+					MPrefabRefDataFromEntity = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true),
+					MNodeDataFromEntity = SystemAPI.GetComponentLookup<Node>(isReadOnly: true),
+					MEdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true),
+					MCompositionDataFromEntity = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true),
+					MOutsideConnectionData = SystemAPI.GetComponentLookup<Game.Net.OutsideConnection>(isReadOnly: true),
+					MGeometryDataFromEntity = SystemAPI.GetComponentLookup<EdgeGeometry>(isReadOnly: true),
+					MNodeGeometryData = SystemAPI.GetComponentLookup<NodeGeometry>(isReadOnly: true),
+					MPrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true),
+					MPrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true),
+					MPlaceableObjectData = SystemAPI.GetComponentLookup<PlaceableObjectData>(isReadOnly: true),
+					MTempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true),
+					MHiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true),
+					MEdges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true),
+					MSubObjects = SystemAPI.GetBufferLookup<Game.Objects.SubObject>(isReadOnly: true),
+					MPrefabCompositionPieces = SystemAPI.GetBufferLookup<NetCompositionPiece>(isReadOnly: true),
+					MStartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true),
+					MEndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true)
 				};
 				CalculateIntersectionGeometryJob jobData7 = new CalculateIntersectionGeometryJob
 				{
-					m_Entities = nativeList.AsDeferredJobArray(),
-					m_TerrainHeightData = data,
-					m_PrefabRefData = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true),
-					m_CompositionData = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true),
-					m_NodeDataFromEntity = SystemAPI.GetComponentLookup<Node>(isReadOnly: true),
-					m_EdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true),
-					m_NodeGeometryData = SystemAPI.GetComponentLookup<NodeGeometry>(isReadOnly: true),
-					m_StartGeometryDataFromEntity = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true),
-					m_EndGeometryDataFromEntity = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true),
-					m_PrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true),
-					m_PrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true),
-					m_TempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true),
-					m_HiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true),
-					m_Edges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true),
-					m_BufferedData = nativeList2
+					MEntities = nativeList.AsDeferredJobArray(),
+					MTerrainHeightData = data,
+					MPrefabRefData = SystemAPI.GetComponentLookup<PrefabRef>(isReadOnly: true),
+					MCompositionData = SystemAPI.GetComponentLookup<Composition>(isReadOnly: true),
+					MNodeDataFromEntity = SystemAPI.GetComponentLookup<Node>(isReadOnly: true),
+					MEdgeDataFromEntity = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true),
+					MNodeGeometryData = SystemAPI.GetComponentLookup<NodeGeometry>(isReadOnly: true),
+					MStartGeometryDataFromEntity = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true),
+					MEndGeometryDataFromEntity = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true),
+					MPrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true),
+					MPrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true),
+					MTempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true),
+					MHiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true),
+					MEdges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true),
+					MBufferedData = nativeList2
 				};
 				CopyNodeGeometryJob jobData8 = new CopyNodeGeometryJob
 				{
-					m_Entities = nativeList.AsDeferredJobArray(),
-					m_BufferedData = nativeList2,
-					m_StartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: false),
-					m_EndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: false)
+					MEntities = nativeList.AsDeferredJobArray(),
+					MBufferedData = nativeList2,
+					MStartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: false),
+					MEndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: false)
 				};
 				UpdateNodeGeometryJob jobData9 = new UpdateNodeGeometryJob
 				{
-					m_EntityType = SystemAPI.GetEntityTypeHandle(),
-					m_TerrainHeightData = data,
-					m_NodeType = SystemAPI.GetComponentTypeHandle<Node>(isReadOnly: true),
-					m_OrphanType = SystemAPI.GetComponentTypeHandle<Orphan>(isReadOnly: true),
-					m_PrefabRefType = SystemAPI.GetComponentTypeHandle<PrefabRef>(isReadOnly: true),
-					m_EdgeData = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true),
-					m_StartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true),
-					m_EndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true),
-					m_TempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true),
-					m_HiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true),
-					m_PrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true),
-					m_PrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true),
-					m_ConnectedEdges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true),
-					m_NodeGeometryType = SystemAPI.GetComponentTypeHandle<NodeGeometry>(isReadOnly: false)
+					MEntityType = SystemAPI.GetEntityTypeHandle(),
+					MTerrainHeightData = data,
+					MNodeType = SystemAPI.GetComponentTypeHandle<Node>(isReadOnly: true),
+					MOrphanType = SystemAPI.GetComponentTypeHandle<Orphan>(isReadOnly: true),
+					MPrefabRefType = SystemAPI.GetComponentTypeHandle<PrefabRef>(isReadOnly: true),
+					MEdgeData = SystemAPI.GetComponentLookup<Edge>(isReadOnly: true),
+					MStartNodeGeometryData = SystemAPI.GetComponentLookup<StartNodeGeometry>(isReadOnly: true),
+					MEndNodeGeometryData = SystemAPI.GetComponentLookup<EndNodeGeometry>(isReadOnly: true),
+					MTempData = SystemAPI.GetComponentLookup<Temp>(isReadOnly: true),
+					MHiddenData = SystemAPI.GetComponentLookup<Hidden>(isReadOnly: true),
+					MPrefabCompositionData = SystemAPI.GetComponentLookup<NetCompositionData>(isReadOnly: true),
+					MPrefabGeometryData = SystemAPI.GetComponentLookup<NetGeometryData>(isReadOnly: true),
+					MConnectedEdges = SystemAPI.GetBufferLookup<ConnectedEdge>(isReadOnly: true),
+					MNodeGeometryType = SystemAPI.GetComponentTypeHandle<NodeGeometry>(isReadOnly: false)
 				};
 				JobHandle jobHandle = IJobParallelForDeferExtensions.Schedule(dependsOn: JobChunkExtensions.ScheduleParallel(dependsOn: JobHandle.CombineDependencies(job1: IJobExtensions.Schedule(jobData, outJobHandle), job0: IJobParallelForDeferExtensions.Schedule(dependsOn: JobHandle.CombineDependencies(JobChunkExtensions.ScheduleParallel(jobData2, query, base.Dependency), outJobHandle), jobData: jobData3, list: nativeList, innerloopBatchCount: 1)), jobData: jobData4, query: query), jobData: jobData5, list: nativeList, innerloopBatchCount: 1);
 				JobHandle dependsOn4 = jobHandle;
-				jobData6.m_IterationIndex = 0;
-				while (jobData6.m_IterationIndex < 2)
+				jobData6.MIterationIndex = 0;
+				while (jobData6.MIterationIndex < 2)
 				{
 					dependsOn4 = jobData6.Schedule(nativeList, 1, dependsOn4);
-					jobData6.m_IterationIndex++;
+					jobData6.MIterationIndex++;
 				}
 				JobHandle dependsOn5 = jobData7.Schedule(nativeList, 1, dependsOn4);
 				JobHandle jobHandle2 = jobData8.Schedule(nativeList, 16, dependsOn5);
@@ -3415,7 +3415,7 @@ namespace NodeController.Main.Systems
 				nativeList.Dispose(jobHandle2);
 				nativeList2.Dispose(jobHandle2);
 				edgeHeightMap.Dispose(jobHandle);
-				m_TerrainSystem.AddCPUHeightReader(jobHandle3);
+				_mTerrainSystem.AddCPUHeightReader(jobHandle3);
 				base.Dependency = jobHandle3;
 			}
 		}

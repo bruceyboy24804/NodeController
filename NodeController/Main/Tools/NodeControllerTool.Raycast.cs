@@ -15,6 +15,12 @@
 		public Entity TryGetRaycast(out RaycastHit hit)
 		{
 			hit = default;
+			if (_modRaycastSystem != null && _modRaycastSystem.Enabled
+				&& _modRaycastSystem.GetRaycastResult(out var modResult))
+			{
+				hit = modResult.hit;
+				return modResult.owner;
+			}
 			if (m_ToolRaycastSystem.GetRaycastResult(out RaycastResult result)
 				&& result.m_Owner != Entity.Null)
 			{
@@ -166,30 +172,30 @@
 
 		public void PlaySelectSound()
 		{
-			if (soundQuery.IsEmptyIgnoreFilter) return;
-			var sounds = soundQuery.GetSingleton<ToolUXSoundSettingsData>();
-			audioManager.PlayUISound(sounds.m_SelectEntitySound);
+			if (_soundQuery.IsEmptyIgnoreFilter) return;
+			var sounds = _soundQuery.GetSingleton<ToolUXSoundSettingsData>();
+			_audioManager.PlayUISound(sounds.m_SelectEntitySound);
 		}
 
 		public void PlayDragStartSound()
 		{
-			if (soundQuery.IsEmptyIgnoreFilter) return;
-			var sounds = soundQuery.GetSingleton<ToolUXSoundSettingsData>();
-			audioManager.PlayUISound(sounds.m_NetStartSound);
+			if (_soundQuery.IsEmptyIgnoreFilter) return;
+			var sounds = _soundQuery.GetSingleton<ToolUXSoundSettingsData>();
+			_audioManager.PlayUISound(sounds.m_NetStartSound);
 		}
 
 		public void PlayCancelSound()
 		{
-			if (soundQuery.IsEmptyIgnoreFilter) return;
-			var sounds = soundQuery.GetSingleton<ToolUXSoundSettingsData>();
-			audioManager.PlayUISound(sounds.m_NetCancelSound);
+			if (_soundQuery.IsEmptyIgnoreFilter) return;
+			var sounds = _soundQuery.GetSingleton<ToolUXSoundSettingsData>();
+			_audioManager.PlayUISound(sounds.m_NetCancelSound);
 		}
 
 		public void PlayHoverSound()
 		{
-			if (soundQuery.IsEmptyIgnoreFilter) return;
-			var sounds = soundQuery.GetSingleton<ToolUXSoundSettingsData>();
-			audioManager.PlayUISoundIfNotPlaying(sounds.m_NetExpandSound);
+			if (_soundQuery.IsEmptyIgnoreFilter) return;
+			var sounds = _soundQuery.GetSingleton<ToolUXSoundSettingsData>();
+			_audioManager.PlayUISoundIfNotPlaying(sounds.m_NetExpandSound);
 		}
 	}
 }

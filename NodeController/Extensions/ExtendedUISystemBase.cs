@@ -40,7 +40,7 @@ namespace NodeController.Extensions {
         {
             var bindingKey = GetBindingKey(key);
             var shouldAutoUpdate = autoUpdate ?? DefaultAutoUpdate;
-            var helper = new ValueBindingHelper<T>(new(Mod.modName, bindingKey, initialValue, new GenericUIWriter<T?>()));
+            var helper = new ValueBindingHelper<T>(new(Mod.ModName, bindingKey, initialValue, new GenericUIWriter<T?>()));
 
             AddBinding(helper.Binding);
 
@@ -57,8 +57,8 @@ namespace NodeController.Extensions {
             var bindingKey = GetBindingKey(key);
             var triggerKey = GetTriggerKey(setterKey);
             var shouldAutoUpdate = autoUpdate ?? DefaultAutoUpdate;
-            var helper = new ValueBindingHelper<T>(new(Mod.modName, bindingKey, initialValue, new GenericUIWriter<T?>()), updateCallBack);
-            var trigger = new TriggerBinding<T>(Mod.modName, triggerKey, helper.UpdateCallback, GenericUIReader<T>.Create());
+            var helper = new ValueBindingHelper<T>(new(Mod.ModName, bindingKey, initialValue, new GenericUIWriter<T?>()), updateCallBack);
+            var trigger = new TriggerBinding<T>(Mod.ModName, triggerKey, helper.UpdateCallback, GenericUIReader<T>.Create());
 
             AddBinding(helper.Binding);
             AddBinding(trigger);
@@ -74,7 +74,7 @@ namespace NodeController.Extensions {
         public GetterValueBinding<T> CreateBinding<T>(string key, Func<T> getterFunc, bool autoUpdate = true)
         {
             var bindingKey = GetBindingKey(key);
-            var binding = new GetterValueBinding<T>(Mod.modName, bindingKey, getterFunc, new GenericUIWriter<T>());
+            var binding = new GetterValueBinding<T>(Mod.ModName, bindingKey, getterFunc, new GenericUIWriter<T>());
 
             if (autoUpdate)
             {
@@ -91,7 +91,7 @@ namespace NodeController.Extensions {
         public TriggerBinding CreateTrigger(string key, Action action)
         {
             var triggerKey = GetTriggerKey(key);
-            var binding = new TriggerBinding(Mod.modName, triggerKey, action);
+            var binding = new TriggerBinding(Mod.ModName, triggerKey, action);
 
             AddBinding(binding);
 
@@ -101,7 +101,7 @@ namespace NodeController.Extensions {
         public TriggerBinding<T1> CreateTrigger<T1>(string key, Action<T1> action)
         {
             var triggerKey = GetTriggerKey(key);
-            var binding = new TriggerBinding<T1>(Mod.modName, triggerKey, action, GenericUIReader<T1>.Create());
+            var binding = new TriggerBinding<T1>(Mod.ModName, triggerKey, action, GenericUIReader<T1>.Create());
 
             AddBinding(binding);
 
@@ -111,7 +111,7 @@ namespace NodeController.Extensions {
         public TriggerBinding<T1, T2> CreateTrigger<T1, T2>(string key, Action<T1, T2> action)
         {
             var triggerKey = GetTriggerKey(key);
-            var binding = new TriggerBinding<T1, T2>(Mod.modName, triggerKey, action, GenericUIReader<T1>.Create(), GenericUIReader<T2>.Create());
+            var binding = new TriggerBinding<T1, T2>(Mod.ModName, triggerKey, action, GenericUIReader<T1>.Create(), GenericUIReader<T2>.Create());
 
             AddBinding(binding);
 
@@ -121,7 +121,7 @@ namespace NodeController.Extensions {
         public TriggerBinding<T1, T2, T3> CreateTrigger<T1, T2, T3>(string key, Action<T1, T2, T3> action)
         {
             var triggerKey = GetTriggerKey(key);
-            var binding = new TriggerBinding<T1, T2, T3>(Mod.modName, triggerKey, action, GenericUIReader<T1>.Create(), GenericUIReader<T2>.Create(), GenericUIReader<T3>.Create());
+            var binding = new TriggerBinding<T1, T2, T3>(Mod.ModName, triggerKey, action, GenericUIReader<T1>.Create(), GenericUIReader<T2>.Create(), GenericUIReader<T3>.Create());
 
             AddBinding(binding);
 
@@ -131,7 +131,7 @@ namespace NodeController.Extensions {
         public TriggerBinding<T1, T2, T3, T4> CreateTrigger<T1, T2, T3, T4>(string key, Action<T1, T2, T3, T4> action)
         {
             var triggerKey = GetTriggerKey(key);
-            var binding = new TriggerBinding<T1, T2, T3, T4>(Mod.modName, triggerKey, action, GenericUIReader<T1>.Create(), GenericUIReader<T2>.Create(), GenericUIReader<T3>.Create(), GenericUIReader<T4>.Create());
+            var binding = new TriggerBinding<T1, T2, T3, T4>(Mod.ModName, triggerKey, action, GenericUIReader<T1>.Create(), GenericUIReader<T2>.Create(), GenericUIReader<T3>.Create(), GenericUIReader<T4>.Create());
 
             AddBinding(binding);
 

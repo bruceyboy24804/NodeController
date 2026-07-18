@@ -1,3 +1,6 @@
+using Game.UI.Localization;
+using Game.UI.Tooltip;
+
 namespace NodeController.Extensions {
 	using System.Collections.Generic;
 	using System.IO;
@@ -58,8 +61,22 @@ namespace NodeController.Extensions {
 
 		internal static string? GetTooltip(string key)
 		{
-			return Translate($"Tooltip.LABEL[{Mod.modName}.{key}]");
+			return Translate($"Tooltip.LABEL[{Mod.ModName}.{key}]");
 		}
+		
+		internal static string? GetAction(string key)
+		{
+			return Translate($"Common.ACTION[{Mod.ModName}.{Mod.ModName}.{nameof(Mod)}/{key}]");
+		}
+		internal static string? GetAction2(string type, string key)
+		{
+			return Translate($"Common.ACTION[{Mod.ModName}.HintTooltip.{type}/{key}]");
+		}
+		public static StringTooltip GetTooltipWithIcon(string key, string? icon = null)
+    {
+        var path = $"Tooltip.LABEL[{Mod.ModName}.{key}]";
+        return new StringTooltip { path = path, icon = icon, value = LocalizedString.Id(path) };
+    }
 
 		public IEnumerable<DictionarySource> GetAvailableLanguages()
 		{

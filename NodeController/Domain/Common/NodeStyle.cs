@@ -72,54 +72,54 @@
 
 	public class EndNodeStyle : NodeStyle
 	{
-		private readonly NodeData data;
-		public EndNodeStyle(NodeData data) { this.data = data; }
+		private readonly NodeData _data;
+		public EndNodeStyle(NodeData data) { this._data = data; }
 
 		public override NodeStyleType Type => NodeStyleType.End;
 		public override bool SupportsFreeForm => true;
 		public override SupportOption SupportMode => SupportOption.Full;
 		public override SupportOption SupportOffset =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override SupportOption SupportRotate =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
 		public override SupportOption SupportShift =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
 		public override SupportOption SupportSlope => SupportOption.Full;
 		public override SupportOption SupportStretch =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.Full;
 		public override SupportOption SupportDeltaHeight => SupportOption.Full;
 		public override SupportOption SupportCornerDelta =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override SupportOption SupportCornerFlatEnd =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override bool SupportTrafficLights => true;
 		public override bool IsMoveable => true;
 	}
 
 	public class MiddleNodeStyle : NodeStyle
 	{
-		private readonly NodeData data;
-		public MiddleNodeStyle(NodeData data) { this.data = data; }
+		private readonly NodeData _data;
+		public MiddleNodeStyle(NodeData data) { this._data = data; }
 
 		public override NodeStyleType Type => NodeStyleType.Middle;
 		public override bool SupportsFreeForm => true;
 		public override SupportOption SupportMode => SupportOption.Full;
 		public override SupportOption SupportOffset =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override SupportOption SupportRotate =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override SupportOption SupportSlope => SupportOption.Full;
 		public override SupportOption SupportShift => SupportOption.Full;
 		public override SupportOption SupportStretch => SupportOption.Full;
 		public override SupportOption SupportDeltaHeight =>
-			data.Mode == Mode.FreeForm ? SupportOption.Full : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Full : SupportOption.None;
 		public override SupportOption SupportCornerDelta =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override SupportOption SupportCornerFlatEnd =>
-			data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
+			_data.Mode == Mode.FreeForm ? SupportOption.Individually : SupportOption.None;
 		public override Mode DefaultMode => Mode.Slope;
 		public override bool NeedFixDirection => false;
-		public override bool IsMoveable => data.Mode == Mode.FreeForm;
+		public override bool IsMoveable => _data.Mode == Mode.FreeForm;
 	}
 
 	public class BendNodeStyle : NodeStyle

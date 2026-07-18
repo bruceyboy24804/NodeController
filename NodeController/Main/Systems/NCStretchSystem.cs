@@ -19,9 +19,9 @@ namespace NodeController.Main.Systems {
 	/// to each sub-lane Curve proportionally to the lane's lateral distance from the centreline,
 	/// so rail/track lanes tilt together with the ballast mesh.
 	/// </summary>
-	public partial class NCStretchSystem : GameSystemBase
+	public partial class NcStretchSystem : GameSystemBase
 	{
-		private EntityQuery m_Query;
+		private EntityQuery _mQuery;
 
 		protected override void OnCreate()
 		{
@@ -29,45 +29,45 @@ namespace NodeController.Main.Systems {
 
 			// Only process edges where geometry was just recalculated (Updated)
 			// AND we have at least one stretch/twist override stored.
-			m_Query = new EntityQueryBuilder(Unity.Collections.Allocator.Temp)
+			_mQuery = new EntityQueryBuilder(Unity.Collections.Allocator.Temp)
 				.WithAll<EdgeGeometry, StartNodeGeometry, EndNodeGeometry, Updated>()
-				.WithAny<NC_Stretch, NC_Twist>()
+				.WithAny<NcStretch, NcTwist>()
 				.Build(this);
 
-			RequireForUpdate(m_Query);
+			RequireForUpdate(_mQuery);
 		}
 
 		protected override void OnUpdate()
 		{
-			var entities = m_Query.ToEntityArray(Allocator.Temp);
+			var entities = _mQuery.ToEntityArray(Allocator.Temp);
 			try
 			{
 				foreach (var entity in entities)
 				{
-					var stretchComp = EntityManager.HasComponent<NC_Stretch>(entity)
-						? EntityManager.GetComponentData<NC_Stretch>(entity)
-						: new NC_Stretch { m_StartStretch = 1f, m_EndStretch = 1f };
-					var twistComp = EntityManager.HasComponent<NC_Twist>(entity)
-						? EntityManager.GetComponentData<NC_Twist>(entity)
-						: new NC_Twist();
+					var stretchComp = EntityManager.HasComponent<NcStretch>(entity)
+						? EntityManager.GetComponentData<NcStretch>(entity)
+						: new NcStretch { MStartStretch = 1f, MEndStretch = 1f };
+					var twistComp = EntityManager.HasComponent<NcTwist>(entity)
+						? EntityManager.GetComponentData<NcTwist>(entity)
+						: new NcTwist();
 					var geo = EntityManager.GetComponentData<EdgeGeometry>(entity);
 
-					bool startChanged = math.abs(stretchComp.m_StartStretch - 1f) > 0.0005f
-					                 || math.abs(twistComp.m_StartTwist) > 0.0005f;
-					bool endChanged   = math.abs(stretchComp.m_EndStretch   - 1f) > 0.0005f
-					                 || math.abs(twistComp.m_EndTwist)   > 0.0005f;
+					bool startChanged = math.abs(stretchComp.MStartStretch - 1f) > 0.0005f
+					                 || math.abs(twistComp.MStartTwist) > 0.0005f;
+					bool endChanged   = math.abs(stretchComp.MEndStretch   - 1f) > 0.0005f
+					                 || math.abs(twistComp.MEndTwist)   > 0.0005f;
 
 					if (!startChanged && !endChanged)
 						continue;
 
 					if (startChanged)
 					{
-						ApplyStartStretch(ref geo, stretchComp.m_StartStretch);
-						if (math.abs(twistComp.m_StartTwist) > 0.0005f)
+						ApplyStartStretch(ref geo, stretchComp.MStartStretch);
+						if (math.abs(twistComp.MStartTwist) > 0.0005f)
 						{
 							var halfWidth = math.length(
 								(geo.m_Start.m_Left.a - geo.m_Start.m_Right.a).xz) * 0.5f;
-							var hDelta = halfWidth * math.tan(math.radians(twistComp.m_StartTwist));
+							var hDelta = halfWidth * math.tan(math.radians(twistComp.MStartTwist));
 							ApplyStartTwist(ref geo, hDelta);
 							if (EntityManager.HasComponent<StartNodeGeometry>(entity))
 							{
@@ -80,12 +80,12 @@ namespace NodeController.Main.Systems {
 
 					if (endChanged)
 					{
-						ApplyEndStretch(ref geo, stretchComp.m_EndStretch);
-						if (math.abs(twistComp.m_EndTwist) > 0.0005f)
+						ApplyEndStretch(ref geo, stretchComp.MEndStretch);
+						if (math.abs(twistComp.MEndTwist) > 0.0005f)
 						{
 							var halfWidth = math.length(
 								(geo.m_End.m_Left.d - geo.m_End.m_Right.d).xz) * 0.5f;
-							var hDelta = halfWidth * math.tan(math.radians(twistComp.m_EndTwist));
+							var hDelta = halfWidth * math.tan(math.radians(twistComp.MEndTwist));
 							ApplyEndTwist(ref geo, hDelta);
 							if (EntityManager.HasComponent<EndNodeGeometry>(entity))
 							{
@@ -111,11 +111,11 @@ namespace NodeController.Main.Systems {
 							var laneCurve = EntityManager.GetComponentData<Curve>(laneEntity);
 							bool laneChanged = false;
 
-if (math.abs(twistComp.m_StartTwist) > 0.0005f)
+if (math.abs(twistComp.MStartTwist) > 0.0005f)
 						{
 							var tang  = math.normalizesafe((edgeCurve.b - edgeCurve.a).xz);
 							var perp  = new float2(-tang.y, tang.x);
-							var slope = math.tan(math.radians(twistComp.m_StartTwist));
+							var slope = math.tan(math.radians(twistComp.MStartTwist));
 							var lat   = math.dot((laneCurve.m_Bezier.a - edgeCurve.a).xz, perp);
 							var dy    = lat * slope;
 							laneCurve.m_Bezier.a += new float3(0, dy, 0);
@@ -123,11 +123,11 @@ if (math.abs(twistComp.m_StartTwist) > 0.0005f)
 							laneChanged = true;
 						}
 
-							if (math.abs(twistComp.m_EndTwist) > 0.0005f)
+							if (math.abs(twistComp.MEndTwist) > 0.0005f)
 							{
 								var tang  = math.normalizesafe((edgeCurve.d - edgeCurve.c).xz);
 								var perp  = new float2(-tang.y, tang.x);
-								var slope = math.tan(math.radians(twistComp.m_EndTwist));
+								var slope = math.tan(math.radians(twistComp.MEndTwist));
 								var lat   = math.dot((laneCurve.m_Bezier.d - edgeCurve.d).xz, perp);
 								var dy    = lat * slope;
 								laneCurve.m_Bezier.d += new float3(0, dy, 0);
@@ -155,38 +155,38 @@ if (math.abs(twistComp.m_StartTwist) > 0.0005f)
 		/// For each twisted end, clones the edge's Composition.m_StartNode / m_EndNode entity
 		/// and sets <c>NetCompositionLane.m_Position.y = m_Position.x * tan(twist)</c> in the
 		/// clone so the renderer places rails at the correct banked heights.
-		/// Tracks originals in <see cref="NC_CompositionOverride"/> for cleanup.
+		/// Tracks originals in <see cref="NcCompositionOverride"/> for cleanup.
 		/// </summary>
-		private void PatchCompositionLanes(Entity edge, NC_Twist stretch)
+		private void PatchCompositionLanes(Entity edge, NcTwist stretch)
 		{
 			if (!EntityManager.HasComponent<Composition>(edge)) return;
 
 			var comp = EntityManager.GetComponentData<Composition>(edge);
 
-			bool hasOver = EntityManager.HasComponent<NC_CompositionOverride>(edge);
+			bool hasOver = EntityManager.HasComponent<NcCompositionOverride>(edge);
 			var over = hasOver
-				? EntityManager.GetComponentData<NC_CompositionOverride>(edge)
-				: new NC_CompositionOverride
+				? EntityManager.GetComponentData<NcCompositionOverride>(edge)
+				: new NcCompositionOverride
 				{
-					m_OriginalStart = comp.m_StartNode,
-					m_OriginalEnd   = comp.m_EndNode,
-					m_CustomStart   = Entity.Null,
-					m_CustomEnd     = Entity.Null,
+					MOriginalStart = comp.m_StartNode,
+					MOriginalEnd   = comp.m_EndNode,
+					MCustomStart   = Entity.Null,
+					MCustomEnd     = Entity.Null,
 				};
 
 			bool compChanged = false;
 
 			// --- start node ---
-			if (math.abs(stretch.m_StartTwist) > 0.0005f)
+			if (math.abs(stretch.MStartTwist) > 0.0005f)
 			{
-				float slope = math.tan(math.radians(stretch.m_StartTwist));
+				float slope = math.tan(math.radians(stretch.MStartTwist));
 				// destroy stale clone
-				if (over.m_CustomStart != Entity.Null && EntityManager.Exists(over.m_CustomStart))
-					EntityManager.DestroyEntity(over.m_CustomStart);
+				if (over.MCustomStart != Entity.Null && EntityManager.Exists(over.MCustomStart))
+					EntityManager.DestroyEntity(over.MCustomStart);
 
-				Entity src = (over.m_OriginalStart != Entity.Null && EntityManager.Exists(over.m_OriginalStart))
-					? over.m_OriginalStart : comp.m_StartNode;
-				over.m_OriginalStart = src;
+				Entity src = (over.MOriginalStart != Entity.Null && EntityManager.Exists(over.MOriginalStart))
+					? over.MOriginalStart : comp.m_StartNode;
+				over.MOriginalStart = src;
 
 				Entity clone = EntityManager.Instantiate(src);
 				// prevent game systems from treating our clone as a new net composition
@@ -206,30 +206,30 @@ if (math.abs(twistComp.m_StartTwist) > 0.0005f)
 					}
 				}
 
-				over.m_CustomStart = clone;
+				over.MCustomStart = clone;
 				comp.m_StartNode   = clone;
 				compChanged = true;
 			}
-			else if (over.m_CustomStart != Entity.Null)
+			else if (over.MCustomStart != Entity.Null)
 			{
 				// twist removed — restore original
-				comp.m_StartNode = over.m_OriginalStart;
-				if (EntityManager.Exists(over.m_CustomStart))
-					EntityManager.DestroyEntity(over.m_CustomStart);
-				over.m_CustomStart = Entity.Null;
+				comp.m_StartNode = over.MOriginalStart;
+				if (EntityManager.Exists(over.MCustomStart))
+					EntityManager.DestroyEntity(over.MCustomStart);
+				over.MCustomStart = Entity.Null;
 				compChanged = true;
 			}
 
 			// --- end node ---
-			if (math.abs(stretch.m_EndTwist) > 0.0005f)
+			if (math.abs(stretch.MEndTwist) > 0.0005f)
 			{
-				float slope = math.tan(math.radians(stretch.m_EndTwist));
-				if (over.m_CustomEnd != Entity.Null && EntityManager.Exists(over.m_CustomEnd))
-					EntityManager.DestroyEntity(over.m_CustomEnd);
+				float slope = math.tan(math.radians(stretch.MEndTwist));
+				if (over.MCustomEnd != Entity.Null && EntityManager.Exists(over.MCustomEnd))
+					EntityManager.DestroyEntity(over.MCustomEnd);
 
-				Entity src = (over.m_OriginalEnd != Entity.Null && EntityManager.Exists(over.m_OriginalEnd))
-					? over.m_OriginalEnd : comp.m_EndNode;
-				over.m_OriginalEnd = src;
+				Entity src = (over.MOriginalEnd != Entity.Null && EntityManager.Exists(over.MOriginalEnd))
+					? over.MOriginalEnd : comp.m_EndNode;
+				over.MOriginalEnd = src;
 
 				Entity clone = EntityManager.Instantiate(src);
 				if (EntityManager.HasComponent<Game.Common.Created>(clone))
@@ -248,16 +248,16 @@ if (math.abs(twistComp.m_StartTwist) > 0.0005f)
 					}
 				}
 
-				over.m_CustomEnd = clone;
+				over.MCustomEnd = clone;
 				comp.m_EndNode   = clone;
 				compChanged = true;
 			}
-			else if (over.m_CustomEnd != Entity.Null)
+			else if (over.MCustomEnd != Entity.Null)
 			{
-				comp.m_EndNode = over.m_OriginalEnd;
-				if (EntityManager.Exists(over.m_CustomEnd))
-					EntityManager.DestroyEntity(over.m_CustomEnd);
-				over.m_CustomEnd = Entity.Null;
+				comp.m_EndNode = over.MOriginalEnd;
+				if (EntityManager.Exists(over.MCustomEnd))
+					EntityManager.DestroyEntity(over.MCustomEnd);
+				over.MCustomEnd = Entity.Null;
 				compChanged = true;
 			}
 

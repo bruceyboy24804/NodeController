@@ -7,8 +7,8 @@
 
 	public struct BezierTrajectory : ITrajectory
 	{
-		public const float curveT = 0.3f;
-		public const float straightT = 0.15f;
+		public const float CurveT = 0.3f;
+		public const float StraightT = 0.15f;
 
 		public TrajectoryType TrajectoryType => TrajectoryType.Bezier;
 		public Bezier4x3 Curve;
@@ -100,15 +100,15 @@
 		{
 			float3 a = startPos;
 			float3 d = endPos;
-			float3 sDir = data.normalize
+			float3 sDir = data.Normalize
 				? math.normalizesafe((float3)startDir) : (float3)startDir;
-			float3 eDir = data.normalize
+			float3 eDir = data.Normalize
 				? math.normalizesafe((float3)endDir) : (float3)endDir;
 
 			startT = 0f;
 			endT = 0f;
 
-			if (data.forceStraight || math.distance(a, d) < 0.001f
+			if (data.ForceStraight || math.distance(a, d) < 0.001f
 				|| math.dot(sDir.xz, eDir.xz) < -0.999f)
 				return NetUtils.StraightCurve(a, d);
 
@@ -332,47 +332,47 @@
 			public static Data Default =>
 				new Data(null, null, true, false);
 
-			public float startStraightT;
-			public float endStraightT;
+			public float StartStraightT;
+			public float EndStraightT;
 
-			public float startCurveT;
-			public float endCurveT;
+			public float StartCurveT;
+			public float EndCurveT;
 
-			public bool normalize;
-			public bool forceStraight;
+			public bool Normalize;
+			public bool ForceStraight;
 
 			public Data(bool normalize, bool smoothStart,
 				bool smoothEnd, bool forceStraight = false)
 			{
-				startStraightT = smoothStart ? curveT : straightT;
-				endStraightT = smoothEnd ? curveT : straightT;
-				startCurveT = curveT;
-				endCurveT = curveT;
-				this.normalize = normalize;
-				this.forceStraight = forceStraight;
+				StartStraightT = smoothStart ? CurveT : StraightT;
+				EndStraightT = smoothEnd ? CurveT : StraightT;
+				StartCurveT = CurveT;
+				EndCurveT = CurveT;
+				this.Normalize = normalize;
+				this.ForceStraight = forceStraight;
 			}
 
-			public Data(float? startT = curveT, float? endT = curveT,
+			public Data(float? startT = CurveT, float? endT = CurveT,
 				bool normalize = true, bool forceStraight = false)
 			{
-				startStraightT = startT ?? straightT;
-				endStraightT = endT ?? straightT;
-				startCurveT = startT ?? curveT;
-				endCurveT = endT ?? curveT;
-				this.normalize = normalize;
-				this.forceStraight = forceStraight;
+				StartStraightT = startT ?? StraightT;
+				EndStraightT = endT ?? StraightT;
+				StartCurveT = startT ?? CurveT;
+				EndCurveT = endT ?? CurveT;
+				this.Normalize = normalize;
+				this.ForceStraight = forceStraight;
 			}
 
 			public Data(float? startStraightT, float? endStraightT,
 				float? startCurveT, float? endCurveT,
 				bool normalize = true, bool forceStraight = false)
 			{
-				this.startStraightT = startStraightT ?? straightT;
-				this.endStraightT = endStraightT ?? straightT;
-				this.startCurveT = startCurveT ?? curveT;
-				this.endCurveT = endCurveT ?? curveT;
-				this.normalize = normalize;
-				this.forceStraight = forceStraight;
+				this.StartStraightT = startStraightT ?? StraightT;
+				this.EndStraightT = endStraightT ?? StraightT;
+				this.StartCurveT = startCurveT ?? CurveT;
+				this.EndCurveT = endCurveT ?? CurveT;
+				this.Normalize = normalize;
+				this.ForceStraight = forceStraight;
 			}
 		}
 	}

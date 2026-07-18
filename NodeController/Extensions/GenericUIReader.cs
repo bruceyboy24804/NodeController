@@ -10,7 +10,7 @@ namespace NodeController.Extensions {
 
     public class GenericUIReader<T> : IReader<T>
     {
-        private static readonly Dictionary<Type, object> _readers = (Dictionary<Type, object>)typeof(ValueReaders).GetField("s_Readers", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        private static readonly Dictionary<Type, object> Readers = (Dictionary<Type, object>)typeof(ValueReaders).GetField("s_Readers", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
 
         public static IReader<T> Create()
         {
@@ -21,7 +21,7 @@ namespace NodeController.Extensions {
 
         private static object Create(Type type)
         {
-            if (_readers.TryGetValue(type, out var valueReader))
+            if (Readers.TryGetValue(type, out var valueReader))
             {
                 return valueReader;
             }
@@ -31,7 +31,7 @@ namespace NodeController.Extensions {
                 return Activator.CreateInstance(typeof(ValueReader<>).MakeGenericType(type));
             }
 
-            return _readers[type] = new GenericUIReader<T>();
+            return Readers[type] = new GenericUIReader<T>();
         }
 
         public void Read(IJsonReader reader, out T value)

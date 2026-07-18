@@ -1,17 +1,19 @@
-﻿namespace NodeController.Main.Tools.ToolModes {
+﻿using System;
+using System.Collections.Generic;
+using Game.UI.Tooltip;
+using Colossal.Mathematics;
+using Game.Input;
+using UnityEngine.InputSystem;
+
+namespace NodeController.Main.Tools.ToolModes {
 	using Game.Common;
-	using Game.Input;
 	using Game.Net;
-	using Game.Rendering;
-	using Colossal.Mathematics;
 	using Unity.Entities;
 	using Unity.Mathematics;
 	using UnityEngine;
-	using NodeController.Domain.Common;
-	using NodeController.Domain.Components;
-	using NodeController.Extensions;
-	using NodeController.Main.Helpers;
-	using NodeController.Main.Rendering;
+	using Domain.Common;
+	using Helpers;
+	using Rendering;
 
 	public abstract class NodeControllerToolMode
 	{
@@ -22,20 +24,26 @@
 		protected NodeControllerManager Manager => Tool.Manager;
 		protected EntityManager EntityManager => Tool.EntityManager;
 
-		public bool ShiftHeld { get; set; }
-		public bool CtrlHeld { get; set; }
-		public bool AltHeld { get; set; }
+		
 
-		protected bool OnlyShiftHeld => ShiftHeld && !CtrlHeld && !AltHeld;
-		protected bool OnlyCtrlHeld => CtrlHeld && !ShiftHeld && !AltHeld;
-		protected bool OnlyAltHeld => AltHeld && !ShiftHeld && !CtrlHeld;
+		
+
+		
+
+		protected bool OnlyShiftHeld => HardcodedInput.IsOnlyShiftHeld(Keyboard.current);
+		protected bool OnlyCtrlHeld  => HardcodedInput.IsOnlyCtrlHeld(Keyboard.current);
+		protected bool OnlyAltHeld   => HardcodedInput.IsOnlyAltHeld(Keyboard.current);
+		protected bool ShiftHeld     => HardcodedInput.IsShiftHeld(Keyboard.current);
+		protected bool CtrlHeld      => HardcodedInput.IsCtrlHeld(Keyboard.current);
+		protected bool AltHeld       => HardcodedInput.IsAltHeld(Keyboard.current);
 
 		protected int GetModifierState()
 		{
+			var kb = Keyboard.current;
 			int state = 0;
-			if (AltHeld) state += 1;
-			if (CtrlHeld) state += 2;
-			if (ShiftHeld) state += 4;
+			if (HardcodedInput.IsAltHeld(kb)) state += 1;
+			if (HardcodedInput.IsCtrlHeld(kb)) state += 2;
+			if (HardcodedInput.IsShiftHeld(kb)) state += 4;
 			return state;
 		}
 
@@ -75,23 +83,20 @@
 
 		public virtual void OnMouseDrag(float3 mouseWorldPos) { }
 
-		public abstract void RenderOverlay(NCOverlayRenderSystem renderer);
+		public abstract void RenderOverlay(NcOverlayRenderSystem renderer);
 
+		public virtual IReadOnlyList<ITooltipEntry> GetHintTooltips(ProxyAction leftMouse, ProxyAction rightMouse)
+			=> Array.Empty<ITooltipEntry>();
 
-		public virtual void OnHandleClick(Entity handle) { }
-
-		public virtual void OnHandleDragStart(Entity handle) { }
-
-		public virtual void OnHandleDragging(Entity handle) { }
-
-		public virtual void OnHandleDragEnd(Entity handle) { }
-
-		public virtual string GetToolInfo() => null;
-
-		public virtual string[] GetModifierHints() => null;
-
-		public virtual ProxyAction[] GetHintActions() => null;
-
+		public virtual IReadOnlyList<ITooltipEntry> GetHintTooltips(
+			ProxyAction leftMouse,
+			ProxyAction rightMouse,
+			ProxyAction preciseRotation)
+		{
+			return GetHintTooltips(leftMouse, rightMouse);
+		}
+		public virtual ProxyAction[] GetActions() => null;
+		
 		public virtual bool GetExtraInfo(
 			out string text, out Color color, out float size,
 			out float3 position, out float3 direction)
@@ -115,6 +120,7 @@
 			return Tool.ResolveNodeFromHit(entity, hit);
 		}
 
+		
 		protected float3 GetRayPosition(float height)
 		{
 			return Tool.GetRayPosition(height);
@@ -127,11 +133,7 @@
 		{
 			if (segEnd == null) return;
 
-			var segEntity = segEnd.SegmentEntity;
-			if (!EntityManager.HasComponent<Curve>(segEntity)) return;
-
-			var curve = EntityManager.GetComponentData<Curve>(segEntity);
-			var bezier = curve.m_Bezier;
+			var bezier = EntityManager.GetComponentData<Curve>(segEnd.SegmentEntity).m_Bezier;
 
 			if (segEnd.IsStartNode)
 			{
@@ -144,11 +146,19 @@
 				bezier.c = newControlPoint;
 			}
 
-			curve.m_Bezier = bezier;
-			EntityManager.SetComponentData(segEntity, curve);
+			ApplyBezierModification(segEnd, bezier);
+		}
 
-			segEnd.Endpoint = newEndpoint;
-			segEnd.ControlPoint = newControlPoint;
+		protected void ApplyBezierModification(
+			SegmentEndData segEnd,
+			Bezier4x3 bezier)
+		{
+			if (segEnd == null) return;
+
+			Tool.WriteCurveAll(segEnd, bezier);
+
+			segEnd.Endpoint = segEnd.IsStartNode ? bezier.a : bezier.d;
+			segEnd.ControlPoint = segEnd.IsStartNode ? bezier.b : bezier.c;
 
 			Tool.MarkEdgeAndNodeUpdated(segEnd.NodeEntity);
 		}

@@ -7,9 +7,9 @@ namespace NodeController.Domain.Components {
 	/// Written by <c>NodeControllerManager.PersistNodeToECS</c> when the user
 	/// deselects or the tool stops; read back on <c>SelectNode</c>.
 	/// </summary>
-	public struct NC_NodeData : IComponentData, ISerializable
+	public struct NcNodeData : IComponentData, ISerializable
 	{
-		private const int kVersion = 1;
+		private const int KVersion = 1;
 
 		/// <summary><see cref="Domain.Common.NodeStyleType"/> cast to int.</summary>
 		public int StyleType;
@@ -22,7 +22,7 @@ namespace NodeController.Domain.Components {
 
 		public void Serialize<TWriter>(TWriter writer) where TWriter : IWriter
 		{
-			writer.Write(kVersion);
+			writer.Write(KVersion);
 			writer.Write(StyleType);
 			writer.Write(Shift);
 			writer.Write(HideNodeMarkings);
