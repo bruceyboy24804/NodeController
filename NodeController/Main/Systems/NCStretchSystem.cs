@@ -9,6 +9,7 @@ namespace NodeController.Main.Systems {
 	using Unity.Collections;
 	using Unity.Entities;
 	using Unity.Mathematics;
+	using NodeController.Domain.Common;
 	using NodeController.Domain.Components;
 
 	/// <summary>
@@ -115,9 +116,8 @@ if (math.abs(twistComp.MStartTwist) > 0.0005f)
 						{
 							var tang  = math.normalizesafe((edgeCurve.b - edgeCurve.a).xz);
 							var perp  = new float2(-tang.y, tang.x);
-							var slope = math.tan(math.radians(twistComp.MStartTwist));
 							var lat   = math.dot((laneCurve.m_Bezier.a - edgeCurve.a).xz, perp);
-							var dy    = lat * slope;
+							var dy    = TwistMath.LateralHeight(lat, twistComp.MStartTwist);
 							laneCurve.m_Bezier.a += new float3(0, dy, 0);
 							laneCurve.m_Bezier.b += new float3(0, dy, 0);
 							laneChanged = true;
@@ -127,9 +127,8 @@ if (math.abs(twistComp.MStartTwist) > 0.0005f)
 							{
 								var tang  = math.normalizesafe((edgeCurve.d - edgeCurve.c).xz);
 								var perp  = new float2(-tang.y, tang.x);
-								var slope = math.tan(math.radians(twistComp.MEndTwist));
 								var lat   = math.dot((laneCurve.m_Bezier.d - edgeCurve.d).xz, perp);
-								var dy    = lat * slope;
+								var dy    = TwistMath.LateralHeight(lat, twistComp.MEndTwist);
 								laneCurve.m_Bezier.d += new float3(0, dy, 0);
 								laneCurve.m_Bezier.c += new float3(0, dy, 0);
 								laneChanged = true;
@@ -139,6 +138,9 @@ if (math.abs(twistComp.MStartTwist) > 0.0005f)
 								EntityManager.SetComponentData(laneEntity, laneCurve);
 						}
 					}
+
+					// Node lanes are built separately, so make them meet the adjusted edge lanes.
+					AlignNodeLanes(entity, twistComp);
 
 					// Clone the composition node entities and modify their NetCompositionLane
 					// Y positions so rail/track rendering respects the twist angle.
@@ -179,36 +181,14 @@ if (math.abs(twistComp.MStartTwist) > 0.0005f)
 			// --- start node ---
 			if (math.abs(stretch.MStartTwist) > 0.0005f)
 			{
-				float slope = math.tan(math.radians(stretch.MStartTwist));
-				// destroy stale clone
-				if (over.MCustomStart != Entity.Null && EntityManager.Exists(over.MCustomStart))
-					EntityManager.DestroyEntity(over.MCustomStart);
-
 				Entity src = (over.MOriginalStart != Entity.Null && EntityManager.Exists(over.MOriginalStart))
 					? over.MOriginalStart : comp.m_StartNode;
 				over.MOriginalStart = src;
 
-				Entity clone = EntityManager.Instantiate(src);
-				// prevent game systems from treating our clone as a new net composition
-				if (EntityManager.HasComponent<Game.Common.Created>(clone))
-					EntityManager.RemoveComponent<Game.Common.Created>(clone);
-				if (EntityManager.HasComponent<Game.Common.Updated>(clone))
-					EntityManager.RemoveComponent<Game.Common.Updated>(clone);
-
-				if (EntityManager.HasBuffer<Game.Prefabs.NetCompositionLane>(clone))
-				{
-					var lanes = EntityManager.GetBuffer<Game.Prefabs.NetCompositionLane>(clone);
-					for (int j = 0; j < lanes.Length; j++)
-					{
-						var l = lanes[j];
-						l.m_Position.y = l.m_Position.x * slope;
-						lanes[j] = l;
-					}
-				}
-
+				Entity clone = GetTwistedComposition(over.MCustomStart, src, stretch.MStartTwist);
+				compChanged |= clone != over.MCustomStart || comp.m_StartNode != clone;
 				over.MCustomStart = clone;
-				comp.m_StartNode   = clone;
-				compChanged = true;
+				comp.m_StartNode  = clone;
 			}
 			else if (over.MCustomStart != Entity.Null)
 			{
@@ -223,34 +203,14 @@ if (math.abs(twistComp.MStartTwist) > 0.0005f)
 			// --- end node ---
 			if (math.abs(stretch.MEndTwist) > 0.0005f)
 			{
-				float slope = math.tan(math.radians(stretch.MEndTwist));
-				if (over.MCustomEnd != Entity.Null && EntityManager.Exists(over.MCustomEnd))
-					EntityManager.DestroyEntity(over.MCustomEnd);
-
 				Entity src = (over.MOriginalEnd != Entity.Null && EntityManager.Exists(over.MOriginalEnd))
 					? over.MOriginalEnd : comp.m_EndNode;
 				over.MOriginalEnd = src;
 
-				Entity clone = EntityManager.Instantiate(src);
-				if (EntityManager.HasComponent<Game.Common.Created>(clone))
-					EntityManager.RemoveComponent<Game.Common.Created>(clone);
-				if (EntityManager.HasComponent<Game.Common.Updated>(clone))
-					EntityManager.RemoveComponent<Game.Common.Updated>(clone);
-
-				if (EntityManager.HasBuffer<Game.Prefabs.NetCompositionLane>(clone))
-				{
-					var lanes = EntityManager.GetBuffer<Game.Prefabs.NetCompositionLane>(clone);
-					for (int j = 0; j < lanes.Length; j++)
-					{
-						var l = lanes[j];
-						l.m_Position.y = l.m_Position.x * slope;
-						lanes[j] = l;
-					}
-				}
-
+				Entity clone = GetTwistedComposition(over.MCustomEnd, src, stretch.MEndTwist);
+				compChanged |= clone != over.MCustomEnd || comp.m_EndNode != clone;
 				over.MCustomEnd = clone;
-				comp.m_EndNode   = clone;
-				compChanged = true;
+				comp.m_EndNode  = clone;
 			}
 			else if (over.MCustomEnd != Entity.Null)
 			{
@@ -269,6 +229,140 @@ if (math.abs(twistComp.MStartTwist) > 0.0005f)
 				else
 					EntityManager.AddComponentData(edge, over);
 			}
+		}
+
+		/// <summary>
+		/// Returns <paramref name="existing"/> when it already holds the banked lane heights
+		/// for <paramref name="degrees"/>; otherwise replaces it with a fresh clone of
+		/// <paramref name="source"/>. Composition x is positive to the right.
+		/// </summary>
+		private Entity GetTwistedComposition(Entity existing, Entity source, float degrees)
+		{
+			bool hasLanes = EntityManager.HasBuffer<Game.Prefabs.NetCompositionLane>(source);
+			if (existing != Entity.Null && EntityManager.Exists(existing))
+			{
+				if (hasLanes && MatchesTwist(existing, source, degrees))
+					return existing;
+				EntityManager.DestroyEntity(existing);
+			}
+
+			Entity clone = EntityManager.Instantiate(source);
+			// prevent game systems from treating our clone as a new net composition
+			if (EntityManager.HasComponent<Created>(clone))
+				EntityManager.RemoveComponent<Created>(clone);
+			if (EntityManager.HasComponent<Updated>(clone))
+				EntityManager.RemoveComponent<Updated>(clone);
+
+			if (hasLanes)
+			{
+				var lanes = EntityManager.GetBuffer<Game.Prefabs.NetCompositionLane>(clone);
+				for (int j = 0; j < lanes.Length; j++)
+				{
+					var l = lanes[j];
+					l.m_Position.y += TwistMath.LateralHeight(-l.m_Position.x, degrees);
+					lanes[j] = l;
+				}
+			}
+			return clone;
+		}
+
+		private bool MatchesTwist(Entity clone, Entity source, float degrees)
+		{
+			if (!EntityManager.HasBuffer<Game.Prefabs.NetCompositionLane>(clone)) return false;
+			var cloned = EntityManager.GetBuffer<Game.Prefabs.NetCompositionLane>(clone, isReadOnly: true);
+			var original = EntityManager.GetBuffer<Game.Prefabs.NetCompositionLane>(source, isReadOnly: true);
+			if (cloned.Length != original.Length) return false;
+			for (int i = 0; i < cloned.Length; i++)
+			{
+				float expected = original[i].m_Position.y
+					+ TwistMath.LateralHeight(-original[i].m_Position.x, degrees);
+				if (math.abs(cloned[i].m_Position.y - expected) > 0.0005f) return false;
+			}
+			return true;
+		}
+
+		/// <summary>
+		/// Moves each track lane of the edge's nodes to the height of the edge lane it joins.
+		/// Heights are set absolutely, so running again on unchanged lanes does nothing.
+		/// Only twisted ends are visited, and only joining lane ends move.
+		/// </summary>
+		private void AlignNodeLanes(Entity edge, NcTwist twist)
+		{
+			if (!EntityManager.HasBuffer<SubLane>(edge) || !EntityManager.HasComponent<Edge>(edge)) return;
+			var ends = EntityManager.GetComponentData<Edge>(edge);
+
+			var changed = new NativeList<Entity>(Allocator.Temp);
+			var edgeLanes = EntityManager.GetBuffer<SubLane>(edge, isReadOnly: true);
+			if (math.abs(twist.MStartTwist) > 0.0005f) AlignLanesAtNode(edgeLanes, ends.m_Start, changed);
+			if (math.abs(twist.MEndTwist) > 0.0005f) AlignLanesAtNode(edgeLanes, ends.m_End, changed);
+
+			foreach (var lane in changed)
+				EntityManager.AddComponent<BatchesUpdated>(lane);
+			changed.Dispose();
+		}
+
+		private void AlignLanesAtNode(DynamicBuffer<SubLane> edgeLanes, Entity node, NativeList<Entity> changed)
+		{
+			if (!EntityManager.HasBuffer<SubLane>(node)) return;
+			var nodeLanes = EntityManager.GetBuffer<SubLane>(node, isReadOnly: true);
+
+			for (int n = 0; n < nodeLanes.Length; n++)
+			{
+				var nodeLaneEntity = nodeLanes[n].m_SubLane;
+				if (!EntityManager.HasComponent<TrackLane>(nodeLaneEntity)
+				    || !EntityManager.HasComponent<Lane>(nodeLaneEntity)
+				    || !EntityManager.HasComponent<Curve>(nodeLaneEntity))
+					continue;
+
+				var nodeLane = EntityManager.GetComponentData<Lane>(nodeLaneEntity);
+				var curve = EntityManager.GetComponentData<Curve>(nodeLaneEntity);
+				bool moved = false;
+
+				for (int e = 0; e < edgeLanes.Length; e++)
+				{
+					var edgeLaneEntity = edgeLanes[e].m_SubLane;
+					if (!EntityManager.HasComponent<Lane>(edgeLaneEntity)
+					    || !EntityManager.HasComponent<Curve>(edgeLaneEntity))
+						continue;
+
+					var edgeLane = EntityManager.GetComponentData<Lane>(edgeLaneEntity);
+					var edgeBezier = EntityManager.GetComponentData<Curve>(edgeLaneEntity).m_Bezier;
+
+					if (nodeLane.m_StartNode.Equals(edgeLane.m_EndNode))
+						moved |= SetStartHeight(ref curve.m_Bezier, edgeBezier.d.y);
+					else if (nodeLane.m_StartNode.Equals(edgeLane.m_StartNode))
+						moved |= SetStartHeight(ref curve.m_Bezier, edgeBezier.a.y);
+
+					if (nodeLane.m_EndNode.Equals(edgeLane.m_StartNode))
+						moved |= SetEndHeight(ref curve.m_Bezier, edgeBezier.a.y);
+					else if (nodeLane.m_EndNode.Equals(edgeLane.m_EndNode))
+						moved |= SetEndHeight(ref curve.m_Bezier, edgeBezier.d.y);
+				}
+
+				if (moved)
+				{
+					EntityManager.SetComponentData(nodeLaneEntity, curve);
+					changed.Add(nodeLaneEntity);
+				}
+			}
+		}
+
+		private static bool SetStartHeight(ref Bezier4x3 bezier, float y)
+		{
+			float dy = y - bezier.a.y;
+			if (math.abs(dy) < 0.0005f) return false;
+			bezier.a.y += dy;
+			bezier.b.y += dy;
+			return true;
+		}
+
+		private static bool SetEndHeight(ref Bezier4x3 bezier, float y)
+		{
+			float dy = y - bezier.d.y;
+			if (math.abs(dy) < 0.0005f) return false;
+			bezier.d.y += dy;
+			bezier.c.y += dy;
+			return true;
 		}
 
 		// ------------------------------------------------------------------ helpers
