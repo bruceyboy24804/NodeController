@@ -32,12 +32,16 @@ namespace NodeController.Main.Systems
 				.WithAll<NcTwist>()
 				.Build(this);
 			RequireForUpdate(_mTrainQuery);
+			RequireForUpdate(_mTwistedEdgeQuery);
 		}
 
 		protected override void OnUpdate()
 		{
 			using var edges = _mTwistedEdgeQuery.ToEntityArray(Allocator.Temp);
 			using var ends = TwistLaneSampler.BuildLaneEnds(EntityManager, edges, Allocator.Temp);
+			if (ends.IsEmpty)
+				return;
+
 			using var trains = _mTrainQuery.ToEntityArray(Allocator.Temp);
 
 			foreach (var train in trains)
@@ -50,12 +54,13 @@ namespace NodeController.Main.Systems
 					TwistLaneSampler.RollAt(EntityManager, lanes.m_Front.m_Lane, pose.m_Position, forward, ends)
 					+ TwistLaneSampler.RollAt(EntityManager, lanes.m_Rear.m_Lane, pose.m_Position, forward, ends));
 
+				// ObjectInterpolateSystem rewrites the pose each frame, so flat track needs no write.
+				if (math.abs(roll) < 0.001f)
+					continue;
+
 				quaternion banked = math.mul(
 					quaternion.LookRotationSafe(forward, math.up()),
 					quaternion.RotateZ(math.radians(roll)));
-
-				if (math.abs(math.dot(banked.value, pose.m_Rotation.value)) > 0.999999f)
-					continue;
 
 				pose.m_Rotation = banked;
 				EntityManager.SetComponentData(train, pose);

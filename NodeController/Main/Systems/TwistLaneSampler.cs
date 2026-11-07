@@ -34,6 +34,9 @@ namespace NodeController.Main.Systems
 					continue;
 
 				var twist = em.GetComponentData<NcTwist>(edge);
+				if (math.abs(twist.MStartTwist) <= 0.0005f && math.abs(twist.MEndTwist) <= 0.0005f)
+					continue;
+
 				var bezier = em.GetComponentData<Curve>(edge).m_Bezier;
 				var subLanes = em.GetBuffer<SubLane>(edge, isReadOnly: true);
 				for (int i = 0; i < subLanes.Length; i++)
