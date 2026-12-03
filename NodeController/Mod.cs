@@ -62,9 +62,8 @@ namespace NodeController {
             updateSystem.UpdateAt<NcTooltipSystem>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAt<NcOverlayRenderSystem>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAfter<NcVehicleBankingSystem, ObjectInterpolateSystem>(SystemUpdatePhase.Rendering);
-            // NcBankingSystem stays off: lane instances are translation-only, with the curve in
-            // CurveMatrix, so rolling the instance turns it around world Z instead of the lane.
-            //updateSystem.UpdateAfter<NcBankingSystem, BatchDataSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAfter<NcBankingSystem, BatchDataSystem>(SystemUpdatePhase.Rendering);
+            updateSystem.UpdateAfter<NcStretchSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
             updateSystem.UpdateAfter<NcStretchSystem, SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
             //updateSystem.UpdateAfter<NcCornerOffsetSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
             //updateSystem.UpdateAfter<NcCornerOffsetSystem, SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
