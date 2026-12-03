@@ -170,7 +170,7 @@
 				OutlineColor = outlineColor,
 				FillColor = fillColor,
 				OutlineWidth = outlineWidth,
-				Style = style,
+				Style = style | OverlayRenderSystem.StyleFlags.Projected,
 				Width = width,
 				Roundness = roundness
 			});
@@ -195,7 +195,7 @@
 				OutlineColor = outlineColor,
 				FillColor = fillColor,
 				OutlineWidth = outlineWidth,
-				Style = style,
+				Style = style | OverlayRenderSystem.StyleFlags.Projected,
 				DashLengths = dashLengths,
 				Diameter = diameter
 			});
@@ -221,7 +221,7 @@
 				OutlineColor = outlineColor,
 				FillColor = fillColor,
 				OutlineWidth = outlineWidth,
-				Style = style,
+				Style = style | OverlayRenderSystem.StyleFlags.Projected,
 				DashLengths = dashLengths,
 				Diameter = diameter
 			});
@@ -239,7 +239,7 @@
 				OutlineColor = outlineColor,
 				FillColor = fillColor,
 				OutlineWidth = outlineWidth,
-				Style = style,
+				Style = style | OverlayRenderSystem.StyleFlags.Projected,
 				Width = width,
 				Roundness = roundness
 			});
@@ -265,7 +265,7 @@
 				OutlineColor = outlineColor,
 				FillColor = fillColor,
 				OutlineWidth = outlineWidth,
-				Style = style,
+				Style = style | OverlayRenderSystem.StyleFlags.Projected,
 				Width = width,
 				DashLength = dashLength,
 				GapLength = gapLength
@@ -294,7 +294,7 @@
 				OutlineColor = outlineColor,
 				FillColor = fillColor,
 				OutlineWidth = outlineWidth,
-				Style = style,
+				Style = style | OverlayRenderSystem.StyleFlags.Projected,
 				Width = width,
 				DashLength = dashLength,
 				GapLength = gapLength

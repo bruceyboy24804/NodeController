@@ -1,5 +1,6 @@
 ﻿namespace NodeController.Main.Tools.ToolModes
 {
+    using Colossal.Mathematics;
     using Game.Input;
     using Game.Net;
     using Unity.Entities;
@@ -23,6 +24,12 @@
 
         /// <summary>The NcCornerOffset field value at drag start (so we add incrementally).</summary>
         private float3 _cachedBaseOffset;
+
+        /// <summary>The corner's slide value at drag start.</summary>
+        private float _cachedBaseSlide;
+
+        /// <summary>The corner's edge curve at drag start, with its a point at the node.</summary>
+        private Bezier4x3 _cachedEdgeCurve;
 
         private float _cachedDeltaHeight;
         private int _wasModifierState;
@@ -49,12 +56,6 @@
 
             if (SegmentEnd == null) return;
 
-            if (SegmentEnd.Mode != Mode.FreeForm)
-            {
-                SegmentEnd = null;
-                return;
-            }
-
             SegmentEnd.UpdateOverlayPositions(EntityManager);
 
             _isStartNode = SegmentEnd.IsStartNode;
@@ -67,6 +68,8 @@
                 ? EntityManager.GetComponentData<NcCornerOffset>(segEntity)
                 : new NcCornerOffset();
             _cachedBaseOffset = GetCornerField(existing);
+            _cachedBaseSlide = GetSlideField(existing);
+            _cachedEdgeCurve = Corner == SideType.Left ? SegmentEnd.LeftFullCurve : SegmentEnd.RightFullCurve;
 
             Tool.PlayDragStartSound();
         }
@@ -83,6 +86,15 @@
         public override void OnMouseDrag(float3 mouseWorldPos)
         {
             if (SegmentEnd == null) return;
+
+            var tangent = GetEdgeTangent();
+
+            // Outside FreeForm the corner only slides along the road, like the CS1 Node Controller.
+            if (SegmentEnd.Mode != Mode.FreeForm)
+            {
+                ApplySlide(_cachedBaseSlide + GetDistanceAlongEdge(GetRayPosition(_cachedDragOrigin.y)));
+                return;
+            }
 
             float3 worldDelta;
             if (OnlyShiftHeld)
@@ -105,17 +117,66 @@
                 worldDelta.y = 0f;
             }
 
-            if (OnlyCtrlHeld || OnlyAltHeld)
+            var localDelta = NcCornerOffset.ToLocal(worldDelta, tangent);
+            if (OnlyCtrlHeld) localDelta.z = 0f;
+            else if (OnlyAltHeld) localDelta.x = 0f;
+
+            ApplyOffset(_cachedBaseOffset + localDelta);
+        }
+
+        /// <summary>Signed distance from the drag start to the mouse, measured along the corner's edge curve.</summary>
+        private float GetDistanceAlongEdge(float3 mousePos)
+        {
+            var edge = _cachedEdgeCurve.xz;
+            MathUtils.Distance(edge, mousePos.xz, out var t);
+            if (t > 0f) return MathUtils.Length(edge, new Bounds1(0f, t));
+
+            // Behind the corner: the curve ends here, so continue along its end tangent.
+            return math.dot(mousePos.xz - edge.a, math.normalizesafe(edge.b - edge.a));
+        }
+
+        private void ApplySlide(float slide)
+        {
+            var segEntity = SegmentEnd.SegmentEntity;
+            var hasOffset = EntityManager.HasComponent<NcCornerOffset>(segEntity);
+            var comp = hasOffset ? EntityManager.GetComponentData<NcCornerOffset>(segEntity) : new NcCornerOffset();
+
+            SetSlideField(ref comp, slide);
+
+            if (hasOffset)
+                EntityManager.SetComponentData(segEntity, comp);
+            else
+                EntityManager.AddComponentData(segEntity, comp);
+
+            Tool.MarkEdgeAndNodeUpdated(SegmentEnd.NodeEntity);
+        }
+
+        private float GetSlideField(in NcCornerOffset comp)
+        {
+            if (_isStartNode)
+                return Corner == SideType.Left ? comp.StartLeftSlide : comp.StartRightSlide;
+            return Corner == SideType.Left ? comp.EndRightSlide : comp.EndLeftSlide;
+        }
+
+        private void SetSlideField(ref NcCornerOffset comp, float value)
+        {
+            if (_isStartNode)
             {
-                var dirVec = _isStartNode ? SegmentEnd.LeftSide.OriginalDir : SegmentEnd.RightSide.OriginalDir;
-                var tangent =
-                    math.normalizesafe(new float3(((float3)(Vector3)dirVec).x, 0f, ((float3)(Vector3)dirVec).z));
-                var perp = new float3(-tangent.z, 0f, tangent.x);
-
-                worldDelta = OnlyCtrlHeld ? perp * math.dot(worldDelta, perp) : tangent * math.dot(worldDelta, tangent);
+                if (Corner == SideType.Left) comp.StartLeftSlide = value;
+                else comp.StartRightSlide = value;
             }
+            else
+            {
+                if (Corner == SideType.Left) comp.EndRightSlide = value;
+                else comp.EndLeftSlide = value;
+            }
+        }
 
-            ApplyOffset(_cachedBaseOffset + worldDelta);
+        /// <summary>Edge curve tangent at this end, matching the basis NcGeometrySystem uses.</summary>
+        private float3 GetEdgeTangent()
+        {
+            var bezier = EntityManager.GetComponentData<Curve>(SegmentEnd.SegmentEntity).m_Bezier;
+            return _isStartNode ? bezier.b - bezier.a : bezier.d - bezier.c;
         }
 
         public override void OnPrimaryMouseClicked() => ReturnToEdit();
@@ -175,20 +236,18 @@
 
             SegmentEnd.UpdateOverlayPositions(EntityManager);
 
-            var selectedNode = Tool.SelectedNode;
-            if (selectedNode == Entity.Null) return;
-
-            var segEnds = Manager.GetSegmentEnds(selectedNode);
-            if (segEnds == null) return;
-
-            for (int i = 0; i < segEnds.Count; i++)
+            // Same as the CS1 Node Controller: the corner's guide outside FreeForm, then this segment end only.
+            if (SegmentEnd.Mode != Mode.FreeForm)
             {
-                var edgeColor = Colors.GetOverlayColor(i);
-                segEnds[i].RenderContour(renderer, new OverlayData { Color = (Color)edgeColor }, fullCrossbar: true);
+                var side = Corner == SideType.Left ? SegmentEnd.LeftSide : SegmentEnd.RightSide;
+                side?.RenderGuides(renderer,
+                    new OverlayData { Color = (Color)Colors.White },
+                    new OverlayData { Color = (Color)Colors.Red },
+                    new OverlayData());
             }
 
             var segColor = (Color)Colors.GetOverlayColor(SegmentEnd.Index);
-            SegmentEnd.RenderContour(renderer, new OverlayData { Color = segColor, Width = 0.3f });
+            SegmentEnd.RenderContour(renderer, new OverlayData { Color = segColor, Width = 0.3f }, fullCrossbar: true);
 
             renderer.DrawCircle((Color)Colors.Yellow, (Color)Colors.Yellow, 0f, 0, new float2(0f, 1f), CornerPos,
                 SegmentEndData.CornerCenterRadius * 2f);
@@ -217,6 +276,13 @@
                 : new NcCornerOffset();
             var offset = GetCornerField(comp);
 
+            if (SegmentEnd.Mode != Mode.FreeForm)
+            {
+                text = $"{GetSlideField(comp):0.0}";
+                color = (Color)Colors.Yellow;
+                return true;
+            }
+
             if (OnlyShiftHeld)
             {
                 var ySign = offset.y < 0f ? "-" : offset.y > 0f ? "+" : "";
@@ -226,12 +292,8 @@
             }
             else
             {
-                var dirVec = _isStartNode ? SegmentEnd.LeftSide.OriginalDir : SegmentEnd.RightSide.OriginalDir;
-                var tangent =
-                    math.normalizesafe(new float3(((float3)(Vector3)dirVec).x, 0f, ((float3)(Vector3)dirVec).z));
-                var perp = new float3(-tangent.z, 0f, tangent.x);
-                var across = math.dot(new float3(offset.x, 0f, offset.z), perp);
-                var along = math.dot(new float3(offset.x, 0f, offset.z), tangent);
+                var across = offset.x;
+                var along = offset.z;
                 var xSign = across < 0f ? "-" : across > 0f ? "+" : "";
                 var zSign = along < 0f ? "-" : along > 0f ? "+" : "";
                 text = $"X: {xSign}{math.abs(across):0.0}\nY: {zSign}{math.abs(along):0.0}";

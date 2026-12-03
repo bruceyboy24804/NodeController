@@ -94,6 +94,7 @@
 			if (_selectedNode == Entity.Null) return;
 
 			RemoveStretchComponents(_selectedNode);
+			ClearCornerOffsets(_selectedNode);
 
 			// Prefer restoring from the stored OriginalEndpoint/OriginalControlPoint
 			// (correct even after save/load). Fall back to the ECS snapshot only when
@@ -137,6 +138,43 @@
 			SetMode(ToolModeType.Edit);
 		}
 
+		/// <summary>Clears corner offsets at this node, keeping those at each edge's other end.</summary>
+		private void ClearCornerOffsets(Entity nodeEntity)
+		{
+			var edgeIter = CreateEdgeIterator(nodeEntity);
+			EdgeIteratorValue iterVal;
+			while (edgeIter.GetNext(out iterVal))
+			{
+				ClearCornerOffset(iterVal.m_Edge, iterVal.m_End);
+			}
+		}
+
+		private void ClearCornerOffset(Entity edge, bool isEnd)
+		{
+			if (!EntityManager.HasComponent<Domain.Components.NcCornerOffset>(edge)) return;
+
+			var offset = EntityManager.GetComponentData<Domain.Components.NcCornerOffset>(edge);
+			if (isEnd)
+			{
+				offset.EndLeft = default;
+				offset.EndRight = default;
+				offset.EndLeftSlide = 0f;
+				offset.EndRightSlide = 0f;
+			}
+			else
+			{
+				offset.StartLeft = default;
+				offset.StartRight = default;
+				offset.StartLeftSlide = 0f;
+				offset.StartRightSlide = 0f;
+			}
+
+			if (offset.IsZero)
+				EntityManager.RemoveComponent<Domain.Components.NcCornerOffset>(edge);
+			else
+				EntityManager.SetComponentData(edge, offset);
+		}
+
 		public void ResetSegmentEnd(Entity segmentEntity)
 		{
 			if (_selectedNode == Entity.Null) return;
@@ -155,6 +193,8 @@
 			segEnd.Stretch = 1f;
 			segEnd.Twist = 0f;
 			segEnd.CrosswalkMode = CrosswalkMode.Default;
+
+			ClearCornerOffset(segmentEntity, !segEnd.IsStartNode);
 
 			// Reset stretch component for this edge only
 			WriteStretch(segEnd);

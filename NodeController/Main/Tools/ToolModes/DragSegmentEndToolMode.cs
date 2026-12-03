@@ -203,7 +203,15 @@ namespace NodeController.Main.Tools.ToolModes {
 			snappedDist = Mathf.Clamp(snappedDist, SegmentEnd.MinOffset, maxAllowed);
 
 			Bezier4x3 writeBezier;
-			if (snappedDist >= 0f)
+			if (snappedDist <= SegmentEnd.MinOffset && SegmentEnd.MinOffset > 0f)
+			{
+				// MinOffset is where the game's own corners already sit on the uncut curve, so the
+				// minimum means "original". Cutting the curve there would stack the game's corner
+				// clearance on top of the cut and the end could never get back to where it started.
+				snappedDist = SegmentEnd.MinOffset;
+				writeBezier = GetOriginalCurve();
+			}
+			else if (snappedDist >= 0f)
 			{
 				var snappedT   = SegmentEnd.RawSegmentBezier.Travel(snappedDist);
 				var subBezier  = SegmentEnd.RawSegmentBezier.Cut(snappedT, 1f);
@@ -239,6 +247,37 @@ namespace NodeController.Main.Tools.ToolModes {
 			SegmentEnd.SetRotate(CachedRotate, true);
 
 			ApplyBezierModification(SegmentEnd, writeBezier);
+		}
+
+		/// <summary>
+		/// The edge curve as it was before this node was edited, in edge direction.
+		/// The far end is kept as it is now, in case the node at the other end has moved it since.
+		/// </summary>
+		private Bezier4x3 GetOriginalCurve()
+		{
+			var raw = SegmentEnd.RawSegmentBezier.Curve;
+			var fallback = SegmentEnd.IsStartNode ? raw : MathUtils.Invert(raw);
+			if (!Manager.HasOriginalEcs(SegmentEnd.NodeEntity)) return fallback;
+
+			foreach (var edge in Manager.GetOriginalEcs(SegmentEnd.NodeEntity).Edges)
+			{
+				if (edge.EdgeEntity != SegmentEnd.SegmentEntity) continue;
+
+				var original = edge.Curve.m_Bezier;
+				var current = Manager.GetSegmentCurve(SegmentEnd.SegmentEntity);
+				if (SegmentEnd.IsStartNode && math.distancesq(original.d, current.d) > 0.0001f)
+				{
+					original.c = current.c;
+					original.d = current.d;
+				}
+				else if (!SegmentEnd.IsStartNode && math.distancesq(original.a, current.a) > 0.0001f)
+				{
+					original.a = current.a;
+					original.b = current.b;
+				}
+				return original;
+			}
+			return fallback;
 		}
 
 		private void DragFreeForm()
@@ -413,31 +452,14 @@ namespace NodeController.Main.Tools.ToolModes {
 
 			if (SegmentEnd.Mode != Mode.FreeForm)
 			{
-				var outlineColor = (Color)Colors.White;
-				var fillColor = new Color(1f, 1f, 1f, 0.15f);
-				var width = SegmentEndData.CenterRadius * 2f + 1f;
-				renderer.DrawCurve(outlineColor, fillColor, 0.15f, 0,
-					SegmentEnd.SegmentBezier.Curve, width, new float2(1f, 1f));
+				// Same order as the CS1 Node Controller: side guides, centre path, then the segment end.
+				SegmentEnd.RenderGuides(renderer, allow, forbidden, new OverlayData());
 
-				// Draw circles at the four bezier control points
-				var curve = SegmentEnd.SegmentBezier.Curve;
-				var dotDiameter = 1.5f;
-				var dotColor    = (Color)Colors.White;
-				renderer.DrawCircle(dotColor, curve.a, dotDiameter);
-				renderer.DrawCircle(dotColor, curve.b, dotDiameter);
-				renderer.DrawCircle(dotColor, curve.c, dotDiameter);
-				renderer.DrawCircle(dotColor, curve.d, dotDiameter);
-				// Draw lines connecting endpoint → control point on each end
-				renderer.DrawLine(dotColor, dotColor, 0f, 0,
-					new Line3.Segment(curve.a, curve.b), 0.1f, new float2(1f, 1f));
-				renderer.DrawLine(dotColor, dotColor, 0f, 0,
-					new Line3.Segment(curve.d, curve.c), 0.1f, new float2(1f, 1f));
+				renderer.DrawCurve((Color)Colors.White, SegmentEnd.SegmentBezier.Curve,
+					SegmentEndData.CenterRadius * 2f + 1f, new float2(0f, 0f));
 
 				SegmentEnd.Render(renderer, defaultData, defaultData,
 					new OverlayData { Color = yellowColor });
-
-				// Render guides after the contour so white/red lines appear on top.
-				SegmentEnd.RenderGuides(renderer, allow, forbidden, allow);
 			}
 			else
 			{

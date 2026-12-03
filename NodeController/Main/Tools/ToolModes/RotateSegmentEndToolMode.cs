@@ -319,7 +319,7 @@ namespace NodeController.Main.Tools.ToolModes {
 			{
 				var allow     = new OverlayData { Color = (Color)Colors.White };
 				var forbidden = new OverlayData { Color = (Color)Colors.Red };
-				SegmentEnd.RenderGuides(renderer, allow, forbidden, allow);
+				SegmentEnd.RenderGuides(renderer, allow, forbidden, new OverlayData());
 			}
 
 			var contourData = new OverlayData { Color = segColor, Width = 0.3f };

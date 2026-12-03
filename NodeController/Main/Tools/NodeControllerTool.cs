@@ -222,7 +222,7 @@ namespace NodeController.Main.Tools {
 				{ ToolModeType.DragEnd, new DragSegmentEndToolMode() },
 				{ ToolModeType.RotateEnd, new RotateSegmentEndToolMode() },
 				//{ ToolModeType.RotateCorner, new RotateCornerToolMode() },
-				//{ ToolModeType.DragCorner,   new DragCornerToolMode() },
+				{ ToolModeType.DragCorner,   new DragCornerToolMode() },
 				{ ToolModeType.Align, new AlignSegmentEndsToolMode() },
 				{ ToolModeType.ChangeMain, new ChangeMainSlopeDirectionToolMode() },
 			};

@@ -119,7 +119,8 @@ namespace NodeController.Main.Tools.ToolModes {
 						radius: SegmentEndData.CornerCenterRadius);
 				}
 
-				if (segEnd.Mode == Domain.Common.Mode.FreeForm && segEnd.IsRotateChangeable)
+				// Corner rotation is disabled for the corner-move prototype: these rings would intercept corner clicks.
+				if (false && segEnd.Mode == Domain.Common.Mode.FreeForm && segEnd.IsRotateChangeable)
 				{
 					Tool.CreateRotationHandle(
 						node, edge, EncodeCornerKey(idx, SideType.Left),
@@ -318,7 +319,7 @@ namespace NodeController.Main.Tools.ToolModes {
 				segEnd.Render(renderer, contourData, circleData, centerData);
 
 				// Corner drag dots — shown for all IsOffsetChangeable
-				/*if (segEnd.IsOffsetChangeable)
+				if (segEnd.IsOffsetChangeable)
 				{
 					foreach (var cornerSide in new[] { SideType.Left, SideType.Right })
 					{
@@ -331,7 +332,7 @@ namespace NodeController.Main.Tools.ToolModes {
 					}
 				}
 
-				// Corner rotate rings — FreeForm only
+				/* Corner rotate rings — FreeForm only
 				if (segEnd.Mode == Domain.Common.Mode.FreeForm && segEnd.IsRotateChangeable)
 				{
 					var transparent = new Color(0f, 0f, 0f, 0f);

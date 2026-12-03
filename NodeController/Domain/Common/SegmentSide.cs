@@ -527,42 +527,35 @@ namespace NodeController.Domain.Common {
 			NcOverlayRenderSystem renderer,
 			OverlayData dataAllow, OverlayData dataForbidden, OverlayData dataDefault)
 		{
-			// Always use the live trajectory so the guide aligns with the current contour crossbar.
-			var traj  = _final.RawTrajectory;
-			var mainT = _final.MainT;
-			var minT  = _final.MinT;
-			var defT  = _final.DefaultT;
+			var traj = _final.RawTrajectory;
+			var minT = _final.MinT;
+			var defT = _final.DefaultT;
 
-			if (traj.IsZero) return;
+			if (traj.IsZero || traj.Length <= 0f) return;
 
-			// Guide extends backward from the node corner into the extension region,
-			// showing how far the offset has pulled the node back from the road.
-			var offsetValue = SegmentData.OffsetValue;
-			var rawT = traj.Travel(0f, Mathf.Max(0f, AdditionalLength - offsetValue));
+			// Draw from the start of the trajectory up to the corner's live position,
+			// so the guide follows the corner while it is dragged.
+			var cornerPos = Type == SideType.Left ? SegmentData.LeftCornerPos : SegmentData.RightCornerPos;
+			var currentT = traj.ClosestPoint(cornerPos, out _, out _);
+			var minLengthT = 0.2f / traj.Length;
 
-			// rawT is in the extension (< mainT). Render from rawT toward the node corner.
-			var endT = mainT;
-			if (endT <= rawT) return;
-
-			var deltaT = traj.Length > 0f ? 0.2f / traj.Length : 0f;
-
-			if (minT <= rawT)
+			if (minT == 0f)
 			{
-				// No forbidden zone in range — all allowed.
-				if (endT - rawT >= deltaT)
-					RenderTrajectory(renderer, traj.Cut(rawT, endT), dataAllow);
+				if (currentT >= minLengthT)
+					RenderTrajectory(renderer, traj.Cut(0f, currentT), dataAllow);
 			}
 			else
 			{
+				// Red up to the minimum allowed position, then the normal colour.
 				dataForbidden.CutEnd = true;
 				dataAllow.CutStart = true;
 
-				var t = Math.Min(endT, minT);
-				if (t - rawT >= deltaT)
-					RenderTrajectory(renderer, traj.Cut(rawT, t), dataForbidden);
+				var forbiddenEndT = Math.Min(currentT, minT);
+				if (forbiddenEndT >= _final.DeltaT)
+					RenderTrajectory(renderer, traj.Cut(0f, forbiddenEndT), dataForbidden);
 
-				if (endT - minT >= deltaT)
-					RenderTrajectory(renderer, traj.Cut(minT, endT), dataAllow);
+				if (currentT - minT >= minLengthT)
+					RenderTrajectory(renderer, traj.Cut(minT, currentT), dataAllow);
 			}
 
 			dataDefault.Color ??= (UnityEngine.Color)Colors.Purple;

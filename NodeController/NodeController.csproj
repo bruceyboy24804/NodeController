@@ -105,7 +105,6 @@
       <PackageReference Include="Lib.Harmony" Version="2.2.2" />
     </ItemGroup>
     <ItemGroup>
-      <Compile Remove="Main\Tools\ToolModes\DragCornerToolMode.cs" />
       <Compile Remove="Main\Tools\ToolModes\RotateCornerToolMode.cs" />
       <Compile Remove="Main\Systems\NCCornerOffsetSystem.cs" />
     </ItemGroup>
