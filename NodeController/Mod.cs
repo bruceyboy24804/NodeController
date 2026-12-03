@@ -61,7 +61,6 @@ namespace NodeController {
             updateSystem.UpdateAt<NCUISystem>(SystemUpdatePhase.UIUpdate);
             updateSystem.UpdateAt<NcTooltipSystem>(SystemUpdatePhase.UITooltip);
             updateSystem.UpdateAt<NcOverlayRenderSystem>(SystemUpdatePhase.Rendering);
-            updateSystem.UpdateAfter<NcVehicleBankingSystem, ObjectInterpolateSystem>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAfter<NcBankingSystem, BatchDataSystem>(SystemUpdatePhase.Rendering);
             updateSystem.UpdateAfter<NcStretchSystem, GeometrySystem>(SystemUpdatePhase.Modification4);
             updateSystem.UpdateAfter<NcStretchSystem, SecondaryLaneSystem>(SystemUpdatePhase.Modification4B);
