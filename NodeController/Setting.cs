@@ -147,6 +147,12 @@ namespace NodeController {
                 em.RemoveComponent<NcTwist>(twistQuery);
                 twistQuery.Dispose();
 
+                var cornerOffsetQuery = new EntityQueryBuilder(Allocator.Temp)
+                    .WithAll<NcCornerOffset>()
+                    .Build(em);
+                em.RemoveComponent<NcCornerOffset>(cornerOffsetQuery);
+                cornerOffsetQuery.Dispose();
+
                 Mod.LOG.Info("NodeController serialized ECS components removed");
             }
         }
